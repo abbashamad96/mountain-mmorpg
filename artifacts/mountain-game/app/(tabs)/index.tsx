@@ -1084,7 +1084,13 @@ export default function GameScreen() {
     action: "salvage" | "sell";
     count: number;
     totalGold: number;
-    items: { name: string; rarity: string; slot: string; gold?: number; mats?: string }[];
+    items: {
+      name: string;
+      rarity: string;
+      slot: string;
+      gold?: number;
+      mats?: string;
+    }[];
   } | null>(null);
 
   const insets = useSafeAreaInsets();
@@ -1837,7 +1843,11 @@ export default function GameScreen() {
       <FloatingGoldXpToasts logs={gameState.eventLog} />
 
       {/* ── Scrollable event log ─────────────────────────────────────────── */}
-      <ScrollView style={styles.scrollBody} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={styles.scrollBody}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.logWrap}>
           <EventLogStack logs={gameState.eventLog} />
         </View>
@@ -1848,9 +1858,17 @@ export default function GameScreen() {
         <View style={styles.sceneWrapFixed}>
           <SceneView scene={gameState.currentScene} artIndex={artIndex} />
         </View>
-        <View style={[styles.exploreRow, { flexDirection: "row", alignItems: "center", gap: 10 }]}>
+        <View
+          style={[
+            styles.exploreRow,
+            { flexDirection: "row", alignItems: "center", gap: 10 },
+          ]}
+        >
           <View style={{ position: "relative", width: 52, height: 52 }}>
-            <QuickPotionPicker potionBag={char.potionBag} onUse={consumePotion} />
+            <QuickPotionPicker
+              potionBag={char.potionBag}
+              onUse={consumePotion}
+            />
           </View>
           <View
             style={[styles.exploreBtnWrap, { width: "80%" }]}
@@ -1873,9 +1891,10 @@ export default function GameScreen() {
                 style={[
                   styles.exploreBtnBanner,
                   {
-                    width: exploreBtnW * 1.3,
-                    height: (exploreBtnW * 1.3) * (511 / 1347),
-                    left: -(exploreBtnW * 0.15),
+                    width: exploreBtnW * 0.69615,
+                    height: exploreBtnW * 0.69615 * (511 / 1347),
+                    left: exploreBtnW * 0.151925,
+                    marginTop: -(exploreBtnW * 0.69615 * (511 / 1347)) / 2,
                   },
                 ]}
                 resizeMode="contain"
@@ -1948,7 +1967,10 @@ export default function GameScreen() {
         onClose={() => {
           setPendingDropChest(null);
           if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
-          cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
+          cooldownTimer.current = setTimeout(
+            () => setIsInteracting(false),
+            500,
+          );
         }}
         onListOnAh={(chest) => {
           setPreSelectChestForAh(chest);
@@ -2024,20 +2046,25 @@ export default function GameScreen() {
           }}
           onSalvageItem={(item) => {
             const result = salvageItem(item.id, item);
-            const matsDesc = result && result.totalCount > 0
-              ? result.materials.map(m => `${m.count} ${m.rarity} ${m.type}`).join(", ")
-              : "nothing";
+            const matsDesc =
+              result && result.totalCount > 0
+                ? result.materials
+                    .map((m) => `${m.count} ${m.rarity} ${m.type}`)
+                    .join(", ")
+                : "nothing";
             setSingleResult({
               open: true,
               action: "salvage",
               count: 1,
               totalGold: 0,
-              items: [{
-                name: formatItemName(item),
-                rarity: item.rarity,
-                slot: item.slot,
-                mats: matsDesc,
-              }],
+              items: [
+                {
+                  name: formatItemName(item),
+                  rarity: item.rarity,
+                  slot: item.slot,
+                  mats: matsDesc,
+                },
+              ],
             });
             addLogEntry({
               id: `c-${Date.now()}`,
@@ -2063,12 +2090,14 @@ export default function GameScreen() {
               action: "sell",
               count: 1,
               totalGold: gold,
-              items: [{
-                name: formatItemName(item),
-                rarity: item.rarity,
-                slot: item.slot,
-                gold,
-              }],
+              items: [
+                {
+                  name: formatItemName(item),
+                  rarity: item.rarity,
+                  slot: item.slot,
+                  gold,
+                },
+              ],
             });
             addLogEntry({
               id: `c-${Date.now()}`,
@@ -2354,12 +2383,24 @@ const styles = StyleSheet.create({
   toastsWrap: { paddingHorizontal: 16, paddingTop: 6, gap: 4 },
   logWrap: { paddingHorizontal: 16, paddingTop: 6 },
   bottomFixed: { flexShrink: 0, alignItems: "center" },
-  sceneWrapFixed: { paddingHorizontal: 16, paddingTop: 0, height: 180, flexShrink: 0, alignSelf: "stretch", marginTop: 0 },
+  sceneWrapFixed: {
+    paddingHorizontal: 16,
+    paddingTop: 0,
+    height: 180,
+    flexShrink: 0,
+    alignSelf: "stretch",
+    marginTop: 0,
+  },
   scrollBody: { flexGrow: 0, flexShrink: 1, minHeight: 260, maxHeight: 700 },
   scrollContent: { paddingBottom: 12 },
 
   // ── Explore button at bottom ─────────────────────────────────────────────
-  exploreRow: { paddingHorizontal: 16, paddingTop: 32, paddingBottom: 8, alignSelf: "stretch" },
+  exploreRow: {
+    paddingHorizontal: 16,
+    paddingTop: 32,
+    paddingBottom: 8,
+    alignSelf: "stretch",
+  },
   exploreBtnWrap: {
     position: "relative",
     alignItems: "center",
@@ -2379,7 +2420,6 @@ const styles = StyleSheet.create({
   exploreBtnBanner: {
     position: "absolute",
     top: "50%",
-    marginTop: -25,
     zIndex: 1,
   },
 
