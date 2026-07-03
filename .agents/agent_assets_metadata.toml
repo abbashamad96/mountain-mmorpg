@@ -755,3 +755,9 @@ id = "ksqm9-Qco-QfHWIg9FS7y"
 uri = "file://artifacts/mountain-game/assets/splash/Potion_Energy_Elite.png"
 type = "image"
 title = "Energy Stone — Elite"
+
+[[outputs]]
+id = "k7TjYKFy4yxahhmIrKtoJ"
+uri = "file://scripts/exports/Mountain_of_Supremacy_Drop_Chances.xlsx"
+type = "table"
+title = "Mountain of Supremacy — Drop Chances & Encounter Data"
