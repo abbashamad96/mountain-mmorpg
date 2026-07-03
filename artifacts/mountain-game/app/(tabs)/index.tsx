@@ -1077,18 +1077,8 @@ export default function GameScreen() {
   const [showCrafting, setShowCrafting] = useState(false);
   const [showRubyShop, setShowRubyShop] = useState(false);
   const [explorePressed, setExplorePressed] = useState(false);
-  const shineAnim = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(shineAnim, { toValue: 1, duration: 2200, useNativeDriver: true }),
-        Animated.delay(1200),
-        Animated.timing(shineAnim, { toValue: 0, duration: 0, useNativeDriver: true }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, []);
+  const [exploreBtnW, setExploreBtnW] = useState(260);
+
   const [singleResult, setSingleResult] = useState<{
     open: boolean;
     action: "salvage" | "sell";
@@ -1862,7 +1852,10 @@ export default function GameScreen() {
           <View style={{ position: "relative", width: 52, height: 52 }}>
             <QuickPotionPicker potionBag={char.potionBag} onUse={consumePotion} />
           </View>
-          <View style={[styles.exploreBtnWrap, { width: "80%" }]}>
+          <View
+            style={[styles.exploreBtnWrap, { width: "80%" }]}
+            onLayout={(e) => setExploreBtnW(e.nativeEvent.layout.width)}
+          >
             <Pressable
               style={({ pressed }) => [
                 styles.exploreBtn,
@@ -1877,34 +1870,16 @@ export default function GameScreen() {
             >
               <Image
                 source={require("@/assets/ui/banner.png")}
-                style={styles.exploreBtnBanner}
-                resizeMode="stretch"
+                style={[
+                  styles.exploreBtnBanner,
+                  {
+                    width: exploreBtnW * 1.3,
+                    height: (exploreBtnW * 1.3) * (511 / 1347),
+                    left: -(exploreBtnW * 0.15),
+                  },
+                ]}
+                resizeMode="contain"
               />
-              <View style={styles.shineClip} pointerEvents="none">
-                <Animated.View
-                  style={[
-                    styles.shineStrip,
-                    {
-                      transform: [
-                        {
-                          translateX: shineAnim.interpolate({
-                            inputRange: [0, 1],
-                            outputRange: [-160, 420],
-                          }),
-                        },
-                        { rotate: "20deg" },
-                      ],
-                    },
-                  ]}
-                >
-                  <LinearGradient
-                    colors={["rgba(255,255,255,0)", "rgba(255,255,255,0.55)", "rgba(255,255,255,0)"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={StyleSheet.absoluteFill}
-                  />
-                </Animated.View>
-              </View>
               <View style={styles.exploreBtnGrad}>
                 <Text style={styles.exploreBtnLabel}>
                   {isInteracting ? "EXPLORING..." : "EXPLORE"}
@@ -2380,7 +2355,7 @@ const styles = StyleSheet.create({
   logWrap: { paddingHorizontal: 16, paddingTop: 6 },
   bottomFixed: { flexShrink: 0, alignItems: "center" },
   sceneWrapFixed: { paddingHorizontal: 16, paddingTop: 0, height: 180, flexShrink: 0, alignSelf: "stretch", marginTop: 0 },
-  scrollBody: { flexGrow: 0, flexShrink: 1, minHeight: 380, maxHeight: 700 },
+  scrollBody: { flexGrow: 0, flexShrink: 1, minHeight: 260, maxHeight: 700 },
   scrollContent: { paddingBottom: 12 },
 
   // ── Explore button at bottom ─────────────────────────────────────────────
@@ -2399,32 +2374,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
     alignItems: "center",
     justifyContent: "center",
-    zIndex: 3,
+    zIndex: 2,
   },
   exploreBtnBanner: {
     position: "absolute",
-    top: 0,
-    left: 0,
-    width: "100%",
-    height: "100%",
+    top: "50%",
+    marginTop: -25,
     zIndex: 1,
   },
-  shineClip: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    borderRadius: 16,
-    overflow: "hidden",
-    zIndex: 2,
-  },
-  shineStrip: {
-    position: "absolute",
-    top: -20,
-    bottom: -20,
-    width: 60,
-  },
+
   exploreBtnLabel: {
     fontSize: 16,
     fontFamily: "Inter_700Bold",
