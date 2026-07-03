@@ -13,6 +13,7 @@ import {
   CRAFTING_ENERGY_COST, CRAFTING_DURATION_MS, CRAFTING_MAX_ENERGY,
   CRAFTING_ENERGY_REGEN_MS,
 } from "@/lib/crafting";
+import { getXpToNextSalvagingLevel, getSalvageYieldRange, SALVAGE_MAX_LEVEL } from "@/lib/salvaging";
 import { useGame } from "@/context/GameContext";
 import { RarityName, VersionNum, RARITY_COLORS } from "@/context/GameContext";
 import { GameItem, Potion } from "@/lib/items";
@@ -56,6 +57,24 @@ function XpBar({ current, total, level }: { current: number; total: number; leve
   );
 }
 const xpS = StyleSheet.create({
+  wrap: { gap: 4 },
+  label: { fontSize: 10, fontFamily: "Inter_400Regular", color: Colors.game.textDim, textAlign: "right" },
+});
+
+function SalvageSkillBar({ current, total, level }: { current: number; total: number; level: number }) {
+  const pct = total > 0 ? Math.min(1, current / total) : 1;
+  return (
+    <View style={salS.wrap}>
+      <GemBar progress={pct} gem="ember" height={8} />
+      <Text style={salS.label}>
+        {level >= SALVAGE_MAX_LEVEL
+          ? "MAX LEVEL"
+          : `${current.toLocaleString()} / ${total.toLocaleString()} XP`}
+      </Text>
+    </View>
+  );
+}
+const salS = StyleSheet.create({
   wrap: { gap: 4 },
   label: { fontSize: 10, fontFamily: "Inter_400Regular", color: Colors.game.textDim, textAlign: "right" },
 });
@@ -208,6 +227,10 @@ export function CraftingModal({ visible, onClose, onListItemOnAh, onListPotionOn
 
   const rc = RARITY_COLORS[selectedRarity];
 
+  const salSkill = char.salvagingSkill;
+  const salXpToNext = getXpToNextSalvagingLevel(salSkill.level);
+  const [salMin, salMax] = getSalvageYieldRange(salSkill.level);
+
   return (
     <>
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
@@ -223,9 +246,17 @@ export function CraftingModal({ visible, onClose, onListItemOnAh, onListPotionOn
             <FantasyButton icon="close" variant="dark" size="sm" onPress={onClose} style={s.closeBtn} />
           </View>
 
-          {/* ── XP + Energy ── */}
+          {/* ── Crafting XP + Salvaging Skill ── */}
           <View style={s.topSection}>
             <XpBar current={skill.xp} total={xpToNext} level={skill.level} />
+            <View style={s.salvageRow}>
+              <View style={s.salvageBadge}>
+                <Feather name="scissors" size={11} color={Colors.game.emberLight} />
+                <Text style={s.salvageLevel}>Salvage Lv {salSkill.level}</Text>
+              </View>
+              <Text style={s.salvageBonus}>+{salMin.toFixed(1)}–{salMax.toFixed(1)}% yield</Text>
+            </View>
+            <SalvageSkillBar current={salSkill.xp} total={salXpToNext} level={salSkill.level} />
           </View>
 
           <ScrollView style={s.scroll} contentContainerStyle={s.scrollContent} showsVerticalScrollIndicator={false}>
@@ -551,6 +582,10 @@ const s = StyleSheet.create({
     paddingHorizontal: 18, paddingVertical: 12, gap: 10,
     borderBottomWidth: 1, borderBottomColor: Colors.game.gold + "22",
   },
+  salvageRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  salvageBadge: { flexDirection: "row", alignItems: "center", gap: 6 },
+  salvageLevel: { fontSize: 11, fontFamily: "Inter_600SemiBold", color: Colors.game.emberLight },
+  salvageBonus: { fontSize: 10, fontFamily: "Inter_400Regular", color: Colors.game.textMuted },
 
   scroll: { flex: 1 },
   scrollContent: { padding: 18, paddingBottom: 40 },
