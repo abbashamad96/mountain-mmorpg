@@ -1893,7 +1893,7 @@ export default function GameScreen() {
                   {
                     width: Math.min(exploreBtnW, 340) * 0.69615,
                     height: Math.min(exploreBtnW, 340) * 0.69615 * (511 / 1347),
-                    left: Math.min(exploreBtnW, 340) * 0.151925,
+                    left: (exploreBtnW - Math.min(exploreBtnW, 340) * 0.69615) / 2,
                     marginTop: -(Math.min(exploreBtnW, 340) * 0.69615 * (511 / 1347)) / 2,
                   },
                 ]}
