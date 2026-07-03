@@ -1891,10 +1891,10 @@ export default function GameScreen() {
                 style={[
                   styles.exploreBtnBanner,
                   {
-                    width: exploreBtnW * 0.69615,
-                    height: exploreBtnW * 0.69615 * (511 / 1347),
-                    left: exploreBtnW * 0.151925,
-                    marginTop: -(exploreBtnW * 0.69615 * (511 / 1347)) / 2,
+                    width: Math.min(exploreBtnW, 340) * 0.69615,
+                    height: Math.min(exploreBtnW, 340) * 0.69615 * (511 / 1347),
+                    left: Math.min(exploreBtnW, 340) * 0.151925,
+                    marginTop: -(Math.min(exploreBtnW, 340) * 0.69615 * (511 / 1347)) / 2,
                   },
                 ]}
                 resizeMode="contain"
