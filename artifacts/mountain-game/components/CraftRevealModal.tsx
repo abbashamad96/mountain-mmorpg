@@ -4,7 +4,8 @@ import {
 } from "react-native";
 import Colors from "@/constants/colors";
 import { GameItem, Potion } from "@/context/GameContext";
-import { SALVAGE_NPC_PRICES } from "@/lib/salvaging";
+import { SALVAGE_NPC_PRICES, SALVAGE_XP_REWARDS, rollSalvageYield } from "@/lib/salvaging";
+import { SalvageResultView } from "./SalvageResultView";
 import {
   ITEM_QUALITY_COLORS, ITEM_RARITY_COLORS, formatItemName, formatPotionName,
 } from "@/lib/items";
@@ -40,6 +41,7 @@ export function CraftRevealModal({
   onUsePotion, onSellPotionOnAh,
 }: CraftRevealModalProps) {
   const [index, setIndex] = useState(0);
+  const [salvagePreview, setSalvagePreview] = useState<{ item: GameItem; result: ReturnType<typeof rollSalvageYield>; xp: number } | null>(null);
 
   if (!visible || results.length === 0) return null;
 
@@ -48,11 +50,19 @@ export function CraftRevealModal({
   const isLast = safeIndex >= results.length - 1;
 
   const advance = () => {
+    setSalvagePreview(null);
     if (isLast) { setIndex(0); onClose(); }
     else setIndex(safeIndex + 1);
   };
 
   const doAction = (fn: () => void) => { fn(); advance(); };
+  const doSalvage = (item: GameItem) => {
+    if (!onSalvageItem) return;
+    const result = rollSalvageYield(item.rarity as any, item.tier as any, 1);
+    const xp = SALVAGE_XP_REWARDS[item.rarity as keyof typeof SALVAGE_XP_REWARDS] ?? 5;
+    onSalvageItem(item);
+    setSalvagePreview({ item, result, xp });
+  };
 
   // ── Equipment card ──────────────────────────────────────────────────────────
   const renderEquipment = (item: GameItem) => {
@@ -237,10 +247,10 @@ export function CraftRevealModal({
                     )}
                   </View>
                   <View style={ss.actionRow}>
-                    {onSalvageItem && (
+                    {onSalvageItem && !salvagePreview && (
                       <Pressable
                         style={[ss.actionBtn, { borderColor: Colors.game.blue, backgroundColor: Colors.game.blue + "22", flex: 1 }]}
-                        onPress={() => doAction(() => onSalvageItem(item))}
+                        onPress={() => doSalvage(item)}
                       >
                         <Text style={[ss.actionBtnTxt, { color: Colors.game.blue }]}>SALVAGE</Text>
                       </Pressable>
@@ -254,6 +264,9 @@ export function CraftRevealModal({
                       </Pressable>
                     )}
                   </View>
+                  {salvagePreview && salvagePreview.item.id === item.id && (
+                    <SalvageResultView result={salvagePreview.result} xp={salvagePreview.xp} />
+                  )}
                 </>
               )}
               {potion && (

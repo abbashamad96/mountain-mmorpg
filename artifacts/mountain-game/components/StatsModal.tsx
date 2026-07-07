@@ -12,6 +12,7 @@ import { Ionicons } from "@expo/vector-icons";
 import Colors from "@/constants/colors";
 import { FantasyButton, OrnatePanel, RivetFrame, GemBar } from "@/components/ui";
 import { MaterialEntry, RARITY_COLORS, RARITIES, useGame, MaterialType, ItemChest } from "@/context/GameContext";
+import { SALVAGE_XP_REWARDS } from "@/lib/salvaging";
 import { useMultiplayer } from "@/context/MultiplayerContext";
 import { Potion, GameItem, ITEM_RARITIES, ITEM_RARITY_COLORS, ITEM_QUALITY_COLORS } from "@/lib/items";
 import { GatheringTool } from "@/lib/tools";
@@ -252,22 +253,27 @@ export function BatchResultModal({
             </Text>
 
             <ScrollView style={brm.list} showsVerticalScrollIndicator={false}>
-              {result.items.map((it, idx) => (
-                <View key={idx} style={brm.row}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={brm.itemName}>{it.name}</Text>
-                    <Text style={brm.itemMeta}>
-                      {it.rarity} {it.slot}
-                    </Text>
-                  </View>
-                  {result.action === "sell" && it.gold != null && (
-                    <Text style={[brm.itemGold, { color: Colors.game.goldLight }]}>+{it.gold.toLocaleString()}g</Text>
-                  )}
-                  {result.action === "salvage" && it.mats && (
-                    <Text style={[brm.itemMats, { color: Colors.game.blueLight }]}>{it.mats}</Text>
-                  )}
-                </View>
-              ))}
+              {result.action === "salvage" && result.allMats && (
+                <SalvageResultView
+                  result={{ materials: result.allMats }}
+                  xp={result.totalXp}
+                />
+              )}
+              {result.action === "sell" && (
+                <>
+                  {result.items.map((it, idx) => (
+                    <View key={idx} style={brm.row}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={brm.itemName}>{it.name}</Text>
+                        <Text style={brm.itemMeta}>
+                          {it.rarity} {it.slot}
+                        </Text>
+                      </View>
+                      <Text style={[brm.itemGold, { color: Colors.game.goldLight }]}>+{it.gold?.toLocaleString()}g</Text>
+                    </View>
+                  ))}
+                </>
+              )}
             </ScrollView>
 
             <FantasyButton
@@ -386,22 +392,39 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     action: "salvage" | "sell";
     count: number;
     totalGold: number;
-    items: { name: string; rarity: string; slot: string; gold?: number; mats?: string }[];
+    items: { name: string; rarity: string; slot: string; gold?: number }[];
+    allMats?: { type: string; rarity: string; tier: string; count: number }[];
+    totalXp?: number;
   } | null>(null);
 
   const handleBatchSalvage = () => {
-    const items: { name: string; rarity: string; slot: string; mats?: string }[] = [];
+    const items: { name: string; rarity: string; slot: string }[] = [];
+    const matMap = new Map<string, { type: string; rarity: string; tier: string; count: number }>();
     let count = 0;
+    let totalXp = 0;
     selectedItemIds.forEach(id => {
       const item = char.itemBag.find(i => i.id === id);
       if (!item) return;
       const result = salvageItem(id);
+      if (!result) return;
       count++;
-      const matSummary = result?.materials.map(m => `${m.count} ${m.rarity} ${m.type}`).join(", ") ?? "none";
-      items.push({ name: item.name, rarity: item.rarity, slot: item.slot, mats: matSummary });
+      totalXp += (SALVAGE_XP_REWARDS[item.rarity as keyof typeof SALVAGE_XP_REWARDS] ?? 5);
+      items.push({ name: item.name, rarity: item.rarity, slot: item.slot });
+      result.materials.forEach(m => {
+        const key = `${m.type}:${m.rarity}:${m.tier}`;
+        const prev = matMap.get(key);
+        if (prev) {
+          prev.count += m.count;
+        } else {
+          matMap.set(key, { type: m.type, rarity: m.rarity, tier: m.tier, count: m.count });
+        }
+      });
     });
     exitMultiSelect();
-    setBatchResult({ open: true, action: "salvage", count, totalGold: 0, items });
+    setBatchResult({
+      open: true, action: "salvage", count, totalGold: 0,
+      items, allMats: Array.from(matMap.values()), totalXp,
+    });
   };
   const handleBatchSellNpc = () => {
     const items: { name: string; rarity: string; slot: string; gold: number }[] = [];
@@ -887,10 +910,10 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
         <PotionBagModal
           potion={selectedPotion}
           onClose={() => setSelectedPotion(null)}
-          onConsume={() => {
+          onConsume={selectedPotion.type !== "Heal" ? () => {
             consumePotion(selectedPotion);
             setSelectedPotion(null);
-          }}
+          } : undefined}
           onSellOnAh={onListPotionOnAh && selectedPotion.tradable ? () => {
             const p = selectedPotion;
             setSelectedPotion(null);

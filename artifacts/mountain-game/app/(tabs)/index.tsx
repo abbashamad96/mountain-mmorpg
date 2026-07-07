@@ -1286,7 +1286,7 @@ export default function GameScreen() {
   const handleScenePress = useCallback(() => {
     if (isInteracting) return;
 
-    const baseDuration = Math.floor(2500 + Math.random() * 1500);
+    const baseDuration = Math.floor(2850 + Math.random() * 1500);
     const cooldownReduction = getActiveBuffMultiplier("Exploration");
     const duration = Math.max(
       800,
@@ -2208,7 +2208,6 @@ export default function GameScreen() {
                 <Pressable
                   key={map.id}
                   onPress={() => {
-                    if (current) { setShowMapPicker(false); return; }
                     setSelectedMap(map);
                   }}
                   style={({ pressed }) => ({

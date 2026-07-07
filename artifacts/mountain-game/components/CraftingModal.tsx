@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Alert,
   Modal, Pressable, ScrollView, StyleSheet, Text, View,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
@@ -191,6 +192,15 @@ export function CraftingModal({ visible, onClose, onListItemOnAh, onListPotionOn
     char.craftingEnergy >= energyCost &&
     hasMatsForQuantity;
 
+  // DEBUG: Log T3 crafting state for diagnosis
+  if (selectedTier === 3 && __DEV__) {
+    console.log("[T3 DEBUG] rarity:", selectedRarity, "tier:", selectedTier, "qty:", quantity);
+    console.log("[T3 DEBUG] allocation:", allocation, "totalAllocated:", totalAllocated, "needed:", needed);
+    console.log("[T3 DEBUG] matByType:", matByType);
+    console.log("[T3 DEBUG] energy:", char.craftingEnergy, "cost:", energyCost);
+    console.log("[T3 DEBUG] hasMatsForQuantity:", hasMatsForQuantity, "canCraft:", canCraft);
+  }
+
   const adjustAllocation = useCallback((type: MaterialType, delta: number) => {
     setAllocation((prev) => {
       const current = prev[type] ?? 0;
@@ -211,12 +221,22 @@ export function CraftingModal({ visible, onClose, onListItemOnAh, onListPotionOn
   }, [matByType, needed, quantity]);
 
   const handleCraft = () => {
-    if (!canCraft) return;
+    if (!canCraft) {
+      Alert.alert(
+        "Cannot Craft",
+        char.craftingEnergy < energyCost
+          ? `Need ${energyCost} energy (have ${char.craftingEnergy})`
+          : totalAllocated < needed
+            ? `Allocate exactly ${needed} materials (${totalAllocated}/${needed})`
+            : "Not enough materials for selected quantity",
+      );
+      return;
+    }
     const result = startCraftingJob(selectedRarity, selectedTier, allocation as Record<string, number>, quantity);
     if (result.ok) {
       setAllocation({ ...INITIAL_ALLOCATION });
     } else if (result.reason) {
-      // Log reason for debugging; UI already shows disabled state reason
+      Alert.alert("Craft Failed", result.reason);
       console.warn("Craft failed:", result.reason);
     }
   };
@@ -512,7 +532,6 @@ export function CraftingModal({ visible, onClose, onListItemOnAh, onListPotionOn
                 variant="gold"
                 icon="hammer"
                 glow={canCraft}
-                disabled={!canCraft}
                 onPress={handleCraft}
                 style={s.craftBtn}
                 label={

@@ -11,7 +11,8 @@ import {
 import Colors from "@/constants/colors";
 import { BannerLabel, FantasyButton, OrnatePanel } from "@/components/ui";
 import { GameItem, ItemChest, Potion } from "@/context/GameContext";
-import { SALVAGE_NPC_PRICES } from "@/lib/salvaging";
+import { SALVAGE_NPC_PRICES, SALVAGE_XP_REWARDS, rollSalvageYield } from "@/lib/salvaging";
+import { SalvageResultView } from "./SalvageResultView";
 import {
   ChestDrop,
   formatChestName,
@@ -67,6 +68,7 @@ const OPEN_MESSAGES: Record<string, string> = {
 export function ChestOpenModal({ chest, onClaim, onClose, onSellOnAh, playerLevel = 1, onEquipItem, onSalvageItem, onSellItemToNpc, onConsumePotion }: ChestOpenModalProps) {
   const [phase, setPhase] = useState<"idle" | "opening" | "revealed">("idle");
   const [revealedDrop, setRevealedDrop] = useState<FullChestDrop | null>(null);
+  const [salvagePreview, setSalvagePreview] = useState<{ result: ReturnType<typeof rollSalvageYield>; xp: number } | null>(null);
 
   const shakeX    = useRef(new Animated.Value(0)).current;
   const scale     = useRef(new Animated.Value(1)).current;
@@ -234,13 +236,21 @@ export function ChestOpenModal({ chest, onClaim, onClose, onSellOnAh, playerLeve
                       )}
                       {(onSalvageItem || onSellItemToNpc) && (
                         <View style={styles.actionRow}>
-                          {onSalvageItem && (
-                            <FantasyButton label="SALVAGE" icon="hammer" variant="dark" style={styles.actionHalf} onPress={() => onSalvageItem(revealedDrop)} />
+                          {onSalvageItem && !salvagePreview && (
+                            <FantasyButton label="SALVAGE" icon="hammer" variant="dark" style={styles.actionHalf} onPress={() => {
+                              const result = rollSalvageYield(revealedDrop.rarity as any, revealedDrop.tier as any, 1);
+                              const xp = SALVAGE_XP_REWARDS[revealedDrop.rarity as keyof typeof SALVAGE_XP_REWARDS] ?? 5;
+                              onSalvageItem(revealedDrop);
+                              setSalvagePreview({ result, xp });
+                            }} />
                           )}
                           {onSellItemToNpc && (
                             <FantasyButton label="SELL TO NPC" icon="cash" variant="emerald" style={styles.actionHalf} onPress={() => onSellItemToNpc(revealedDrop)} />
                           )}
                         </View>
+                      )}
+                      {salvagePreview && (
+                        <SalvageResultView result={salvagePreview.result} xp={salvagePreview.xp} />
                       )}
                     </View>
                   )}
