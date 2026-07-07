@@ -123,8 +123,8 @@ export function applySalvagingXp(skill: SalvagingSkill, xp: number): SalvagingSk
   let { level, xp: current } = skill;
   current += xp;
   while (level < SALVAGE_MAX_LEVEL) {
-    const needed = SALVAGING_LEVEL_XP[level - 1];
-    if (current < needed) break;
+    const needed = getXpToNextSalvagingLevel(level);
+    if (needed === 0 || needed === Infinity || current < needed) break;
     current -= needed;
     level++;
   }

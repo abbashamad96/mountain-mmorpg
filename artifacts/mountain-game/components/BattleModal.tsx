@@ -46,6 +46,8 @@ interface BattleModalProps {
   npc: NpcBattleStats | null;
   playerStats: CharacterStats;
   playerLevel: number;
+  healingPotions: { rarity: string; tier: number; effectPercent: number; id: string }[];
+  onHeal: (potionId: string) => number; // returns HP restored
   onComplete: (victory: boolean, goldReward: number, xpReward: number) => void;
 }
 
@@ -57,13 +59,17 @@ function calcBlock(def: number) { return def / (def + 15000) * 100; }
 function rolled(base: number)   { return Math.max(1, Math.round(base * (0.9 + Math.random() * 0.2))); }
 
 // ─── Component ────────────────────────────────────────────────────────────────
-export function BattleModal({ visible, npc, playerStats, playerLevel, onComplete }: BattleModalProps) {
+export function BattleModal({ visible, npc, playerStats, playerLevel, healingPotions, onHeal, onComplete }: BattleModalProps) {
   const [phase, setPhase]       = useState<BattlePhase>("intro");
   const [playerHp, setPlayerHp] = useState(0);
   const [npcHp, setNpcHp]       = useState(0);
   const [log, setLog]           = useState<LogLine[]>([]);
   // Bar: 0 = NPC acting / 100 = player's turn ready
   const [barPct, setBarPct]     = useState(0);
+  const [healBtnPulse, setHealBtnPulse] = useState(false);
+
+  const healingPotionsRef = useRef(healingPotions);
+  healingPotionsRef.current = healingPotions;
 
   // Timeline refs — the only combat state that matters
   const playerHpRef      = useRef(0);
@@ -253,6 +259,28 @@ export function BattleModal({ visible, npc, playerStats, playerLevel, onComplete
     doPlayerAttack();
   }, []);
 
+  const handleHeal = useCallback(() => {
+    if (phaseRef.current !== "player_turn") return;
+    const potions = healingPotionsRef.current;
+    if (potions.length === 0) return;
+    const best = potions.reduce((a, b) => a.effectPercent >= b.effectPercent ? a : b);
+    const restored = onHeal(best.id);
+    if (restored <= 0) return;
+    clearPending();
+    stopPulse();
+    const maxHp = Math.max(1, Math.floor(playerStatsRef.current.health * 10));
+    const newHp = Math.min(maxHp, playerHpRef.current + restored);
+    playerHpRef.current = newHp;
+    setPlayerHp(newHp);
+    addLine(`You drink a Healing Tonic (+${restored} HP)`, Colors.game.green);
+    // Healing consumes the player's turn
+    playerTimeline.current += actionCost(playerStatsRef.current.speed);
+    setBarPct(0);
+    phaseRef.current = "fighting";
+    setPhase("fighting");
+    resolveNextTurn();
+  }, [onHeal]);
+
   const handleFlee = useCallback(() => {
     if (phaseRef.current !== "fighting" && phaseRef.current !== "player_turn") return;
     clearPending();
@@ -371,6 +399,14 @@ export function BattleModal({ visible, npc, playerStats, playerLevel, onComplete
                   onPress={handleFlee}
                   style={styles.fleeBtn}
                 />
+                <FantasyButton
+                  label="💊"
+                  variant="emerald"
+                  onPress={handleHeal}
+                  disabled={!isPlayerTurn || healingPotions.length === 0}
+                  style={styles.healBtn}
+                  size="sm"
+                />
                 <Animated.View style={[styles.atkWrap, isPlayerTurn && { transform: [{ scale: pulseAnim }] }]}>
                   <FantasyButton
                     label={isPlayerTurn ? "⚔  ATTACK" : "• • •"}
@@ -462,6 +498,7 @@ const styles = StyleSheet.create({
 
   btnRow: { flexDirection: "row", gap: 10, alignItems: "center" },
   fleeBtn: { flex: 1 },
+  healBtn: { minWidth: 48 },
   atkWrap: { flex: 2 },
 
   resultRow: { alignItems: "center", gap: 6 },

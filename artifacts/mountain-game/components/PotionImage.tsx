@@ -37,6 +37,14 @@ const POTION_SPLASH: Record<PotionType, Record<PotionRarity, any>> = {
     Elite:     require("../assets/splash/Potion_Energy_Elite.png"),
     Legendary: require("../assets/splash/Potion_Energy_Elite.png"),
   },
+  Heal: {
+    Common:    require("../assets/splash/Potion_Heal_Common.png"),
+    Uncommon:  require("../assets/splash/Potion_Heal_Uncommon.png"),
+    Rare:      require("../assets/splash/Potion_Heal_Rare.png"),
+    Epic:      require("../assets/splash/Potion_Heal_Epic.png"),
+    Elite:     require("../assets/splash/Potion_Heal_Elite.png"),
+    Legendary: require("../assets/splash/Potion_Heal_Legendary.png"),
+  },
 };
 
 // ─── Rarity effects ───────────────────────────────────────────────────────

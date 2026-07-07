@@ -7,7 +7,7 @@ export type ItemRarity =
   | "Common" | "Uncommon" | "Rare" | "Epic"
   | "Elite" | "Legendary" | "Superior" | "Cosmic";
 
-export type PotionType = "Gold" | "XP" | "Exploration" | "Energy";
+export type PotionType = "Gold" | "XP" | "Exploration" | "Energy" | "Heal";
 export type PotionRarity = "Common" | "Uncommon" | "Rare" | "Epic" | "Elite" | "Legendary";
 export type EnergyStoneRarity = "Uncommon" | "Rare" | "Epic" | "Elite";
 
@@ -138,9 +138,9 @@ const PERCENT_TABLE: Record<ItemRarity, [number, number, number][]> = {
   Rare:      [[0,0,0],[0,0,0],[0,0,0],[0,0,0]],
   Epic:      [[0,0,0],[0,0,0],[0,0,0],[0,0,0]],
   Elite:     [[0,0,0],[0,0,0],[0,0,0],[0,0,0]],
-  Legendary: [[0.005,0.01,0.015],[0.01,0.015,0.02],[0.015,0.025,0.03],[0.025,0.03,0.04]],
-  Superior:  [[0.035,0.04,0.05],[0.04,0.045,0.05],[0.045,0.05,0.055],[0.05,0.06,0.08]],
-  Cosmic:    [[0.07,0.08,0.09],[0.08,0.09,0.10],[0.09,0.11,0.12],[0.15,0.175,0.20]],
+  Legendary: [[0.01,0.02,0.03],[0.02,0.03,0.04],[0.03,0.05,0.06],[0.05,0.06,0.08]],
+  Superior:  [[0.07,0.08,0.10],[0.08,0.09,0.10],[0.09,0.10,0.11],[0.10,0.12,0.16]],
+  Cosmic:    [[0.14,0.16,0.18],[0.16,0.18,0.20],[0.18,0.22,0.24],[0.30,0.35,0.40]],
 };
 
 const QUALITY_IDX: Record<ItemQuality, number> = { Basic: 0, Good: 1, Excellent: 2 };
@@ -164,16 +164,16 @@ function randomSplit4(total: number): [number, number, number, number] {
 }
 
 function randomPercentSplit(totalPct: number): ItemStatBlock {
-  const chunks = Math.round(totalPct / 0.005);
+  const chunks = Math.round(totalPct / 0.01);
   const buckets = [0, 0, 0, 0];
   for (let i = 0; i < chunks; i++) {
     buckets[Math.floor(Math.random() * 4)]++;
   }
   return {
-    strength: Math.round(buckets[0] * 0.005 * 1000) / 1000,
-    health:   Math.round(buckets[1] * 0.005 * 1000) / 1000,
-    defence:  Math.round(buckets[2] * 0.005 * 1000) / 1000,
-    speed:    Math.round(buckets[3] * 0.005 * 1000) / 1000,
+    strength: Math.round(buckets[0] * 0.01 * 100) / 100,
+    health:   Math.round(buckets[1] * 0.01 * 100) / 100,
+    defence:  Math.round(buckets[2] * 0.01 * 100) / 100,
+    speed:    Math.round(buckets[3] * 0.01 * 100) / 100,
   };
 }
 
@@ -294,6 +294,7 @@ export const POTION_NAMES: Record<PotionType, string> = {
   XP: "Experience Elixir",
   Exploration: "Swiftstep Tonic",
   Energy: "Energy Stone",
+  Heal: "Healing Tonic",
 };
 
 export const POTION_ICONS: Record<PotionType, string> = {
@@ -301,6 +302,7 @@ export const POTION_ICONS: Record<PotionType, string> = {
   XP: "⭐",
   Exploration: "⚡",
   Energy: "🔋",
+  Heal: "❤️",
 };
 
 // Energy stone refill amounts by [rarity][tier]
@@ -309,6 +311,16 @@ export const ENERGY_STONE_REFILL: Record<EnergyStoneRarity, number[]> = {
   Rare:     [3, 4, 5, 6],
   Epic:     [5, 6, 7, 8],
   Elite:    [7, 8, 9, 10],
+};
+
+// Healing potion HP recovery % by [rarity][tier]
+export const HEALING_POTION_VALUES: Record<PotionRarity, number[]> = {
+  Common:    [5,  6,  7,  8],
+  Uncommon:  [7,  8,  9,  10],
+  Rare:      [9,  11, 13, 15],
+  Epic:      [13, 15, 17, 19],
+  Elite:     [17, 20, 25, 30],
+  Legendary: [25, 32, 40, 50],
 };
 
 export function generatePotion(type: PotionType, rarity: PotionRarity, tier: ItemTier): Potion {
@@ -321,6 +333,18 @@ export function generatePotion(type: PotionType, rarity: PotionRarity, tier: Ite
       rarity,
       tier,
       effectPercent: refill,
+      durationSeconds: 0,
+      tradable: true,
+    };
+  }
+  if (type === "Heal") {
+    const healVal = HEALING_POTION_VALUES[rarity]?.[tier] ?? 5;
+    return {
+      id: `potion-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      type,
+      rarity,
+      tier,
+      effectPercent: healVal,
       durationSeconds: 0,
       tradable: true,
     };
@@ -345,7 +369,7 @@ export function formatPotionName(potion: Potion): string {
 }
 
 export function rollPotionType(): PotionType {
-  const types: PotionType[] = ["Gold", "XP", "Exploration"];
+  const types: PotionType[] = ["Gold", "XP", "Exploration", "Heal"];
   return types[Math.floor(Math.random() * types.length)];
 }
 
@@ -451,15 +475,15 @@ export function rollExplorationChest(rarity: ItemRarity, tier: ItemTier): ItemCh
 
 export function openChest(chest: ItemChest): ChestDrop {
   // Tools are handled separately by ChestOpenModal (1% chance)
-  // Remaining 99%: 10% potion, 1% energy stone, 88% equipment
+  // Remaining 99%: 5% potion, 5% energy stone, 89% equipment
   const roll = Math.random() * 99;
-  if (roll < 10) {
+  if (roll < 5) {
     return rollPotionDrop(chest.rarity, chest.tier);
   }
-  if (roll < 11) {
+  if (roll < 10) {
     return rollEnergyStoneDrop(chest.rarity, chest.tier);
   }
-  // 88% equipment
+  // 89% equipment
   const itemRarity = rollItemRarityFromMonster(chest.rarity, chest.tier);
   const itemTier   = rollItemTier(chest.tier);
   const quality    = rollItemQuality();

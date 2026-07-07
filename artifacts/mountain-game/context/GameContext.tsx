@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
-  GameItem, ItemSlot, ItemStatBlock, ItemChest, ItemTier,
+  GameItem, ItemSlot, ItemStatBlock, ItemChest, ItemTier, ItemRarity,
   Potion, ChestDrop,
   sumItemStats, sumPercentStats,
   rollItemDropFromMonster, rollChestFromMonster, rollExplorationChest, rollPotionDrop, rollEnergyStoneDrop,
@@ -181,6 +181,7 @@ export function getEffectiveStats(char: Character): CharacterStats {
 export interface GameState {
   character: Character;
   currentScene: SceneType;
+  currentMap: MapId;
   eventLog: LogEntry[];
   totalEvents: number;
   enemiesDefeated: number;
@@ -307,17 +308,17 @@ export function rollNpcDrop(npc: NpcBattleStats): NpcDropResult {
   const materialChance = npc.version === 3 ? 45 : 40;
 
   if (r < 10) {
-    // 10% drop: 88% equipment, 1% tool, 1% energy stone, 10% potion
+    // 10% rare drop: 5% potion, 5% energy stone, 1% tool, 89% equipment
     const roll = Math.random() * 100;
-    if (roll < 10) {
+    if (roll < 5) {
       const potion = rollPotionDrop(npc.rarity, npc.version as ItemTier);
+      return { type: "potion", potion };
+    } else if (roll < 10) {
+      const potion = rollEnergyStoneDrop(npc.rarity, npc.version as ItemTier);
       return { type: "potion", potion };
     } else if (roll < 11) {
       const tool = rollToolDrop(npc.rarity, npc.version as ItemTier);
       return { type: "tool", tool };
-    } else if (roll < 12) {
-      const potion = rollEnergyStoneDrop(npc.rarity, npc.version as ItemTier);
-      return { type: "potion", potion };
     } else {
       const item = rollItemDropFromMonster(npc.rarity, npc.version as ItemTier);
       return { type: "item", item };
@@ -426,16 +427,217 @@ export function applyXpGold(
 const GOLD_XP_SCENES: SceneType[] = ["default", "treasure", "ruins", "night"];
 const GATHER_SCENES: SceneType[] = ["forest", "snow", "default"];
 const BATTLE_SCENES: SceneType[] = ["combat", "dungeon", "volcanic"];
-const MATERIAL_TYPES: MaterialType[] = ["Ore", "Wood", "Herb", "Leather"];
+const MATERIAL_TYPES: MaterialType[] = ["Ore", "Wood", "Herb", "Leather", "RubyShard"];
 
-export function rollEvent(char: Character): EventRoll {
-  // Single exclusive event roll: 60% gold_xp, 25% gather, 10% battle, 5% item_chest
+// ─── Maps System ─────────────────────────────────────────────────────────────
+
+export type MapId =
+  | "m1" | "m2" | "m3" | "m4" | "m5" | "m6" | "m7" | "m8";
+
+export interface GameMap {
+  id: MapId;
+  name: string;
+  theme: string;
+  cost: number;
+  eventWeights: Record<EventType, number>;
+  gatherWeights: Record<MaterialType, number>;
+  npcNames: Record<RarityName, string[]>;
+  scenes: { goldXp: SceneType[]; gather: SceneType[]; battle: SceneType[] };
+}
+
+export const MAPS: Record<MapId, GameMap> = {
+  m1: {
+    id: "m1", name: "Verdant Summit", theme: "Mountain forests", cost: 0,
+    eventWeights: { gold_xp: 60, gather: 25, battle: 10, item_chest: 5, system: 0 },
+    gatherWeights: { Ore: 25, Wood: 25, Herb: 25, Leather: 25, RubyShard: 0 },
+    npcNames: {
+      Common: ["Moss Rat", "Pine Beetle", "Fern Snake"],
+      Uncommon: ["Bark Golem", "Thorn Imp", "Mushroom Troll"],
+      Rare: ["Viper Stalker", "Canopy Archer", "Root Bandit"],
+      Epic: ["Emerald Knight", "Ancient Wyrm", "Blight Wraith"],
+      Elite: ["Forest Walker", "Ironwood Colossus", "Storm Treant"],
+      Legendary: ["Verdant Leviathan", "Wild Oracle", "Deepwood Warlord"],
+      Superior: ["Forest Sovereign", "Elder Demon", "World Eater"],
+      Cosmic: ["Primordial God", "Infinite Lich", "Void Emperor"],
+    },
+    scenes: { goldXp: ["default", "treasure", "ruins"], gather: ["forest", "snow"], battle: ["combat", "dungeon"] },
+  },
+  m2: {
+    id: "m2", name: "Iron Peak", theme: "Mountain top mining", cost: 10000,
+    eventWeights: { gold_xp: 65, gather: 20, battle: 5, item_chest: 10, system: 0 },
+    gatherWeights: { Ore: 70, Wood: 0, Herb: 0, Leather: 30, RubyShard: 0 },
+    npcNames: {
+      Common: ["Cave Rat", "Bat Swarm", "Rock Lizard"],
+      Uncommon: ["Stone Golem", "Crystal Imp", "Ore Troll"],
+      Rare: ["Iron Serpent", "Dark Archer", "Mine Bandit"],
+      Epic: ["Shadow Knight", "Ancient Drake", "Plague Wraith"],
+      Elite: ["Void Walker", "Bone Titan", "Storm Colossus"],
+      Legendary: ["Chaos Leviathan", "Death Oracle", "Abyssal Warlord"],
+      Superior: ["Abyss Sovereign", "Celestial Demon", "World Eater"],
+      Cosmic: ["Primordial God", "Infinite Lich", "Void Emperor"],
+    },
+    scenes: { goldXp: ["default", "treasure"], gather: ["forest", "snow"], battle: ["combat", "dungeon"] },
+  },
+  m3: {
+    id: "m3", name: "Blood Moor", theme: "Swamps", cost: 10000,
+    eventWeights: { gold_xp: 70, gather: 5, battle: 20, item_chest: 5, system: 0 },
+    gatherWeights: { Ore: 25, Wood: 25, Herb: 25, Leather: 25, RubyShard: 0 },
+    npcNames: {
+      Common: ["Swamp Rat", "Mud Crab", "Leech"],
+      Uncommon: ["Bog Golem", "Mire Imp", "Fungus Troll"],
+      Rare: ["Venom Snake", "Marsh Archer", "Mud Bandit"],
+      Epic: ["Rot Knight", "Swamp Drake", "Plague Wraith"],
+      Elite: ["Bog Walker", "Slime Titan", "Storm Colossus"],
+      Legendary: ["Chaos Leviathan", "Death Oracle", "Abyssal Warlord"],
+      Superior: ["Abyss Sovereign", "Celestial Demon", "World Eater"],
+      Cosmic: ["Primordial God", "Infinite Lich", "Void Emperor"],
+    },
+    scenes: { goldXp: ["default", "ruins"], gather: ["forest", "snow"], battle: ["combat", "volcanic"] },
+  },
+  m4: {
+    id: "m4", name: "Whispering Isle", theme: "Island", cost: 10000,
+    eventWeights: { gold_xp: 60, gather: 20, battle: 5, item_chest: 5, system: 0 },
+    gatherWeights: { Ore: 15, Wood: 15, Herb: 60, Leather: 10, RubyShard: 0 },
+    npcNames: {
+      Common: ["Beach Crab", "Seagull", "Sand Lizard"],
+      Uncommon: ["Coral Golem", "Tide Imp", "Shell Troll"],
+      Rare: ["Reef Serpent", "Wave Archer", "Pearl Bandit"],
+      Epic: ["Tide Knight", "Sea Drake", "Abyss Wraith"],
+      Elite: ["Deep Walker", "Coral Titan", "Storm Colossus"],
+      Legendary: ["Chaos Leviathan", "Death Oracle", "Abyssal Warlord"],
+      Superior: ["Abyss Sovereign", "Celestial Demon", "World Eater"],
+      Cosmic: ["Primordial God", "Infinite Lich", "Void Emperor"],
+    },
+    scenes: { goldXp: ["default", "treasure"], gather: ["forest", "snow"], battle: ["combat", "dungeon"] },
+  },
+  m5: {
+    id: "m5", name: "Scorched Dunes", theme: "Desert", cost: 10000,
+    eventWeights: { gold_xp: 60, gather: 15, battle: 10, item_chest: 15, system: 0 },
+    gatherWeights: { Ore: 0, Wood: 50, Herb: 0, Leather: 50, RubyShard: 0 },
+    npcNames: {
+      Common: ["Dune Rat", "Scorpion", "Sand Snake"],
+      Uncommon: ["Sand Golem", "Dust Imp", "Cactus Troll"],
+      Rare: ["Dune Serpent", "Desert Archer", "Sand Bandit"],
+      Epic: ["Sun Knight", "Ancient Drake", "Heat Wraith"],
+      Elite: ["Desert Walker", "Sand Titan", "Storm Colossus"],
+      Legendary: ["Chaos Leviathan", "Death Oracle", "Abyssal Warlord"],
+      Superior: ["Abyss Sovereign", "Celestial Demon", "World Eater"],
+      Cosmic: ["Primordial God", "Infinite Lich", "Void Emperor"],
+    },
+    scenes: { goldXp: ["default", "treasure", "ruins"], gather: ["forest", "snow"], battle: ["combat", "volcanic"] },
+  },
+  m6: {
+    id: "m6", name: "Crimson Ruins", theme: "Ruins castle / ancient", cost: 10000,
+    eventWeights: { gold_xp: 65, gather: 20, battle: 10, item_chest: 0, system: 0 },
+    gatherWeights: { Ore: 0, Wood: 60, Herb: 40, Leather: 0, RubyShard: 0 },
+    npcNames: {
+      Common: ["Ruin Rat", "Ghost Bat", "Dust Lizard"],
+      Uncommon: ["Brick Golem", "Rubble Imp", "Stone Troll"],
+      Rare: ["Ruin Serpent", "Dark Archer", "Iron Bandit"],
+      Epic: ["Shadow Knight", "Ancient Drake", "Plague Wraith"],
+      Elite: ["Void Walker", "Bone Titan", "Storm Colossus"],
+      Legendary: ["Chaos Leviathan", "Death Oracle", "Abyssal Warlord"],
+      Superior: ["Abyss Sovereign", "Celestial Demon", "World Eater"],
+      Cosmic: ["Primordial God", "Infinite Lich", "Void Emperor"],
+    },
+    scenes: { goldXp: ["ruins", "night"], gather: ["forest", "snow"], battle: ["combat", "dungeon"] },
+  },
+  m7: {
+    id: "m7", name: "Aether City", theme: "Ancient city", cost: 10000,
+    eventWeights: { gold_xp: 70, gather: 5, battle: 5, item_chest: 20, system: 0 },
+    gatherWeights: { Ore: 100, Wood: 0, Herb: 0, Leather: 0, RubyShard: 0 },
+    npcNames: {
+      Common: ["Street Rat", "Alley Cat", "Sewer Lizard"],
+      Uncommon: ["Brick Golem", "Statue Imp", "Alley Troll"],
+      Rare: ["City Serpent", "Rooftop Archer", "Gold Bandit"],
+      Epic: ["Guard Knight", "Ancient Drake", "Plague Wraith"],
+      Elite: ["Void Walker", "Bone Titan", "Storm Colossus"],
+      Legendary: ["Chaos Leviathan", "Death Oracle", "Abyssal Warlord"],
+      Superior: ["Abyss Sovereign", "Celestial Demon", "World Eater"],
+      Cosmic: ["Primordial God", "Infinite Lich", "Void Emperor"],
+    },
+    scenes: { goldXp: ["default", "treasure", "ruins"], gather: ["forest", "snow"], battle: ["combat", "dungeon"] },
+  },
+  m8: {
+    id: "m8", name: "Golden Fields", theme: "Fields", cost: 10000,
+    eventWeights: { gold_xp: 60, gather: 5, battle: 15, item_chest: 10, system: 0 },
+    gatherWeights: { Ore: 15, Wood: 10, Herb: 15, Leather: 60, RubyShard: 0 },
+    npcNames: {
+      Common: ["Field Mouse", "Grass Snake", "Corn Beetle"],
+      Uncommon: ["Hay Golem", "Field Imp", "Scarecrow Troll"],
+      Rare: ["Wheat Serpent", "Field Archer", "Crop Bandit"],
+      Epic: ["Harvest Knight", "Ancient Drake", "Plague Wraith"],
+      Elite: ["Void Walker", "Bone Titan", "Storm Colossus"],
+      Legendary: ["Chaos Leviathan", "Death Oracle", "Abyssal Warlord"],
+      Superior: ["Abyss Sovereign", "Celestial Demon", "World Eater"],
+      Cosmic: ["Primordial God", "Infinite Lich", "Void Emperor"],
+    },
+    scenes: { goldXp: ["default", "treasure"], gather: ["forest", "snow"], battle: ["combat", "volcanic"] },
+  },
+};
+
+function rollEventType(weights: Record<EventType, number>): EventType {
   const r = Math.random() * 100;
-  let type: EventType;
-  if (r < 60) type = "gold_xp";
-  else if (r < 85) type = "gather";
-  else if (r < 95) type = "battle";
-  else type = "item_chest";
+  let cum = 0;
+  const entries: [EventType, number][] = [
+    ["gold_xp", weights.gold_xp],
+    ["gather", weights.gather],
+    ["battle", weights.battle],
+    ["item_chest", weights.item_chest],
+  ];
+  for (const [type, w] of entries) {
+    cum += w;
+    if (r < cum) return type;
+  }
+  return "gold_xp";
+}
+
+function rollGatherMaterial(weights: Record<MaterialType, number>): MaterialType {
+  const total = Object.values(weights).reduce((a, b) => a + b, 0);
+  const r = Math.random() * total;
+  let cum = 0;
+  for (const type of MATERIAL_TYPES) {
+    cum += weights[type];
+    if (r < cum) return type;
+  }
+  return "Ore";
+}
+
+function buildNpcBattleForMap(xpToNextVal: number, playerLevel: number, map: GameMap): NpcBattleStats {
+  const rarity = rollRarity();
+  const version = rollVersion();
+  const idx = RARITIES.indexOf(rarity);
+  const level = Math.max(1, playerLevel + 1);
+
+  const baseMultiplier = 1.5 + idx * 0.1;
+  const tierMultiplier = [1.0, 1.1, 1.2, 1.35][version];
+  const totalPool = Math.max(3, baseMultiplier * tierMultiplier * level);
+
+  const minHP  = 5;
+  const minStr = 5;
+  const minSpd = 2;
+  const [randHP, randStr, randSpd] = randomSplit3(totalPool);
+
+  const hpStat = Math.floor(minHP + randHP);
+  const atk   = Math.floor(minStr + randStr);
+  const spd   = Math.floor(minSpd + randSpd);
+  const def   = 0;
+
+  const maxHp = hpStat * 5;
+
+  const vm = version === 3 ? 2 : version === 2 ? 1.5 : version === 1 ? 1.2 : 1;
+  const names = map.npcNames[rarity];
+  const name = names[Math.floor(Math.random() * names.length)];
+  const goldReward = Math.floor((NPC_GOLD_BASE[idx] + Math.random() * NPC_GOLD_RANGE[idx]) * vm * Math.max(1, level * 0.1));
+  const xpPct = NPC_XP_PCT[idx] * (0.8 + Math.random() * 0.4) * vm;
+  const xpReward = Math.max(1, Math.floor((xpToNextVal * xpPct) / 100));
+
+  return { rarity, version, name, hp: maxHp, maxHp, atk, def, spd, goldReward, xpReward };
+}
+
+export function rollEvent(char: Character, mapId?: MapId): EventRoll {
+  const map = mapId && MAPS[mapId] ? MAPS[mapId] : MAPS.m1;
+  const type = rollEventType(map.eventWeights);
 
   const id = `ev-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
   const ts = Date.now();
@@ -452,7 +654,8 @@ export function rollEvent(char: Character): EventRoll {
       const pct = 3.5 + Math.random() * 2.5;
       xp = Math.max(1, Math.floor((char.xpToNext * pct) / 100));
     }
-    const scene = GOLD_XP_SCENES[Math.floor(Math.random() * GOLD_XP_SCENES.length)];
+    const scenes = map.scenes.goldXp;
+    const scene = scenes[Math.floor(Math.random() * scenes.length)];
     return {
       id, type, timestamp: ts, sceneType: scene,
       goldGained: gold, xpGained: xp,
@@ -462,17 +665,19 @@ export function rollEvent(char: Character): EventRoll {
   }
 
   if (type === "gather") {
-    // 5% chance for Ruby Shard event during Ore gathering
-    const isRubyEvent = Math.random() < 0.05;
+    const gatherType = rollGatherMaterial(map.gatherWeights);
+    // 7% chance for Ruby Shard event during Ore gathering (only ore, map-independent)
+    const isRubyEvent = gatherType === "Ore" && Math.random() < 0.07;
     const mat: Material = isRubyEvent
       ? { type: "RubyShard", rarity: "Epic", version: 0 }
       : {
-          type: MATERIAL_TYPES[Math.floor(Math.random() * 4)],
+          type: gatherType,
           rarity: rollRarity(),
           version: rollVersion(),
         };
     const attempts = 1 + Math.floor(Math.random() * 3);
-    const scene = GATHER_SCENES[Math.floor(Math.random() * GATHER_SCENES.length)];
+    const scenes = map.scenes.gather;
+    const scene = scenes[Math.floor(Math.random() * scenes.length)];
     return {
       id, type, timestamp: ts, sceneType: scene,
       goldGained: 0, xpGained: 0,
@@ -483,7 +688,8 @@ export function rollEvent(char: Character): EventRoll {
 
   if (type === "item_chest") {
     const chest = rollExplorationChest(rollRarity(), rollVersion());
-    const scene = GOLD_XP_SCENES[Math.floor(Math.random() * GOLD_XP_SCENES.length)];
+    const scenes = map.scenes.goldXp;
+    const scene = scenes[Math.floor(Math.random() * scenes.length)];
     return {
       id, type, timestamp: ts, sceneType: scene,
       goldGained: 0, xpGained: 0,
@@ -493,8 +699,9 @@ export function rollEvent(char: Character): EventRoll {
   }
 
   // battle
-  const npc = buildNpcBattle(char.xpToNext, char.level);
-  const scene = BATTLE_SCENES[Math.floor(Math.random() * BATTLE_SCENES.length)];
+  const npc = buildNpcBattleForMap(char.xpToNext, char.level, map);
+  const scenes = map.scenes.battle;
+  const scene = scenes[Math.floor(Math.random() * scenes.length)];
   return {
     id, type, timestamp: ts, sceneType: scene,
     goldGained: 0, xpGained: 0,
@@ -535,6 +742,7 @@ const defaultCharacter: Character = {
 const defaultGameState: GameState = {
   character: defaultCharacter,
   currentScene: "default",
+  currentMap: "m1",
   eventLog: [],
   totalEvents: 0,
   enemiesDefeated: 0,
@@ -547,6 +755,7 @@ const STORAGE_KEY = "@mountain_game_v3";
 interface GameContextType {
   gameState: GameState;
   setScene: (scene: SceneType) => void;
+  setCurrentMap: (mapId: MapId) => { ok: boolean; reason?: string };
   applyGoldXp: (gold: number, xp: number) => ApplyResult;
   addMaterials: (mats: Material[]) => void;
   addMaterialCount: (material: Material, count: number) => void;
@@ -573,7 +782,7 @@ interface GameContextType {
   craftItem: (rarity: RarityName, tier: VersionNum) => CraftResult | null;
   salvageItem: (itemId: string, directItem?: GameItem) => SalvageResult | null;
   sellItemToNpc: (itemId: string, directItem?: GameItem) => number | null;
-  startCraftingJob: (rarity: RarityName, tier: VersionNum, allocation: Record<string, number>, quantity?: number) => boolean;
+  startCraftingJob: (rarity: RarityName, tier: VersionNum, allocation: Record<string, number>, quantity?: number) => { ok: boolean; reason?: string };
   collectCraftBatch: (batchId: string) => CraftResult[];
   regenCraftingEnergy: () => void;
   checkCraftingJobs: () => void;
@@ -665,6 +874,23 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   const setScene = useCallback((scene: SceneType) => {
     setGameState((prev) => ({ ...prev, currentScene: scene }));
+  }, []);
+
+  const setCurrentMap = useCallback((mapId: MapId): { ok: boolean; reason?: string } => {
+    const map = MAPS[mapId];
+    if (!map) return { ok: false, reason: "Map not found" };
+    const char = stateRef.current.character;
+    if (char.gold < map.cost) return { ok: false, reason: `Need ${map.cost.toLocaleString()} gold` };
+    setGameState((prev) => {
+      const next = {
+        ...prev,
+        currentMap: mapId,
+        character: { ...prev.character, gold: prev.character.gold - map.cost },
+      };
+      stateRef.current = next;
+      return next;
+    });
+    return { ok: true };
   }, []);
 
   const applyGoldXp = useCallback((gold: number, xp: number): ApplyResult => {
@@ -915,30 +1141,31 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const startCraftingJob = useCallback((rarity: RarityName, tier: VersionNum, allocation: Record<string, number>, quantity = 1): boolean => {
+  const startCraftingJob = useCallback((rarity: RarityName, tier: VersionNum, allocation: Record<string, number>, quantity = 1): { ok: boolean; reason?: string } => {
     const qty = Math.max(1, Math.min(5, quantity));
     const char = stateRef.current.character;
-    if (char.craftingJobs.length >= 1) return false;
-    const needed = CRAFTING_MATERIALS_NEEDED[rarity];
+    if (char.craftingJobs.length >= 1) return { ok: false, reason: "A crafting job is already in progress" };
+    const needed = CRAFTING_MATERIALS_NEEDED[rarity as RarityName];
+    if (needed === undefined) return { ok: false, reason: `Unknown rarity: ${rarity}` };
     const totalAllocated = Object.values(allocation).reduce((a, b) => a + b, 0);
-    if (totalAllocated !== needed) return false;
-    const energyCost = CRAFTING_ENERGY_COST[rarity] * qty;
-    if (char.craftingEnergy < energyCost) return false;
+    if (totalAllocated !== needed) return { ok: false, reason: `Allocate exactly ${needed} materials (currently ${totalAllocated})` };
+    const energyCost = CRAFTING_ENERGY_COST[rarity as RarityName] * qty;
+    if (char.craftingEnergy < energyCost) return { ok: false, reason: `Need ${energyCost} energy (have ${char.craftingEnergy})` };
     for (const [matType, count] of Object.entries(allocation)) {
       if (count <= 0) continue;
       const entry = char.materials.find(
         e => e.material.rarity === rarity && e.material.version === tier && e.material.type === matType,
       );
-      if (!entry || entry.count < count * qty) return false;
+      if (!entry || entry.count < count * qty) return { ok: false, reason: `Not enough ${matType} materials` };
     }
     const now = Date.now();
     const typeLabel = Object.entries(allocation).filter(([, v]) => v > 0).map(([k]) => k).join("+");
     const job: CraftingJob = {
       id: `cj-${now}-${Math.random().toString(36).slice(2, 6)}`,
-      rarity: rarity as any, tier: tier as any,
+      rarity: rarity as RarityName, tier: tier as VersionNum,
       materialType: typeLabel, count: qty, energyCost,
       startedAt: now,
-      completesAt: now + CRAFTING_DURATION_MS[rarity] * qty,
+      completesAt: now + CRAFTING_DURATION_MS[rarity as RarityName] * qty,
     };
     setGameState((prev) => {
       let materials = [...prev.character.materials];
@@ -964,7 +1191,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       stateRef.current = next;
       return next;
     });
-    return true;
+    return { ok: true };
   }, []);
 
   const collectCraftBatch = useCallback((batchId: string): CraftResult[] => {
@@ -1024,7 +1251,6 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     const now = Date.now();
     setGameState((prev) => {
       const newPotionBag = prev.character.potionBag.filter((p) => p.id !== potion.id);
-      // Energy stones refill crafting energy instead of applying buffs
       if (potion.type === "Energy") {
         const maxEnergy = CRAFTING_MAX_ENERGY + prev.character.energyLimitExtender;
         const newEnergy = Math.min(maxEnergy, prev.character.craftingEnergy + potion.effectPercent);
@@ -1036,6 +1262,10 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
             craftingEnergy: newEnergy,
           },
         };
+      }
+      // Heal potions are consumed directly in battle (handled externally)
+      if (potion.type === "Heal") {
+        return { ...prev, character: { ...prev.character, potionBag: newPotionBag } };
       }
       const expiresAt = now + potion.durationSeconds * 1000;
       const multiplier = 1 + potion.effectPercent / 100;
@@ -1057,7 +1287,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const getActiveBuffMultiplier = useCallback((type: "Gold" | "XP" | "Exploration"): number => {
+  const getActiveBuffMultiplier = useCallback((type: "Gold" | "XP" | "Exploration" | "Heal"): number => {
     const now = Date.now();
     const buff = stateRef.current.character.activeBuffs.find((b) => b.type === type && b.expiresAt > now);
     return buff ? buff.multiplier : 1;
@@ -1196,7 +1426,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <GameContext.Provider
-      value={{ gameState, setScene, applyGoldXp, addMaterials, addMaterialCount, removeMaterial, allocateStat, addLogEntry, incrementEvents, incrementEnemiesDefeated, loadState, resetGameState, equipItem, unequipItem, addItemToBag, removeItemFromBag, addChestToBag, removeChestFromBag, addPotionToBag, removePotionFromBag, consumePotion, getActiveBuffMultiplier, addToolToBag, removeToolFromBag, equipGatheringTool, unequipGatheringTool, craftItem, salvageItem, sellItemToNpc, startCraftingJob, collectCraftBatch, regenCraftingEnergy, checkCraftingJobs, useSweepCharge, purchaseEnergyWithRubies, purchaseEnergyLimitExtender, convertRubyShards }}
+      value={{ gameState, setScene, setCurrentMap, applyGoldXp, addMaterials, addMaterialCount, removeMaterial, allocateStat, addLogEntry, incrementEvents, incrementEnemiesDefeated, loadState, resetGameState, equipItem, unequipItem, addItemToBag, removeItemFromBag, addChestToBag, removeChestFromBag, addPotionToBag, removePotionFromBag, consumePotion, getActiveBuffMultiplier, addToolToBag, removeToolFromBag, equipGatheringTool, unequipGatheringTool, craftItem, salvageItem, sellItemToNpc, startCraftingJob, collectCraftBatch, regenCraftingEnergy, checkCraftingJobs, useSweepCharge, purchaseEnergyWithRubies, purchaseEnergyLimitExtender, convertRubyShards }}
     >
       {children}
     </GameContext.Provider>

@@ -56,11 +56,12 @@ export const TOOL_MATERIAL_MAP: Record<ToolType, ToolMaterialType> = {
   Sickle:        "Herb",
 };
 
-export const MATERIAL_TO_TOOL: Record<ToolMaterialType, ToolType> = {
+export const MATERIAL_TO_TOOL: Record<ToolMaterialType | "RubyShard", ToolType> = {
   Wood:    "Axe",
   Ore:     "Pickaxe",
   Leather: "SkinningKnife",
   Herb:    "Sickle",
+  RubyShard: "Pickaxe",
 };
 
 export const TOOL_ICONS: Record<ToolType, string> = {

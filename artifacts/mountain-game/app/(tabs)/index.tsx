@@ -52,6 +52,8 @@ import {
   useGame,
   getEffectiveStats,
   ActiveBuff,
+  MAPS,
+  MapId,
 } from "@/context/GameContext";
 import {
   GameItem,
@@ -984,6 +986,7 @@ export default function GameScreen() {
   const {
     gameState,
     setScene,
+    setCurrentMap,
     applyGoldXp,
     addMaterials,
     addLogEntry,
@@ -1076,6 +1079,7 @@ export default function GameScreen() {
   const [_showToolShop] = useState(false);
   const [showCrafting, setShowCrafting] = useState(false);
   const [showRubyShop, setShowRubyShop] = useState(false);
+  const [showMapPicker, setShowMapPicker] = useState(false);
   const [explorePressed, setExplorePressed] = useState(false);
   const [exploreBtnW, setExploreBtnW] = useState(260);
 
@@ -1286,7 +1290,7 @@ export default function GameScreen() {
     setCooldownDuration(duration);
     setIsInteracting(true);
 
-    const roll = rollEvent(char);
+    const roll = rollEvent(char, gameState.currentMap);
     setScene(roll.sceneType);
     incrementEvents();
 
@@ -1333,11 +1337,8 @@ export default function GameScreen() {
       gatherXpRef.current = 0;
       gatherXpBonusRef.current = 0;
       setGatherMaterial(roll.material);
-      // Tool determines node count for this event
-      const matchedTool =
-        roll.material.type === "RubyShard"
-          ? null
-          : char.equippedTools[MATERIAL_TO_TOOL[roll.material.type]];
+      // Tool determines node count for this event (RubyShard is an ore, so pickaxe applies)
+      const matchedTool = char.equippedTools[MATERIAL_TO_TOOL[roll.material.type]];
       let computedAttempts: number;
       if (matchedTool) {
         const base =
@@ -1714,9 +1715,14 @@ export default function GameScreen() {
             <Text style={styles.charName} numberOfLines={1}>
               {authUsername ?? "Traveler"}
             </Text>
-            <Text style={styles.charScene} numberOfLines={1}>
-              {SCENE_NAME_MAP[gameState.currentScene] ?? "Mountain Road"}
-            </Text>
+            <Pressable
+              onPress={() => setShowMapPicker(true)}
+              hitSlop={6}
+            >
+              <Text style={styles.charScene} numberOfLines={1}>
+                {MAPS[gameState.currentMap].name} ↓
+              </Text>
+            </Pressable>
             <View style={styles.xpRow}>
               <GemBar
                 progress={Math.min(1, char.xp / char.xpToNext)}
@@ -2171,6 +2177,95 @@ export default function GameScreen() {
         energyLimitExtender={char.energyLimitExtender}
         onBuyMaxEnergy={purchaseEnergyLimitExtender}
       />
+      {/* Map picker modal */}
+      {showMapPicker && (
+        <View
+          style={{
+            position: "absolute",
+            top: 0, left: 0, right: 0, bottom: 0,
+            backgroundColor: "rgba(7,4,9,0.85)",
+            justifyContent: "center", alignItems: "center",
+            zIndex: 100, padding: 20,
+          }}
+        >
+          <View style={{
+            width: "100%", maxWidth: 360, backgroundColor: Colors.game.surface,
+            borderRadius: 16, borderWidth: 1, borderColor: Colors.game.gold + "44",
+            padding: 16, gap: 8,
+          }}>
+            <Text style={{
+              fontSize: 18, fontFamily: "Inter_700Bold", color: Colors.game.gold,
+              textAlign: "center", marginBottom: 4,
+            }}>
+              Choose Region
+            </Text>
+            {Object.values(MAPS).map((map) => {
+              const locked = map.cost > 0 && gameState.currentMap !== map.id;
+              const current = gameState.currentMap === map.id;
+              return (
+                <Pressable
+                  key={map.id}
+                  onPress={() => {
+                    if (current) { setShowMapPicker(false); return; }
+                    if (locked) {
+                      if (char.gold >= map.cost) {
+                        setCurrentMap(map.id);
+                        addLogEntry({
+                          id: `map-${Date.now()}`, timestamp: Date.now(), type: "gold_xp",
+                          summary: `Entered ${map.name} (-${map.cost.toLocaleString()} gold)`,
+                          goldGained: -map.cost, xpGained: 0,
+                          material: null,
+                        });
+                        setShowMapPicker(false);
+                      }
+                      return;
+                    }
+                    setCurrentMap(map.id);
+                    setShowMapPicker(false);
+                  }}
+                  style={({ pressed }) => ({
+                    flexDirection: "row", alignItems: "center", gap: 10,
+                    padding: 10, borderRadius: 10,
+                    backgroundColor: current ? Colors.game.gold + "22" : pressed ? Colors.game.gold + "11" : "transparent",
+                    borderWidth: current ? 1 : 0, borderColor: Colors.game.gold + "66",
+                  })}
+                >
+                  <Text style={{ fontSize: 20 }}>
+                    {map.id === "m1" ? "\ud83c\udf32" : map.id === "m2" ? "\u26cf" : map.id === "m3" ? "\ud83e\uddea" : map.id === "m4" ? "\ud83c\udf0a" : map.id === "m5" ? "\ud83c\udfd4" : map.id === "m6" ? "\ud83c\udfd8" : map.id === "m7" ? "\ud83c\udfd9" : "\ud83c\udf3e"}
+                  </Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{
+                      fontSize: 13, fontFamily: "Inter_700Bold",
+                      color: current ? Colors.game.gold : locked ? Colors.game.textMuted : Colors.game.text,
+                    }}>
+                      {map.name}
+                    </Text>
+                    <Text style={{
+                      fontSize: 10, fontFamily: "Inter_400Regular", color: Colors.game.textMuted,
+                    }}>
+                      {map.theme} {locked ? `\u00b7 ${map.cost.toLocaleString()}g` : ""}
+                    </Text>
+                  </View>
+                  {current && <Text style={{ fontSize: 11, color: Colors.game.gold }}>\u2713</Text>}
+                  {locked && char.gold < map.cost && (
+                    <Feather name="lock" size={14} color={Colors.game.textMuted} />
+                  )}
+                </Pressable>
+              );
+            })}
+            <Pressable
+              onPress={() => setShowMapPicker(false)}
+              style={{
+                marginTop: 4, padding: 10, alignItems: "center",
+              }}
+            >
+              <Text style={{ fontSize: 12, color: Colors.game.textMuted, fontFamily: "Inter_500Medium" }}>
+                Close
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
       <ChatModal visible={showChat} onClose={() => setShowChat(false)} />
       <StatsModal
         visible={showStats}
@@ -2188,9 +2283,8 @@ export default function GameScreen() {
         totalAttempts={gatherAttempts}
         xpToNext={char.xpToNext}
         equippedTool={
-          gatherMaterial && gatherMaterial.type !== "RubyShard"
-            ? (char.equippedTools[MATERIAL_TO_TOOL[gatherMaterial.type]] ??
-              null)
+          gatherMaterial
+            ? (char.equippedTools[MATERIAL_TO_TOOL[gatherMaterial.type]] ?? null)
             : null
         }
         sweepCharges={char.craftingEnergy}
@@ -2208,6 +2302,22 @@ export default function GameScreen() {
         npc={battleNpc}
         playerStats={getEffectiveStats(char)}
         playerLevel={char.level}
+        healingPotions={char.potionBag
+          .filter((p) => p.type === "Heal")
+          .map((p) => ({
+            id: p.id,
+            rarity: p.rarity,
+            tier: p.tier,
+            effectPercent: p.effectPercent,
+          }))}
+        onHeal={(id) => {
+          const potion = char.potionBag.find((p) => p.id === id);
+          if (!potion || potion.type !== "Heal") return 0;
+          const maxHp = Math.max(1, Math.floor(getEffectiveStats(char).health * 10));
+          const restored = Math.floor((maxHp * potion.effectPercent) / 100);
+          consumePotion(potion);
+          return restored;
+        }}
         onComplete={handleBattleComplete}
       />
       <BattleDropModal

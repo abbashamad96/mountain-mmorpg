@@ -26,6 +26,7 @@ export function PotionBagModal({ potion, onClose, onConsume, onSellOnAh }: Potio
     potion.type === "Gold" ? "Gold Boost" :
     potion.type === "XP" ? "XP Boost" :
     potion.type === "Energy" ? "Energy Refill" :
+    potion.type === "Heal" ? "Healing Tonic" :
     "Cooldown Reduction";
   const effectDesc = potion.type === "Gold"
     ? `Increases gold gained by ${potion.effectPercent}% for ${potion.durationSeconds}s`
@@ -33,11 +34,13 @@ export function PotionBagModal({ potion, onClose, onConsume, onSellOnAh }: Potio
     ? `Increases XP gained by ${potion.effectPercent}% for ${potion.durationSeconds}s`
     : potion.type === "Energy"
     ? `Refills ${potion.effectPercent} crafting energy points`
+    : potion.type === "Heal"
+    ? `Restores ${potion.effectPercent}% of max HP in battle`
     : `Reduces exploration cooldown by ${potion.effectPercent}% for ${potion.durationSeconds}s`;
 
   const activeBuff = useMemo(() => {
-    if (potion.type === "Energy") return null;
-    const multiplier = getActiveBuffMultiplier(potion.type);
+    if (potion.type === "Energy" || potion.type === "Heal") return null;
+    const multiplier = getActiveBuffMultiplier(potion.type as "Gold" | "XP" | "Exploration");
     if (multiplier > 1) {
       const pct = Math.round((multiplier - 1) * 100);
       return `Active: ${pct}% boost active`;

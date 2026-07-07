@@ -732,6 +732,90 @@ uri = "file://artifacts/mountain-game/assets/splash/Potion_Energy_Elite.png"
 type = "image"
 title = "Energy stone elite"
 
+[[generated]]
+id = "Jt2aQ_SjAVJ4HrzyRIHqu"
+uri = "file://artifacts/mountain-game/assets/images/materials/ruby_common.png"
+type = "image"
+title = "Ruby Shard Common"
+
+[[generated]]
+id = "NsqSCu5fLcY6umwCBY-Ap"
+uri = "file://artifacts/mountain-game/assets/images/materials/ruby_uncommon.png"
+type = "image"
+title = "Ruby Shard Uncommon"
+
+[[generated]]
+id = "oIU39HelR6vp4qz_MovgK"
+uri = "file://artifacts/mountain-game/assets/images/materials/ruby_rare.png"
+type = "image"
+title = "Ruby Shard Rare"
+
+[[generated]]
+id = "DH_kEpBW2lOOiZ4wOBrTc"
+uri = "file://artifacts/mountain-game/assets/images/materials/ruby_epic.png"
+type = "image"
+title = "Ruby Shard Epic"
+
+[[generated]]
+id = "X3H3Y3OkZ3ExJGS1ckR09"
+uri = "file://artifacts/mountain-game/assets/images/materials/ruby_elite.png"
+type = "image"
+title = "Ruby Shard Elite"
+
+[[generated]]
+id = "oRYAzgW5H8zsbIGIIDlZt"
+uri = "file://artifacts/mountain-game/assets/images/materials/ruby_legendary.png"
+type = "image"
+title = "Ruby Shard Legendary"
+
+[[generated]]
+id = "z98nyWeyeXVsek5nd4aNr"
+uri = "file://artifacts/mountain-game/assets/images/materials/ruby_superior.png"
+type = "image"
+title = "Ruby Shard Superior"
+
+[[generated]]
+id = "zTWWFqTXQpXr0eLJgzUMp"
+uri = "file://artifacts/mountain-game/assets/images/materials/ruby_cosmic.png"
+type = "image"
+title = "Ruby Shard Cosmic"
+
+[[generated]]
+id = "WIvmTH-BdzOS6M_ZRPKJW"
+uri = "file://artifacts/mountain-game/assets/splash/Potion_Heal_Common.png"
+type = "image"
+title = "Healing Potion Common"
+
+[[generated]]
+id = "BvsgyzkvstGfvxGYcKZca"
+uri = "file://artifacts/mountain-game/assets/splash/Potion_Heal_Uncommon.png"
+type = "image"
+title = "Healing Potion Uncommon"
+
+[[generated]]
+id = "DmkYjN4kU6ck9igzKQM1a"
+uri = "file://artifacts/mountain-game/assets/splash/Potion_Heal_Rare.png"
+type = "image"
+title = "Healing Potion Rare"
+
+[[generated]]
+id = "vRhzMRZlKJaoWGDsVat_z"
+uri = "file://artifacts/mountain-game/assets/splash/Potion_Heal_Epic.png"
+type = "image"
+title = "Healing Potion Epic"
+
+[[generated]]
+id = "XlrMY_fpxTtCN5G2eoqlM"
+uri = "file://artifacts/mountain-game/assets/splash/Potion_Heal_Elite.png"
+type = "image"
+title = "Healing Potion Elite"
+
+[[generated]]
+id = "ir4WzAiNz8huZ9wu89bCR"
+uri = "file://artifacts/mountain-game/assets/splash/Potion_Heal_Legendary.png"
+type = "image"
+title = "Healing Potion Legendary"
+
 [[outputs]]
 id = "4CBJFvXwsNFJDl_BWSZBr"
 uri = "file://artifacts/mountain-game/assets/splash/Potion_Energy_Uncommon.png"

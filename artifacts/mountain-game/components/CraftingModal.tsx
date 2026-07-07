@@ -211,9 +211,12 @@ export function CraftingModal({ visible, onClose, onListItemOnAh, onListPotionOn
 
   const handleCraft = () => {
     if (!canCraft) return;
-    const ok = startCraftingJob(selectedRarity, selectedTier, allocation as Record<string, number>, quantity);
-    if (ok) {
+    const result = startCraftingJob(selectedRarity, selectedTier, allocation as Record<string, number>, quantity);
+    if (result.ok) {
       setAllocation({ ...INITIAL_ALLOCATION });
+    } else if (result.reason) {
+      // Log reason for debugging; UI already shows disabled state reason
+      console.warn("Craft failed:", result.reason);
     }
   };
 
