@@ -308,8 +308,20 @@ export function rollNpcDrop(npc: NpcBattleStats): NpcDropResult {
   const materialChance = npc.version === 3 ? 45 : 40;
 
   if (r < 10) {
-    // 10% rare drop: 5% potion, 5% energy stone, 1% tool, 89% equipment
+    // 10% rare drop
+    const isSuperiorCosmic = npc.rarity === "Superior" || npc.rarity === "Cosmic";
     const roll = Math.random() * 100;
+    if (isSuperiorCosmic) {
+      // Superior/Cosmic: 99% equipment, 1% tool (no potions)
+      if (roll < 1) {
+        const tool = rollToolDrop(npc.rarity, npc.version as ItemTier);
+        return { type: "tool", tool };
+      } else {
+        const item = rollItemDropFromMonster(npc.rarity, npc.version as ItemTier);
+        return { type: "item", item };
+      }
+    }
+    // Common–Legendary: 5% potion, 5% energy stone, 1% tool, 89% equipment
     if (roll < 5) {
       const potion = rollPotionDrop(npc.rarity, npc.version as ItemTier);
       return { type: "potion", potion };

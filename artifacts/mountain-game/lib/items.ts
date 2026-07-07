@@ -1,3 +1,5 @@
+import { GatheringTool, rollToolDrop } from "@/lib/tools";
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export type ItemSlot = "Weapon" | "Armor" | "Boots" | "Helmet" | "Amulet" | "Ring";
@@ -41,7 +43,7 @@ export interface Potion {
   tradable: boolean;
 }
 
-export type ChestDrop = GameItem | Potion;
+export type ChestDrop = GameItem | Potion | GatheringTool;
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -375,7 +377,9 @@ export function rollPotionType(): PotionType {
 
 export function rollPotionRarity(chestRarity: ItemRarity, chestTier: ItemTier): PotionRarity {
   const itemRarity = rollItemRarityFromMonster(chestRarity, chestTier);
-  const idx = POTION_RARITIES.indexOf(itemRarity as PotionRarity);
+  // Healing potions have no Superior/Cosmic quality — cap at Legendary
+  const capped = itemRarity === "Superior" || itemRarity === "Cosmic" ? "Legendary" : itemRarity;
+  const idx = POTION_RARITIES.indexOf(capped as PotionRarity);
   if (idx >= 0) return POTION_RARITIES[idx];
   return "Legendary";
 }
@@ -474,8 +478,21 @@ export function rollExplorationChest(rarity: ItemRarity, tier: ItemTier): ItemCh
 }
 
 export function openChest(chest: ItemChest): ChestDrop {
+  const isSuperiorCosmic = chest.rarity === "Superior" || chest.rarity === "Cosmic";
+  if (isSuperiorCosmic) {
+    // Superior/Cosmic chests: 99% equipment, 1% tool (no potions)
+    const roll = Math.random() * 100;
+    if (roll < 1) {
+      return rollToolDrop(chest.rarity, chest.tier);
+    }
+    const itemRarity = rollItemRarityFromMonster(chest.rarity, chest.tier);
+    const itemTier   = rollItemTier(chest.tier);
+    const quality    = rollItemQuality();
+    const slot       = ITEM_SLOTS[Math.floor(Math.random() * ITEM_SLOTS.length)];
+    return generateItem(slot, itemRarity, itemTier, quality);
+  }
+  // Common–Legendary chests: 5% potion, 5% energy stone, 89% equipment
   // Tools are handled separately by ChestOpenModal (1% chance)
-  // Remaining 99%: 5% potion, 5% energy stone, 89% equipment
   const roll = Math.random() * 99;
   if (roll < 5) {
     return rollPotionDrop(chest.rarity, chest.tier);

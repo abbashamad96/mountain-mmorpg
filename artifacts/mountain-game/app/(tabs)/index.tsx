@@ -37,6 +37,7 @@ import { ToolShopModal } from "@/components/ToolShopModal";
 import { RubyShopModal } from "@/components/RubyShopModal";
 import { QuickPotionPicker } from "@/components/QuickPotionPicker";
 import { CraftingModal } from "@/components/CraftingModal";
+import { MapDetailsModal } from "@/components/MapDetailsModal";
 import { TimerBar } from "@/components/TimerBar";
 import Colors from "@/constants/colors";
 import {
@@ -54,6 +55,7 @@ import {
   ActiveBuff,
   MAPS,
   MapId,
+  GameMap,
 } from "@/context/GameContext";
 import {
   GameItem,
@@ -787,6 +789,7 @@ interface BottomTabBarProps {
   onPressInventory: () => void;
   onPressChat: () => void;
   onPressCraft: () => void;
+  onPressMaps: () => void;
   unreadCount: number;
   bottomPad: number;
 }
@@ -878,6 +881,7 @@ function BottomTabBar({
   onPressInventory,
   onPressChat,
   onPressCraft,
+  onPressMaps,
   unreadCount,
   bottomPad,
 }: BottomTabBarProps) {
@@ -895,10 +899,10 @@ function BottomTabBar({
         style={tabBarStyles.topTrim}
       />
       <TabButton
-        icon="map-pin"
-        label="Mountain"
+        icon="map"
+        label="Maps"
         color={Colors.game.gold}
-        active
+        onPress={onPressMaps}
       />
       <TabButton
         icon="shopping-bag"
@@ -1080,6 +1084,7 @@ export default function GameScreen() {
   const [showCrafting, setShowCrafting] = useState(false);
   const [showRubyShop, setShowRubyShop] = useState(false);
   const [showMapPicker, setShowMapPicker] = useState(false);
+  const [selectedMap, setSelectedMap] = useState<GameMap | null>(null);
   const [explorePressed, setExplorePressed] = useState(false);
   const [exploreBtnW, setExploreBtnW] = useState(260);
 
@@ -1715,14 +1720,9 @@ export default function GameScreen() {
             <Text style={styles.charName} numberOfLines={1}>
               {authUsername ?? "Traveler"}
             </Text>
-            <Pressable
-              onPress={() => setShowMapPicker(true)}
-              hitSlop={6}
-            >
-              <Text style={styles.charScene} numberOfLines={1}>
-                {MAPS[gameState.currentMap].name} ↓
-              </Text>
-            </Pressable>
+            <Text style={styles.charScene} numberOfLines={1}>
+              {MAPS[gameState.currentMap].name}
+            </Text>
             <View style={styles.xpRow}>
               <GemBar
                 progress={Math.min(1, char.xp / char.xpToNext)}
@@ -1935,6 +1935,7 @@ export default function GameScreen() {
         }}
         onPressChat={() => setShowChat(true)}
         onPressCraft={() => setShowCrafting(true)}
+        onPressMaps={() => setShowMapPicker(true)}
         unreadCount={unreadCount}
         bottomPad={bottomPad}
       />
@@ -2207,21 +2208,7 @@ export default function GameScreen() {
                   key={map.id}
                   onPress={() => {
                     if (current) { setShowMapPicker(false); return; }
-                    if (locked) {
-                      if (char.gold >= map.cost) {
-                        setCurrentMap(map.id);
-                        addLogEntry({
-                          id: `map-${Date.now()}`, timestamp: Date.now(), type: "gold_xp",
-                          summary: `Entered ${map.name} (-${map.cost.toLocaleString()} gold)`,
-                          goldGained: -map.cost, xpGained: 0,
-                          material: null,
-                        });
-                        setShowMapPicker(false);
-                      }
-                      return;
-                    }
-                    setCurrentMap(map.id);
-                    setShowMapPicker(false);
+                    setSelectedMap(map);
                   }}
                   style={({ pressed }) => ({
                     flexDirection: "row", alignItems: "center", gap: 10,
@@ -2230,9 +2217,6 @@ export default function GameScreen() {
                     borderWidth: current ? 1 : 0, borderColor: Colors.game.gold + "66",
                   })}
                 >
-                  <Text style={{ fontSize: 20 }}>
-                    {map.id === "m1" ? "\ud83c\udf32" : map.id === "m2" ? "\u26cf" : map.id === "m3" ? "\ud83e\uddea" : map.id === "m4" ? "\ud83c\udf0a" : map.id === "m5" ? "\ud83c\udfd4" : map.id === "m6" ? "\ud83c\udfd8" : map.id === "m7" ? "\ud83c\udfd9" : "\ud83c\udf3e"}
-                  </Text>
                   <View style={{ flex: 1 }}>
                     <Text style={{
                       fontSize: 13, fontFamily: "Inter_700Bold",
@@ -2266,6 +2250,28 @@ export default function GameScreen() {
           </View>
         </View>
       )}
+
+      {/* Map Details Modal */}
+      <MapDetailsModal
+        visible={!!selectedMap}
+        map={selectedMap}
+        currentMapId={gameState.currentMap}
+        gold={char.gold}
+        onClose={() => setSelectedMap(null)}
+        onTravel={(mapId: MapId, cost: number) => {
+          setSelectedMap(null);
+          setShowMapPicker(false);
+          setCurrentMap(mapId);
+          if (cost > 0) {
+            addLogEntry({
+              id: `map-${Date.now()}`, timestamp: Date.now(), type: "gold_xp",
+              summary: `Entered ${MAPS[mapId].name} (-${cost.toLocaleString()} gold)`,
+              goldGained: -cost, xpGained: 0,
+              material: null,
+            });
+          }
+        }}
+      />
       <ChatModal visible={showChat} onClose={() => setShowChat(false)} />
       <StatsModal
         visible={showStats}

@@ -51,14 +51,14 @@ const SPLASH: Record<MaterialType, Record<RarityName, ImageSourcePropType>> = {
     Cosmic:    require("@/assets/images/materials/leather_cosmic.png"),
   },
   RubyShard: {
-    Common:    require("@/assets/images/materials/ruby_common.png"),
-    Uncommon:  require("@/assets/images/materials/ruby_uncommon.png"),
-    Rare:      require("@/assets/images/materials/ruby_rare.png"),
-    Epic:      require("@/assets/images/materials/ruby_epic.png"),
-    Elite:     require("@/assets/images/materials/ruby_elite.png"),
+    Common:    require("@/assets/images/materials/ruby_legendary.png"),
+    Uncommon:  require("@/assets/images/materials/ruby_legendary.png"),
+    Rare:      require("@/assets/images/materials/ruby_legendary.png"),
+    Epic:      require("@/assets/images/materials/ruby_legendary.png"),
+    Elite:     require("@/assets/images/materials/ruby_legendary.png"),
     Legendary: require("@/assets/images/materials/ruby_legendary.png"),
-    Superior:  require("@/assets/images/materials/ruby_superior.png"),
-    Cosmic:    require("@/assets/images/materials/ruby_cosmic.png"),
+    Superior:  require("@/assets/images/materials/ruby_legendary.png"),
+    Cosmic:    require("@/assets/images/materials/ruby_legendary.png"),
   },
 };
 

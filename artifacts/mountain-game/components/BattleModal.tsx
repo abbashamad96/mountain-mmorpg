@@ -4,6 +4,7 @@ import {
   Image,
   ImageSourcePropType,
   Modal,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -51,7 +52,7 @@ interface BattleModalProps {
   onComplete: (victory: boolean, goldReward: number, xpReward: number) => void;
 }
 
-type BattlePhase = "intro" | "fighting" | "player_turn" | "victory" | "defeat" | "fled";
+type BattlePhase = "intro" | "fighting" | "player_turn" | "heal_picker" | "victory" | "defeat" | "fled";
 interface LogLine { id: number; text: string; color: string }
 let lineId = 0;
 
@@ -66,10 +67,13 @@ export function BattleModal({ visible, npc, playerStats, playerLevel, healingPot
   const [log, setLog]           = useState<LogLine[]>([]);
   // Bar: 0 = NPC acting / 100 = player's turn ready
   const [barPct, setBarPct]     = useState(0);
-  const [healBtnPulse, setHealBtnPulse] = useState(false);
+  const [, setSelectedHealId] = useState<string | null>(null);
 
   const healingPotionsRef = useRef(healingPotions);
   healingPotionsRef.current = healingPotions;
+
+  const [healUsed, setHealUsed] = useState(false);
+  const healUsedRef = useRef(false);
 
   // Timeline refs — the only combat state that matters
   const playerHpRef      = useRef(0);
@@ -234,6 +238,8 @@ export function BattleModal({ visible, npc, playerStats, playerLevel, healingPot
       setNpcHp(npc.hp);
       setLog([]);
       setBarPct(0);
+      setHealUsed(false);
+      healUsedRef.current = false;
       fadeAnim.setValue(0);
       scaleAnim.setValue(0.85);
 
@@ -259,15 +265,22 @@ export function BattleModal({ visible, npc, playerStats, playerLevel, healingPot
     doPlayerAttack();
   }, []);
 
-  const handleHeal = useCallback(() => {
+  const handleShowHealPicker = useCallback(() => {
     if (phaseRef.current !== "player_turn") return;
-    const potions = healingPotionsRef.current;
-    if (potions.length === 0) return;
-    const best = potions.reduce((a, b) => a.effectPercent >= b.effectPercent ? a : b);
-    const restored = onHeal(best.id);
-    if (restored <= 0) return;
+    if (healUsedRef.current) return;
     clearPending();
     stopPulse();
+    phaseRef.current = "heal_picker";
+    setPhase("heal_picker");
+    setSelectedHealId(null);
+  }, []);
+
+  const handleSelectHeal = useCallback((id: string) => {
+    if (phaseRef.current !== "heal_picker") return;
+    const restored = onHeal(id);
+    if (restored <= 0) return;
+    healUsedRef.current = true;
+    setHealUsed(true);
     const maxHp = Math.max(1, Math.floor(playerStatsRef.current.health * 10));
     const newHp = Math.min(maxHp, playerHpRef.current + restored);
     playerHpRef.current = newHp;
@@ -280,6 +293,13 @@ export function BattleModal({ visible, npc, playerStats, playerLevel, healingPot
     setPhase("fighting");
     resolveNextTurn();
   }, [onHeal]);
+
+  const handleCancelHeal = useCallback(() => {
+    if (phaseRef.current !== "heal_picker") return;
+    phaseRef.current = "player_turn";
+    setPhase("player_turn");
+    startPulse();
+  }, []);
 
   const handleFlee = useCallback(() => {
     if (phaseRef.current !== "fighting" && phaseRef.current !== "player_turn") return;
@@ -300,6 +320,7 @@ export function BattleModal({ visible, npc, playerStats, playerLevel, healingPot
   const rarityColor  = RARITY_COLORS[npc.rarity];
   const isPlayerTurn = phase === "player_turn";
   const isFighting   = phase === "fighting" || phase === "player_turn";
+  const isHealPicker = phase === "heal_picker";
   const blockPct     = calcBlock(playerStats.defence);
 
   // Derived turn info for the calc card
@@ -390,7 +411,7 @@ export function BattleModal({ visible, npc, playerStats, playerLevel, healingPot
             </ScrollView>
 
             {/* Buttons */}
-            {isFighting && (
+            {isFighting && !isHealPicker && (
               <View style={styles.btnRow}>
                 <FantasyButton
                   label="FLEE"
@@ -400,10 +421,10 @@ export function BattleModal({ visible, npc, playerStats, playerLevel, healingPot
                   style={styles.fleeBtn}
                 />
                 <FantasyButton
-                  label="💊"
+                  label="HEAL"
                   variant="emerald"
-                  onPress={handleHeal}
-                  disabled={!isPlayerTurn || healingPotions.length === 0}
+                  onPress={handleShowHealPicker}
+                  disabled={!isPlayerTurn || healingPotions.length === 0 || healUsed}
                   style={styles.healBtn}
                   size="sm"
                 />
@@ -419,6 +440,56 @@ export function BattleModal({ visible, npc, playerStats, playerLevel, healingPot
                     fullWidth
                   />
                 </Animated.View>
+              </View>
+            )}
+
+            {/* Heal potion picker overlay */}
+            {phase === "heal_picker" && (
+              <View style={{ gap: 8 }}>
+                <Text style={{
+                  fontSize: 12, fontFamily: "Inter_700Bold", color: Colors.game.gold,
+                  textAlign: "center", letterSpacing: 1,
+                }}>
+                  SELECT HEALING TONIC
+                </Text>
+                {healingPotions.map((p) => (
+                  <Pressable
+                    key={p.id}
+                    onPress={() => handleSelectHeal(p.id)}
+                    style={({ pressed }) => ({
+                      flexDirection: "row", alignItems: "center", gap: 10,
+                      padding: 10, borderRadius: 10,
+                      backgroundColor: pressed ? Colors.game.gold + "11" : Colors.game.surface,
+                      borderWidth: 1, borderColor: Colors.game.gold + "33",
+                    })}
+                  >
+                    <Text style={{ fontSize: 20 }}>💊</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{
+                        fontSize: 12, fontFamily: "Inter_700Bold",
+                        color: RARITY_COLORS[p.rarity as RarityName] ?? Colors.game.text,
+                      }}>
+                        {p.rarity} T{p.tier}
+                      </Text>
+                      <Text style={{
+                        fontSize: 10, fontFamily: "Inter_400Regular", color: Colors.game.textMuted,
+                      }}>
+                        Heal +{p.effectPercent}% HP
+                      </Text>
+                    </View>
+                    <Text style={{
+                      fontSize: 11, fontFamily: "Inter_500Medium", color: Colors.game.green,
+                    }}>
+                      +{p.effectPercent}%
+                    </Text>
+                  </Pressable>
+                ))}
+                <FantasyButton
+                  label="CANCEL"
+                  variant="dark"
+                  onPress={handleCancelHeal}
+                  size="sm"
+                />
               </View>
             )}
 

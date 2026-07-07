@@ -132,14 +132,13 @@ export function rollCraftQuality(level: number): ItemQuality {
   return rollFromWeights(ITEM_QUALITIES, [basic, good, excellent]);
 }
 
-// Common–Legendary: 74% equipment, 20% potion, 5% heal potion, 1% tool
-// Superior/Cosmic:  94% equipment, 5% heal potion, 1% tool
+// Common–Legendary: 74% equipment, 25% potion, 1% tool
+// Superior/Cosmic:  99% equipment, 1% tool (no potions)
 export function rollCraftResultKind(rarity: ItemRarity): CraftResultKind {
   const isSuperiorCosmic = rarity === "Superior" || rarity === "Cosmic";
   const r = Math.random() * 100;
   if (r < 1) return "tool";
   if (!isSuperiorCosmic && r < 26) return "potion";
-  if (isSuperiorCosmic && r < 6) return "potion";
   return "equipment";
 }
 
