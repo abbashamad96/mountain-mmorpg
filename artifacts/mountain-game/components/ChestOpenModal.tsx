@@ -44,6 +44,7 @@ interface ChestOpenModalProps {
   onClaim: (drop: FullChestDrop) => void;
   onClose?: () => void;
   onSellOnAh?: () => void;
+  playerLevel?: number;
   onEquipItem?: (item: GameItem) => void;
   onSalvageItem?: (item: GameItem) => void;
   onSellItemToNpc?: (item: GameItem) => void;
@@ -63,7 +64,7 @@ const OPEN_MESSAGES: Record<string, string> = {
 
 // ─── Component ──────────────────────────────────────────────────────────────
 
-export function ChestOpenModal({ chest, onClaim, onClose, onSellOnAh, onEquipItem, onSalvageItem, onSellItemToNpc, onConsumePotion }: ChestOpenModalProps) {
+export function ChestOpenModal({ chest, onClaim, onClose, onSellOnAh, playerLevel = 1, onEquipItem, onSalvageItem, onSellItemToNpc, onConsumePotion }: ChestOpenModalProps) {
   const [phase, setPhase] = useState<"idle" | "opening" | "revealed">("idle");
   const [revealedDrop, setRevealedDrop] = useState<FullChestDrop | null>(null);
 
@@ -211,7 +212,20 @@ export function ChestOpenModal({ chest, onClaim, onClose, onSellOnAh, onEquipIte
                       {(onEquipItem || (onSellOnAh && revealedDrop.tradable)) && (
                         <View style={styles.actionRow}>
                           {onEquipItem && (
-                            <FantasyButton label="EQUIP" icon="shield-checkmark" variant="emerald" style={styles.actionHalf} onPress={() => onEquipItem(revealedDrop)} />
+                            (() => {
+                              const req = revealedDrop.levelRequirement ?? 0;
+                              const meetsLevel = playerLevel >= req;
+                              return (
+                                <FantasyButton
+                                  label={meetsLevel ? "EQUIP" : `LV ${req} REQ`}
+                                  icon={meetsLevel ? "shield-checkmark" : "lock-closed"}
+                                  variant={meetsLevel ? "emerald" : "dark"}
+                                  style={styles.actionHalf}
+                                  onPress={meetsLevel ? () => onEquipItem(revealedDrop) : undefined}
+                                  disabled={!meetsLevel}
+                                />
+                              );
+                            })()
                           )}
                           {onSellOnAh && revealedDrop.tradable && (
                             <FantasyButton label="LIST ON AH" icon="pricetag" variant="ember" style={styles.actionHalf} onPress={onSellOnAh} />

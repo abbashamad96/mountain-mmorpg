@@ -25,6 +25,7 @@ interface CraftRevealModalProps {
   visible: boolean;
   results: CraftResult[];
   onClose: () => void;
+  playerLevel?: number;
   onEquipItem?: (item: GameItem) => void;
   onSalvageItem?: (item: GameItem) => void;
   onSellItemToNpc?: (item: GameItem) => void;
@@ -34,7 +35,7 @@ interface CraftRevealModalProps {
 }
 
 export function CraftRevealModal({
-  visible, results, onClose,
+  visible, results, onClose, playerLevel = 1,
   onEquipItem, onSalvageItem, onSellItemToNpc, onSellOnAh,
   onUsePotion, onSellPotionOnAh,
 }: CraftRevealModalProps) {
@@ -210,12 +211,21 @@ export function CraftRevealModal({
                 <>
                   <View style={ss.actionRow}>
                     {onEquipItem && (
-                      <Pressable
-                        style={[ss.actionBtn, { borderColor: rc, backgroundColor: rc + "22", flex: 1 }]}
-                        onPress={() => doAction(() => onEquipItem(item))}
-                      >
-                        <Text style={[ss.actionBtnTxt, { color: rc }]}>EQUIP</Text>
-                      </Pressable>
+                      (() => {
+                        const req = item.levelRequirement ?? 0;
+                        const meetsLevel = playerLevel >= req;
+                        return (
+                          <Pressable
+                            style={[ss.actionBtn, { borderColor: rc, backgroundColor: rc + "22", flex: 1 }, !meetsLevel && ss.btnDim]}
+                            onPress={meetsLevel ? () => doAction(() => onEquipItem(item)) : undefined}
+                            disabled={!meetsLevel}
+                          >
+                            <Text style={[ss.actionBtnTxt, { color: meetsLevel ? rc : Colors.game.textMuted }]}>
+                              {meetsLevel ? "EQUIP" : `LV ${req} REQ`}
+                            </Text>
+                          </Pressable>
+                        );
+                      })()
                     )}
                     {onSellOnAh && item.tradable && (
                       <Pressable
@@ -361,6 +371,7 @@ const ss = StyleSheet.create({
     paddingVertical: 11, alignItems: "center",
   },
   actionBtnTxt: { fontSize: 11, fontFamily: "Inter_700Bold", letterSpacing: 1 },
+  btnDim: { opacity: 0.5 },
 
   nextBtn: {
     marginHorizontal: 18, marginBottom: 24, marginTop: 8,

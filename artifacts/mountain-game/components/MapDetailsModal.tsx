@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   Modal,
   Pressable,
@@ -27,6 +27,8 @@ export function MapDetailsModal({
   onClose,
   onTravel,
 }: MapDetailsModalProps) {
+  const [confirmingTravel, setConfirmingTravel] = useState(false);
+
   if (!map) return null;
 
   const isCurrent = currentMapId === map.id;
@@ -91,20 +93,52 @@ export function MapDetailsModal({
                     </Text>
                   </View>
                 )}
-                <FantasyButton
-                  label={isCurrent ? "CURRENT REGION" : isLocked && !canAfford ? "NOT ENOUGH GOLD" : "TRAVEL"}
-                  variant={isCurrent ? "dark" : isLocked && !canAfford ? "dark" : "gold"}
-                  onPress={() => {
-                    if (isCurrent || (isLocked && !canAfford)) return;
-                    onTravel(map.id, map.cost);
-                  }}
-                  disabled={isCurrent || (isLocked && !canAfford)}
-                  fullWidth
-                />
+                {!confirmingTravel ? (
+                  <FantasyButton
+                    label={isLocked && !canAfford ? "NOT ENOUGH GOLD" : "TRAVEL"}
+                    variant={isLocked && !canAfford ? "dark" : "gold"}
+                    onPress={() => {
+                      if (isLocked && !canAfford) return;
+                      setConfirmingTravel(true);
+                    }}
+                    disabled={isLocked && !canAfford}
+                    fullWidth
+                  />
+                ) : (
+                  <View style={styles.confirmBox}>
+                    <Text style={styles.confirmText}>
+                      Travel to {map.name}?
+                    </Text>
+                    {isLocked && (
+                      <Text style={styles.confirmCost}>
+                        Cost: {map.cost.toLocaleString()} G
+                      </Text>
+                    )}
+                    <View style={styles.confirmRow}>
+                      <Pressable
+                        style={[styles.confirmBtn, styles.confirmYes]}
+                        onPress={() => {
+                          setConfirmingTravel(false);
+                          onTravel(map.id, map.cost);
+                        }}
+                      >
+                        <Text style={styles.confirmYesTxt}>YES</Text>
+                      </Pressable>
+                      <Pressable
+                        style={[styles.confirmBtn, styles.confirmNo]}
+                        onPress={() => setConfirmingTravel(false)}
+                      >
+                        <Text style={styles.confirmNoTxt}>NO</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                )}
               </View>
             )}
             {isCurrent && (
-              <Text style={styles.currentNote}>You are currently in this region.</Text>
+              <View style={styles.currentBadge}>
+                <Text style={styles.currentBadgeText}>CURRENT REGION</Text>
+              </View>
             )}
 
             <Pressable onPress={onClose} style={{ alignItems: "center", paddingTop: 4 }}>
@@ -141,8 +175,47 @@ const styles = StyleSheet.create({
   costKey: { fontSize: 12, fontFamily: "Inter_500Medium", color: Colors.game.textDim },
   costVal: { fontSize: 13, fontFamily: "Inter_700Bold", color: Colors.game.gold },
   cannotAfford: { color: Colors.game.red },
-  currentNote: {
-    fontSize: 11, fontFamily: "Inter_500Medium", color: Colors.game.green,
-    textAlign: "center", paddingVertical: 4,
+  currentBadge: {
+    alignSelf: "center",
+    backgroundColor: Colors.game.green + "22",
+    borderRadius: 8, borderWidth: 1, borderColor: Colors.game.green + "55",
+    paddingHorizontal: 14, paddingVertical: 6,
+  },
+  currentBadgeText: {
+    fontSize: 11, fontFamily: "Inter_700Bold", color: Colors.game.green,
+    letterSpacing: 0.5,
+  },
+  confirmBox: {
+    alignItems: "center", gap: 8,
+    padding: 12,
+    backgroundColor: Colors.game.surfaceAlt,
+    borderRadius: 10, borderWidth: 1, borderColor: Colors.game.border,
+  },
+  confirmText: {
+    fontSize: 13, fontFamily: "Inter_600SemiBold", color: Colors.game.text,
+  },
+  confirmCost: {
+    fontSize: 12, fontFamily: "Inter_700Bold", color: Colors.game.gold,
+  },
+  confirmRow: {
+    flexDirection: "row", gap: 10, width: "100%",
+  },
+  confirmBtn: {
+    flex: 1, alignItems: "center",
+    paddingVertical: 10, borderRadius: 8, borderWidth: 1,
+  },
+  confirmYes: {
+    backgroundColor: Colors.game.green + "22",
+    borderColor: Colors.game.green + "66",
+  },
+  confirmYesTxt: {
+    fontSize: 13, fontFamily: "Inter_700Bold", color: Colors.game.green,
+  },
+  confirmNo: {
+    backgroundColor: Colors.game.red + "18",
+    borderColor: Colors.game.red + "55",
+  },
+  confirmNoTxt: {
+    fontSize: 13, fontFamily: "Inter_700Bold", color: Colors.game.redLight,
   },
 });

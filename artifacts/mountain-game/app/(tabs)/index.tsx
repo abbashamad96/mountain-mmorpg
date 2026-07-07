@@ -1992,6 +1992,7 @@ export default function GameScreen() {
         <ChestOpenModal
           key={autoOpenChest.id}
           chest={autoOpenChest}
+          playerLevel={char.level}
           onClaim={(drop: FullChestDrop) => {
             const isTool = "passiveChance" in drop;
             const isItem = !isTool && "slot" in drop;

@@ -1,5 +1,3 @@
-import { GatheringTool, rollToolDrop } from "@/lib/tools";
-
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export type ItemSlot = "Weapon" | "Armor" | "Boots" | "Helmet" | "Amulet" | "Ring";
@@ -43,7 +41,7 @@ export interface Potion {
   tradable: boolean;
 }
 
-export type ChestDrop = GameItem | Potion | GatheringTool;
+export type ChestDrop = GameItem | Potion;
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -480,11 +478,8 @@ export function rollExplorationChest(rarity: ItemRarity, tier: ItemTier): ItemCh
 export function openChest(chest: ItemChest): ChestDrop {
   const isSuperiorCosmic = chest.rarity === "Superior" || chest.rarity === "Cosmic";
   if (isSuperiorCosmic) {
-    // Superior/Cosmic chests: 99% equipment, 1% tool (no potions)
-    const roll = Math.random() * 100;
-    if (roll < 1) {
-      return rollToolDrop(chest.rarity, chest.tier);
-    }
+    // Superior/Cosmic chests: 100% equipment (no potions)
+    // Tools are handled separately by ChestOpenModal (1% chance)
     const itemRarity = rollItemRarityFromMonster(chest.rarity, chest.tier);
     const itemTier   = rollItemTier(chest.tier);
     const quality    = rollItemQuality();

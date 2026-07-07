@@ -170,29 +170,21 @@ export function ItemBagModal({ item, onClose, onEquip, onSellOnAh, onSalvage, on
           {/* ── Salvage result ───────────────────────────────────────── */}
           {salvageResult && (
             <View style={ss.salvageResultBox}>
-              <Text style={ss.salvageResultTitle}>🔨 Salvage Result</Text>
-              {salvageResult.materials.map((m, i) => (
-                <View key={i} style={ss.salvageResultRow}>
-                  <MaterialImage
-                    type={m.type as any}
-                    rarity={item.rarity as RarityName}
-                    version={m.tier as VersionNum}
-                    size={46}
-                    compact
-                    animateParticles={false}
-                  />
-                  <View style={ss.salvageResultInfo}>
-                    <Text style={[ss.salvageResultMat, { color: RARITY_COLORS[item.rarity as RarityName] }]}>
-                      {item.rarity} {m.type}
-                    </Text>
-                    <Text style={ss.salvageResultSub}>T{m.tier} · +{m.count} material{m.count !== 1 ? "s" : ""}</Text>
+              <Text style={ss.salvageResultTitle}>🔨 SALVAGED</Text>
+              <View style={ss.salvageResultRowWrap}>
+                {salvageResult.materials.map((m, i) => (
+                  <View key={i} style={ss.salvageResultCell}>
+                    <MaterialImage
+                      type={m.type as any}
+                      rarity={m.rarity as RarityName}
+                      version={m.tier as VersionNum}
+                      size={56}
+                    />
+                    <Text style={ss.salvageResultCount}>×{m.count}</Text>
                   </View>
-                </View>
-              ))}
-              <Text style={ss.salvageResultTotal}>
-                {salvageResult.totalCount} material{salvageResult.totalCount !== 1 ? "s" : ""} recovered ·{" "}
-                +{SALVAGE_XP_REWARDS[item.rarity as keyof typeof SALVAGE_XP_REWARDS] ?? 5} salvage XP
-              </Text>
+                ))}
+              </View>
+              <Text style={ss.salvageResultXp}>+{SALVAGE_XP_REWARDS[item.rarity as keyof typeof SALVAGE_XP_REWARDS] ?? 5} Salvaging XP</Text>
               <Pressable style={ss.salvageDoneBtn} onPress={onClose}>
                 <Text style={ss.salvageDoneBtnTxt}>CLOSE</Text>
               </Pressable>
@@ -330,13 +322,12 @@ const ss = StyleSheet.create({
   salvageResultTitle: {
     fontSize: 13, fontFamily: "Inter_700Bold", color: "#C4A06A", marginBottom: 2,
   },
-  salvageResultRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  salvageResultInfo: { flex: 1, gap: 2 },
-  salvageResultMat: { fontSize: 12, fontFamily: "Inter_700Bold" },
-  salvageResultSub: { fontSize: 10, fontFamily: "Inter_400Regular", color: Colors.game.textDim },
-  salvageResultTotal: {
-    fontSize: 11, fontFamily: "Inter_400Regular", color: Colors.game.textMuted,
-    borderTopWidth: 1, borderTopColor: Colors.game.border, paddingTop: 8, marginTop: 2,
+  salvageResultRowWrap: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10 },
+  salvageResultCell: { alignItems: "center", gap: 4 },
+  salvageResultCount: { fontSize: 11, fontFamily: "Inter_700Bold", color: Colors.game.text },
+  salvageResultXp: {
+    fontSize: 11, fontFamily: "Inter_500Medium", color: Colors.game.purpleLight,
+    textAlign: "center",
   },
   salvageDoneBtn: {
     borderRadius: 10, borderWidth: 1, borderColor: "#7C6544",

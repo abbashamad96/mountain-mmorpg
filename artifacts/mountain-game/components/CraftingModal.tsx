@@ -151,6 +151,7 @@ export function CraftingModal({ visible, onClose, onListItemOnAh, onListPotionOn
 
   const handleSelectTier = useCallback((t: VersionNum) => {
     setSelectedTier(t);
+    setQuantity(1);
     resetAllocation();
   }, [resetAllocation]);
 
@@ -535,6 +536,7 @@ export function CraftingModal({ visible, onClose, onListItemOnAh, onListPotionOn
       visible={showReveal}
       results={revealResults}
       onClose={() => setShowReveal(false)}
+      playerLevel={char.level}
       onEquipItem={(item) => {
         equipItem(item);
         removeItemFromBag(item.id);
