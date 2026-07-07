@@ -26,6 +26,7 @@ import { ItemImage } from "./ItemImage";
 import { PotionImage } from "./PotionImage";
 import { PotionBagModal } from "./PotionBagModal";
 import { ToolsTab } from "./ToolsTab";
+import { SalvageResultView } from "./SalvageResultView";
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
