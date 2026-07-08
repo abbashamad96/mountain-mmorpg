@@ -2266,13 +2266,13 @@ export default function GameScreen() {
 
       {/* ── Bottom tab bar ───────────────────────────────────────────────── */}
       <BottomTabBar
-        onPressAH={char.inDungeon ? () => {} : () => setShowAuction(true)}
+        onPressAH={() => setShowAuction(true)}
         onPressInventory={char.inDungeon ? () => {} : () => {
           setStatsDefaultTab("inventory");
           setShowStats(true);
         }}
         onPressChat={() => setShowChat(true)}
-        onPressCraft={char.inDungeon ? () => {} : () => setShowCrafting(true)}
+        onPressCraft={() => setShowCrafting(true)}
         onPressMaps={char.inDungeon ? () => {} : () => setShowMapPicker(true)}
         unreadCount={unreadCount}
         bottomPad={bottomPad}
@@ -2331,7 +2331,7 @@ export default function GameScreen() {
           key={autoOpenChest.id}
           chest={autoOpenChest}
           playerLevel={char.level}
-          onSellRevealedOnAh={(drop) => {
+          onSellRevealedOnAh={char.inDungeon ? undefined : (drop) => {
             setAutoOpenChest(null);
             if ("slot" in drop) {
               handleListItemOnAh(drop as GameItem);
@@ -2339,10 +2339,7 @@ export default function GameScreen() {
               handleListPotionOnAh(drop as any);
             }
             if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
-            cooldownTimer.current = setTimeout(
-              () => setIsInteracting(false),
-              500,
-            );
+            cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
           }}
           onClaim={(drop: FullChestDrop) => {
             const isTool = "passiveChance" in drop;
@@ -2353,151 +2350,88 @@ export default function GameScreen() {
               addToolToBag(drop as GatheringTool);
               dropName = formatToolName(drop as GatheringTool);
             } else if (isItem) {
-              addItemToBag(drop as GameItem);
+              if (char.inDungeon) addDungeonItem(drop as GameItem);
+              else addItemToBag(drop as GameItem);
               dropName = formatItemName(drop as GameItem);
             } else {
-              addPotionToBag(drop as any);
+              if (char.inDungeon) addDungeonPotion(drop as any);
+              else addPotionToBag(drop as any);
               dropName = formatPotionName(drop as any);
             }
             pushToast(`Chest opened! Got ${dropName}`, false);
-            // Single combined log entry
             addLogEntry({
-              id: `c-${Date.now()}`,
-              timestamp: Date.now(),
-              type: "item_chest",
-              summary: `Found ${chest.rarity} Chest and got ${dropName}`,
-              goldGained: 0,
-              xpGained: 0,
-              material: null,
-              chest,
+              id: `c-${Date.now()}`, timestamp: Date.now(), type: "item_chest",
+              summary: `${char.inDungeon ? "[Dungeon] " : ""}Found ${chest.rarity} Chest and got ${dropName}`,
+              goldGained: 0, xpGained: 0, material: null, chest,
               itemDrop: isItem ? (drop as GameItem) : undefined,
               potionDrop: !isTool && !isItem ? (drop as any) : undefined,
             });
             setAutoOpenChest(null);
             if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
-            cooldownTimer.current = setTimeout(
-              () => setIsInteracting(false),
-              500,
-            );
+            cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
           }}
-          onEquipItem={(item) => {
+          onEquipItem={char.inDungeon ? undefined : (item) => {
             addItemToBag(item);
             equipItem(item);
             removeItemFromBag(item.id);
             pushToast(`Equipped ${formatItemName(item)}`, false);
             addLogEntry({
-              id: `c-${Date.now()}`,
-              timestamp: Date.now(),
-              type: "item_chest",
+              id: `c-${Date.now()}`, timestamp: Date.now(), type: "item_chest",
               summary: `You opened ${formatChestName(autoOpenChest!)} and equipped ${formatItemName(item)}`,
-              goldGained: 0,
-              xpGained: 0,
-              material: null,
-              itemDrop: item,
-              chest: autoOpenChest,
+              goldGained: 0, xpGained: 0, material: null, itemDrop: item, chest: autoOpenChest,
             });
             setAutoOpenChest(null);
             if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
-            cooldownTimer.current = setTimeout(
-              () => setIsInteracting(false),
-              500,
-            );
+            cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
           }}
-          onSalvageItem={(item) => {
+          onSalvageItem={char.inDungeon ? undefined : (item) => {
             const result = salvageItem(item.id, item);
-            const matsDesc =
-              result && result.totalCount > 0
-                ? result.materials
-                    .map((m) => `${m.count} ${m.rarity} ${m.type}`)
-                    .join(", ")
-                : "nothing";
+            const matsDesc = result && result.totalCount > 0
+              ? result.materials.map((m) => `${m.count} ${m.rarity} ${m.type}`).join(", ")
+              : "nothing";
             const salvageXp = SALVAGE_XP_REWARDS[item.rarity as keyof typeof SALVAGE_XP_REWARDS] ?? 5;
             setSingleResult({
-              open: true,
-              action: "salvage",
-              count: 1,
-              totalGold: 0,
-              items: [
-                {
-                  name: formatItemName(item),
-                  rarity: item.rarity,
-                  slot: item.slot,
-                  mats: matsDesc,
-                },
-              ],
-              allMats: result ? result.materials : [],
-              totalXp: salvageXp,
+              open: true, action: "salvage", count: 1, totalGold: 0,
+              items: [{ name: formatItemName(item), rarity: item.rarity, slot: item.slot, mats: matsDesc }],
+              allMats: result ? result.materials : [], totalXp: salvageXp,
             });
             addLogEntry({
-              id: `c-${Date.now()}`,
-              timestamp: Date.now(),
-              type: "item_chest",
+              id: `c-${Date.now()}`, timestamp: Date.now(), type: "item_chest",
               summary: `You opened ${formatChestName(autoOpenChest!)} and salvaged ${formatItemName(item)}`,
-              goldGained: 0,
-              xpGained: 0,
-              material: null,
-              chest: autoOpenChest,
+              goldGained: 0, xpGained: 0, material: null, chest: autoOpenChest,
             });
             setAutoOpenChest(null);
             if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
-            cooldownTimer.current = setTimeout(
-              () => setIsInteracting(false),
-              500,
-            );
+            cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
           }}
-          onSellItemToNpc={(item) => {
+          onSellItemToNpc={char.inDungeon ? undefined : (item) => {
             const gold = sellItemToNpc(item.id, item) ?? 0;
             setSingleResult({
-              open: true,
-              action: "sell",
-              count: 1,
-              totalGold: gold,
-              items: [
-                {
-                  name: formatItemName(item),
-                  rarity: item.rarity,
-                  slot: item.slot,
-                  gold,
-                },
-              ],
+              open: true, action: "sell", count: 1, totalGold: gold,
+              items: [{ name: formatItemName(item), rarity: item.rarity, slot: item.slot, gold }],
             });
             addLogEntry({
-              id: `c-${Date.now()}`,
-              timestamp: Date.now(),
-              type: "item_chest",
+              id: `c-${Date.now()}`, timestamp: Date.now(), type: "item_chest",
               summary: `You opened ${formatChestName(autoOpenChest!)} and sold ${formatItemName(item)} to NPC`,
-              goldGained: 0,
-              xpGained: 0,
-              material: null,
-              chest: autoOpenChest,
+              goldGained: 0, xpGained: 0, material: null, chest: autoOpenChest,
             });
             setAutoOpenChest(null);
             if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
-            cooldownTimer.current = setTimeout(
-              () => setIsInteracting(false),
-              500,
-            );
+            cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
           }}
           onConsumePotion={(potion) => {
-            addPotionToBag(potion as any);
+            if (char.inDungeon) addDungeonPotion(potion as any);
+            else addPotionToBag(potion as any);
             consumePotion(potion as any);
             pushToast(`Consumed ${formatPotionName(potion as any)}`, false);
             addLogEntry({
-              id: `c-${Date.now()}`,
-              timestamp: Date.now(),
-              type: "item_chest",
+              id: `c-${Date.now()}`, timestamp: Date.now(), type: "item_chest",
               summary: `You opened ${formatChestName(autoOpenChest!)} and consumed ${formatPotionName(potion as any)}`,
-              goldGained: 0,
-              xpGained: 0,
-              material: null,
-              chest: autoOpenChest,
+              goldGained: 0, xpGained: 0, material: null, chest: autoOpenChest,
             });
             setAutoOpenChest(null);
             if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
-            cooldownTimer.current = setTimeout(
-              () => setIsInteracting(false),
-              500,
-            );
+            cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
           }}
         />
       )}
@@ -2685,7 +2619,7 @@ export default function GameScreen() {
             ? (char.equippedTools[MATERIAL_TO_TOOL[gatherMaterial.type]] ?? null)
             : null
         }
-        sweepCharges={char.inDungeon ? 0 : char.craftingEnergy}
+        sweepCharges={char.craftingEnergy}
         maxEnergy={CRAFTING_MAX_ENERGY + char.energyLimitExtender}
         onComplete={char.inDungeon ? handleDungeonGatherComplete : handleGatherComplete}
         onAttemptXp={(xp) => {
@@ -2697,7 +2631,7 @@ export default function GameScreen() {
             gatherXpRef.current += xp;
           }
         }}
-        onSweep={char.inDungeon ? undefined : () => useSweepCharge()}
+        onSweep={() => useSweepCharge()}
       />
       <BattleModal
         visible={showBattle}

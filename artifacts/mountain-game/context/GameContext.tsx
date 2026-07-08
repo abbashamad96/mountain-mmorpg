@@ -1539,13 +1539,18 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const applyDungeonXp = useCallback((xp: number): { actualXp: number; xpBonus: number } => {
-    const result = applyXpGold(stateRef.current.character, xp, 0);
+    let actualXp = 0;
+    let xpBonus = 0;
     setGameState((prev) => {
+      // Must read from prev, not stateRef, so we don't clobber batched HP/gold updates
+      const result = applyXpGold(prev.character, xp, 0);
+      actualXp = result.actualXp;
+      xpBonus = result.xpBonus;
       const next = { ...prev, character: result.updatedChar };
       stateRef.current = next;
       return next;
     });
-    return { actualXp: result.actualXp, xpBonus: result.xpBonus };
+    return { actualXp, xpBonus };
   }, []);
 
   const addDungeonMaterial = useCallback((material: Material, count: number): void => {
