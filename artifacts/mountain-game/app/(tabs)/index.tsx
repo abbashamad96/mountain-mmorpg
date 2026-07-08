@@ -74,7 +74,7 @@ import { SALVAGE_XP_REWARDS } from "@/lib/salvaging";
 import {
   buildDungeonNpc,
   rollDungeonNpcDrop,
-  rollDungeonExploreDrop,
+  rollDungeonChestEvent,
   rollDungeonGoldXp,
   rollDungeonGatherMaterial,
   getDungeonMaxHp,
@@ -1452,32 +1452,30 @@ export default function GameScreen() {
         setShowGather(true);
         // regen + level tracked when gather completes (handleDungeonGatherComplete)
       } else {
-        // Chest/material drop event (10%) — same rolls as NPC drops, shown in BattleDropModal
-        const drop = rollDungeonExploreDrop(char.dungeonLevel ?? 0);
-        const exploreDrop: BattleDrop[] = [];
-        if (drop) {
-          if (drop.type === "material") {
-            exploreDrop.push({ type: "material", material: drop.material, count: drop.count });
-          } else if (drop.type === "chest") {
-            exploreDrop.push({ type: "chest", chest: drop.chest });
-          }
-        }
-        let dropLabel = "[Dungeon] Found ";
-        if (exploreDrop[0]?.type === "material") dropLabel += `${exploreDrop[0].material.rarity} ${exploreDrop[0].material.type}`;
-        else if (exploreDrop[0]?.type === "chest") dropLabel += `📦 ${exploreDrop[0].chest.rarity} Chest`;
-        else dropLabel += "nothing";
-        addLogEntry({
-          id: `dd-${Date.now()}`, timestamp: Date.now(), type: "gather",
-          summary: dropLabel, goldGained: 0, xpGained: 0, material: null,
-        });
+        // Chest event (10%) — always a chest, rarity+tier from dungeon-level rolls
+        // 10% collectible → dungeon bag; 90% → auto-opens immediately
+        const { chest, collectible } = rollDungeonChestEvent(char.dungeonLevel ?? 0);
         dungeonRegenAndLevel();
-        if (exploreDrop.length > 0) {
-          setBattleDrops(exploreDrop);
-          setBattleDropNpcName("Dungeon Explore");
+        if (collectible) {
+          // Collectible: add to dungeon chest bag, show in BattleDropModal (isDungeon)
+          addLogEntry({
+            id: `dc-${Date.now()}`, timestamp: Date.now(), type: "gather",
+            summary: `[Dungeon] Found collectible 📦 ${chest.rarity} Chest T${chest.tier}`,
+            goldGained: 0, xpGained: 0, material: null,
+          });
+          setBattleDrops([{ type: "chest", chest }]);
+          setBattleDropNpcName("Dungeon Chest");
           setShowBattleDrops(true);
         } else {
+          // Auto-open: immediately open the chest, items go to main bag via existing flow
+          addLogEntry({
+            id: `dc-${Date.now()}`, timestamp: Date.now(), type: "gather",
+            summary: `[Dungeon] Auto-opening 📦 ${chest.rarity} Chest T${chest.tier}`,
+            goldGained: 0, xpGained: 0, material: null,
+          });
+          setAutoOpenChest(chest);
           if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
-          cooldownTimer.current = setTimeout(() => setIsInteracting(false), duration);
+          cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
         }
       }
       return;

@@ -222,25 +222,16 @@ export function rollDungeonNpcDrop(
   return { type: "chest", chest, collectible };
 }
 
-// ─── Dungeon Explore Drop (chest/material event, no NPC required) ─────────────
-// Same 65/35 split + 1% upgrade + 10% collectible as NPC drops, but uses
-// dungeon-level rarity roll instead of an NPC's rarity/version.
+// ─── Dungeon Chest Event (pure chest, 10% encounter slot) ────────────────────
+// Always produces a chest. Rarity and tier use the same dungeon-level-scaled
+// rolls as NPC drops. 10% of chests are "collectible" (kept in dungeon bag);
+// the remaining 90% auto-open immediately when the event fires.
 
-export function rollDungeonExploreDrop(dungeonLevel: number): DungeonDropResult {
-  const r = Math.random() * 100;
-
-  if (r < 65) {
-    const matType = DUNGEON_MATERIAL_TYPES[Math.floor(Math.random() * DUNGEON_MATERIAL_TYPES.length)];
-    const rarity = rollDungeonRarity(dungeonLevel);
-    const version = rollVersion();
-    return { type: "material", material: { type: matType, rarity, version }, count: 1 };
-  }
-
-  // 35% chest
+export function rollDungeonChestEvent(dungeonLevel: number): { chest: ItemChest; collectible: boolean } {
   let rarity = rollDungeonRarity(dungeonLevel);
   let tier = rollVersion() as ItemTier;
 
-  // 1% upgrade
+  // Same 1% upgrade roll as NPC drops
   if (Math.random() < 0.01) {
     const idx = ITEM_RARITIES.indexOf(rarity as any);
     if (idx >= 0 && idx < ITEM_RARITIES.length - 1) {
@@ -250,14 +241,15 @@ export function rollDungeonExploreDrop(dungeonLevel: number): DungeonDropResult 
   }
 
   const chest: ItemChest = {
-    id: `d-explore-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    id: `d-chest-evt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     rarity: rarity as any,
     tier,
     tradable: true,
   };
 
+  // 10% collectible → stays in dungeon bag; 90% → auto-opens
   const collectible = Math.random() < 0.1;
-  return { type: "chest", chest, collectible };
+  return { chest, collectible };
 }
 
 // ─── Player Max HP ────────────────────────────────────────────────────────────
