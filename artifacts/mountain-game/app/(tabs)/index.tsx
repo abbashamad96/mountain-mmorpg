@@ -1125,6 +1125,7 @@ export default function GameScreen() {
   const [showDungeonDeath, setShowDungeonDeath] = useState(false);
   const [dungeonDeathGoldKept, setDungeonDeathGoldKept] = useState(0);
   const [dungeonDeathGoldLost, setDungeonDeathGoldLost] = useState(0);
+  const [pendingDeathRecovery, setPendingDeathRecovery] = useState(false);
   const [showDungeonExitSummary, setShowDungeonExitSummary] = useState(false);
   const [dungeonExitSummaryData, setDungeonExitSummaryData] = useState<{
     level: number; gold: number;
@@ -1194,6 +1195,13 @@ export default function GameScreen() {
       consumeAccountSwitch();
       loadState(serverGameState as any);
       clearServerGameState();
+      // Crash recovery: if the saved state has inDungeon=true but hp<=0 the
+      // player crashed mid-dungeon. Schedule death-penalty application after
+      // the state loads into the component on the next render.
+      const savedChar = (serverGameState as any)?.character;
+      if (savedChar?.inDungeon === true && (savedChar?.dungeonCurrentHp ?? 1) <= 0) {
+        setPendingDeathRecovery(true);
+      }
     }
   }, [
     serverGameState,
@@ -1365,6 +1373,14 @@ export default function GameScreen() {
       setShowDungeonExitSummary(true);
     }
   }, [char, exitDungeon]);
+
+  // ── Crash-recovery: apply death penalty if player reloads with hp<=0 in dungeon ──
+  useEffect(() => {
+    if (pendingDeathRecovery && char.inDungeon) {
+      setPendingDeathRecovery(false);
+      handleDungeonExit(true);
+    }
+  }, [pendingDeathRecovery, char.inDungeon, handleDungeonExit]);
 
   const handleScenePress = useCallback(() => {
     if (isInteracting) return;
