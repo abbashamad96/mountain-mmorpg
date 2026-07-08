@@ -1527,8 +1527,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  // Atomic: sets post-battle HP and increments explore (regen + level-up) in ONE state update.
-  // Replaces the old setDungeonHp → incrementDungeonExplore pattern which was vulnerable to
+  // Atomic: sets post-battle HP and ticks the explore counter (for level-up) in ONE state update.
+  // Does NOT add regen — regen only happens from incrementDungeonExplore (non-battle explore events).
+  // This replaces the old setDungeonHp + incrementDungeonExplore pair that was vulnerable to
   // batching races when multiple state updaters ran in the same synchronous block.
   const setDungeonHpAndRegen = useCallback((hp: number): { leveledUp: boolean; newLevel: number } => {
     let leveledUp = false;
@@ -1541,9 +1542,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       const nextLevel = didLevel ? curLevel + 1 : curLevel;
       leveledUp = didLevel;
       newLevel = nextLevel;
-      const maxHp = Math.max(1, Math.floor(getEffectiveStats(char).health * 10));
-      const regenAmt = Math.max(1, Math.round(maxHp * 0.005));
-      const newHp = Math.min(maxHp, Math.max(0, hp) + regenAmt);
+      // HP is set exactly to post-battle value — no regen here
+      const newHp = Math.max(0, hp);
       const next = {
         ...prev,
         character: {

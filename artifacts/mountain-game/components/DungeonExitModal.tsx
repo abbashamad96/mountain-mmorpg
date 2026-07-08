@@ -3,67 +3,53 @@ import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 import Colors from "@/constants/colors";
 import { OrnatePanel, FantasyButton } from "@/components/ui";
 import { MaterialEntry, GameItem, ItemChest, Potion, RARITY_COLORS } from "@/context/GameContext";
-import { formatItemName } from "@/lib/items";
+import { formatItemName, ItemRarity, ItemTier } from "@/lib/items";
+import { MaterialImage } from "@/components/MaterialImage";
+import { ItemImage } from "@/components/ItemImage";
+import { PotionImage } from "@/components/PotionImage";
+import { ChestImage } from "@/components/ChestImage";
 
-// ─── Rarity helpers ───────────────────────────────────────────────────────────
+// ─── Rarity color helper ──────────────────────────────────────────────────────
 
 function rc(rarity: string): string {
   return (RARITY_COLORS as Record<string, string>)[rarity] ?? "#9CA3AF";
 }
 
-function materialEmoji(type: string): string {
-  const t = type.toLowerCase();
-  if (t.includes("ore") || t.includes("metal") || t.includes("ingot") || t.includes("crystal") || t.includes("shard")) return "💎";
-  if (t.includes("wood") || t.includes("timber") || t.includes("log") || t.includes("bark")) return "🪵";
-  if (t.includes("herb") || t.includes("plant") || t.includes("leaf") || t.includes("flower")) return "🌿";
-  if (t.includes("leather") || t.includes("hide") || t.includes("fiber") || t.includes("cloth") || t.includes("silk")) return "🧵";
-  if (t.includes("stone") || t.includes("rock") || t.includes("coal")) return "🪨";
-  return "🔹";
-}
-
-function itemEmoji(slot: string): string {
-  const s = (slot ?? "").toLowerCase();
-  if (s.includes("sword") || s.includes("dagger") || s.includes("axe") || s.includes("staff") || s.includes("weapon") || s.includes("wand")) return "⚔️";
-  if (s.includes("shield")) return "🛡️";
-  if (s.includes("helm") || s.includes("head") || s.includes("hat") || s.includes("cap")) return "⛑️";
-  if (s.includes("chest") || s.includes("armor") || s.includes("body") || s.includes("robe")) return "🥋";
-  if (s.includes("glove") || s.includes("hand") || s.includes("gauntlet")) return "🧤";
-  if (s.includes("boot") || s.includes("shoe") || s.includes("foot") || s.includes("leg") || s.includes("greave")) return "👢";
-  if (s.includes("ring")) return "💍";
-  if (s.includes("neck") || s.includes("amulet") || s.includes("pendant")) return "📿";
-  return "⚔️";
-}
-
-function potionEmoji(type: string): string {
-  const t = (type ?? "").toLowerCase();
-  if (t.includes("heal") || t.includes("health") || t.includes("hp")) return "❤️";
-  if (t.includes("mana") || t.includes("mp")) return "💙";
-  if (t.includes("speed") || t.includes("haste")) return "⚡";
-  if (t.includes("strength") || t.includes("power") || t.includes("attack")) return "💪";
-  if (t.includes("shield") || t.includes("defense") || t.includes("protection")) return "🛡️";
-  return "🧪";
-}
-
 // ─── Grid cells ───────────────────────────────────────────────────────────────
+
+const CELL_SIZE = 60;
 
 function MaterialCell({ entry }: { entry: MaterialEntry }) {
   const color = rc(entry.material.rarity);
   return (
-    <View style={[gs.cell, { borderColor: color + "55", backgroundColor: color + "18" }]}>
-      <Text style={gs.cellIcon}>{materialEmoji(entry.material.type)}</Text>
+    <View style={[gs.cell, { borderColor: color + "55", backgroundColor: color + "14" }]}>
+      <MaterialImage
+        type={entry.material.type}
+        rarity={entry.material.rarity}
+        version={entry.material.version}
+        size={CELL_SIZE}
+        compact
+        animateParticles={false}
+      />
       <Text style={[gs.cellName, { color }]} numberOfLines={1}>{entry.material.type}</Text>
-      <Text style={gs.cellSub} numberOfLines={1}>T{entry.material.version} ×{entry.count}</Text>
+      <Text style={gs.cellSub}>T{entry.material.version} ×{entry.count}</Text>
     </View>
   );
 }
 
 function ItemCell({ item }: { item: GameItem }) {
   const color = rc(item.rarity);
-  const label = formatItemName(item);
   return (
-    <View style={[gs.cell, { borderColor: color + "55", backgroundColor: color + "18" }]}>
-      <Text style={gs.cellIcon}>{itemEmoji(item.slot)}</Text>
-      <Text style={[gs.cellName, { color }]} numberOfLines={1}>{item.name.split(" ").slice(-1)[0]}</Text>
+    <View style={[gs.cell, { borderColor: color + "55", backgroundColor: color + "14" }]}>
+      <ItemImage
+        slot={item.slot}
+        rarity={item.rarity}
+        quality={item.quality}
+        tier={item.tier}
+        size={CELL_SIZE}
+        compact
+      />
+      <Text style={[gs.cellName, { color }]} numberOfLines={1}>{item.name}</Text>
       <Text style={gs.cellSub} numberOfLines={1}>{item.rarity}</Text>
     </View>
   );
@@ -72,8 +58,13 @@ function ItemCell({ item }: { item: GameItem }) {
 function ChestCell({ chest }: { chest: ItemChest }) {
   const color = rc(chest.rarity);
   return (
-    <View style={[gs.cell, { borderColor: color + "55", backgroundColor: color + "18" }]}>
-      <Text style={gs.cellIcon}>📦</Text>
+    <View style={[gs.cell, { borderColor: color + "55", backgroundColor: color + "14" }]}>
+      <ChestImage
+        rarity={chest.rarity as ItemRarity}
+        tier={chest.tier as ItemTier}
+        size={CELL_SIZE}
+        compact
+      />
       <Text style={[gs.cellName, { color }]} numberOfLines={1}>{chest.rarity}</Text>
       <Text style={gs.cellSub}>T{chest.tier}</Text>
     </View>
@@ -83,8 +74,13 @@ function ChestCell({ chest }: { chest: ItemChest }) {
 function PotionCell({ potion }: { potion: Potion }) {
   const color = rc(potion.rarity);
   return (
-    <View style={[gs.cell, { borderColor: color + "55", backgroundColor: color + "18" }]}>
-      <Text style={gs.cellIcon}>{potionEmoji(potion.type)}</Text>
+    <View style={[gs.cell, { borderColor: color + "55", backgroundColor: color + "14" }]}>
+      <PotionImage
+        type={potion.type as any}
+        rarity={potion.rarity as any}
+        size={CELL_SIZE}
+        compact
+      />
       <Text style={[gs.cellName, { color }]} numberOfLines={1}>{potion.type}</Text>
       <Text style={gs.cellSub}>{potion.rarity}</Text>
     </View>
@@ -261,7 +257,7 @@ export function DungeonDeathModal({
             </View>
 
             {totalSurvivedItems > 0 ? (
-              <ScrollView style={{ maxHeight: 240 }} showsVerticalScrollIndicator={false}>
+              <ScrollView style={{ maxHeight: 260 }} showsVerticalScrollIndicator={false}>
                 <LootGrid
                   materials={survivingMaterials}
                   items={survivingItems}
@@ -323,7 +319,7 @@ export function DungeonExitSummaryModal({
             </View>
 
             {totalItems > 0 ? (
-              <ScrollView style={{ maxHeight: 260 }} showsVerticalScrollIndicator={false}>
+              <ScrollView style={{ maxHeight: 280 }} showsVerticalScrollIndicator={false}>
                 <LootGrid
                   materials={materials}
                   items={items}
@@ -443,25 +439,24 @@ const gs = StyleSheet.create({
     gap: 6,
   },
   cell: {
-    width: 72,
-    paddingVertical: 8,
-    paddingHorizontal: 4,
+    width: 76,
+    paddingTop: 6,
+    paddingBottom: 8,
+    paddingHorizontal: 2,
     borderRadius: 10,
     borderWidth: 1,
     alignItems: "center",
-    gap: 3,
-  },
-  cellIcon: {
-    fontSize: 18,
+    gap: 4,
+    overflow: "hidden",
   },
   cellName: {
-    fontSize: 10,
+    fontSize: 9,
     fontFamily: "Inter_600SemiBold",
     textAlign: "center",
-    lineHeight: 13,
+    lineHeight: 12,
   },
   cellSub: {
-    fontSize: 9,
+    fontSize: 8,
     fontFamily: "Inter_400Regular",
     color: Colors.game.textDim,
     textAlign: "center",
