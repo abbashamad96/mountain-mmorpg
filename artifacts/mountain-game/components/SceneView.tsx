@@ -11,43 +11,109 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import Colors from "@/constants/colors";
-import { SceneType } from "@/context/GameContext";
+import { MapId, SceneType } from "@/context/GameContext";
 
-// ── Full background image pool ────────────────────────────────────────────────
-const BG_IMAGES: ImageSourcePropType[] = [
-  require("@/assets/images/road_default.png"),
-  require("@/assets/images/road_storm.png"),
-  require("@/assets/images/road_treasure.png"),
-  require("@/assets/images/road_combat.png"),
-  require("@/assets/images/road_ruins.png"),
-  require("@/assets/images/road_forest.png"),
-  require("@/assets/images/road_snow.png"),
-  require("@/assets/images/road_dungeon.png"),
-  require("@/assets/images/road_volcanic.png"),
-  require("@/assets/images/road_night.png"),
-  require("@/assets/images/road_crystal.png"),
-  require("@/assets/images/road_temple.png"),
-  require("@/assets/images/road_desert.png"),
-  require("@/assets/images/road_graveyard.png"),
-  require("@/assets/images/road_tundra.png"),
-  require("@/assets/images/road_mist.png"),
-  require("@/assets/images/road_swamp.png"),
-  require("@/assets/images/road_void.png"),
-  require("@/assets/images/road_clockwork.png"),
-  require("@/assets/images/road_bloodmoon.png"),
-  require("@/assets/images/road_waterfall.png"),
-  require("@/assets/images/road_mushroom.png"),
-  require("@/assets/images/road_lavafield.png"),
-  require("@/assets/images/road_pinewood.png"),
-  require("@/assets/images/road_abyss.png"),
-  require("@/assets/images/road_castle.png"),
-  require("@/assets/images/road_cliff.png"),
-  require("@/assets/images/road_glowcave.png"),
-  require("@/assets/images/road_oasis.png"),
-  require("@/assets/images/road_peak.png"),
-];
+// ── Per-map background image pools (10 images per map) ─────────────────────────
+const MAP_BG_IMAGES: Record<MapId, ImageSourcePropType[]> = {
+  m1: [
+    require("@/assets/images/maps/m1_bg1.png"),
+    require("@/assets/images/maps/m1_bg2.png"),
+    require("@/assets/images/maps/m1_bg3.png"),
+    require("@/assets/images/maps/m1_bg4.png"),
+    require("@/assets/images/maps/m1_bg5.png"),
+    require("@/assets/images/maps/m1_bg6.png"),
+    require("@/assets/images/maps/m1_bg7.png"),
+    require("@/assets/images/maps/m1_bg8.png"),
+    require("@/assets/images/maps/m1_bg9.png"),
+    require("@/assets/images/maps/m1_bg10.png"),
+  ],
+  m2: [
+    require("@/assets/images/maps/m2_bg1.png"),
+    require("@/assets/images/maps/m2_bg2.png"),
+    require("@/assets/images/maps/m2_bg3.png"),
+    require("@/assets/images/maps/m2_bg4.png"),
+    require("@/assets/images/maps/m2_bg5.png"),
+    require("@/assets/images/maps/m2_bg6.png"),
+    require("@/assets/images/maps/m2_bg7.png"),
+    require("@/assets/images/maps/m2_bg8.png"),
+    require("@/assets/images/maps/m2_bg9.png"),
+    require("@/assets/images/maps/m2_bg10.png"),
+  ],
+  m3: [
+    require("@/assets/images/maps/m3_bg1.png"),
+    require("@/assets/images/maps/m3_bg2.png"),
+    require("@/assets/images/maps/m3_bg3.png"),
+    require("@/assets/images/maps/m3_bg4.png"),
+    require("@/assets/images/maps/m3_bg5.png"),
+    require("@/assets/images/maps/m3_bg6.png"),
+    require("@/assets/images/maps/m3_bg7.png"),
+    require("@/assets/images/maps/m3_bg8.png"),
+    require("@/assets/images/maps/m3_bg9.png"),
+    require("@/assets/images/maps/m3_bg10.png"),
+  ],
+  m4: [
+    require("@/assets/images/maps/m4_bg1.png"),
+    require("@/assets/images/maps/m4_bg2.png"),
+    require("@/assets/images/maps/m4_bg3.png"),
+    require("@/assets/images/maps/m4_bg4.png"),
+    require("@/assets/images/maps/m4_bg5.png"),
+    require("@/assets/images/maps/m4_bg6.png"),
+    require("@/assets/images/maps/m4_bg7.png"),
+    require("@/assets/images/maps/m4_bg8.png"),
+    require("@/assets/images/maps/m4_bg9.png"),
+    require("@/assets/images/maps/m4_bg10.png"),
+  ],
+  m5: [
+    require("@/assets/images/maps/m5_bg1.png"),
+    require("@/assets/images/maps/m5_bg2.png"),
+    require("@/assets/images/maps/m5_bg3.png"),
+    require("@/assets/images/maps/m5_bg4.png"),
+    require("@/assets/images/maps/m5_bg5.png"),
+    require("@/assets/images/maps/m5_bg6.png"),
+    require("@/assets/images/maps/m5_bg7.png"),
+    require("@/assets/images/maps/m5_bg8.png"),
+    require("@/assets/images/maps/m5_bg9.png"),
+    require("@/assets/images/maps/m5_bg10.png"),
+  ],
+  m6: [
+    require("@/assets/images/maps/m6_bg1.png"),
+    require("@/assets/images/maps/m6_bg2.png"),
+    require("@/assets/images/maps/m6_bg3.png"),
+    require("@/assets/images/maps/m6_bg4.png"),
+    require("@/assets/images/maps/m6_bg5.png"),
+    require("@/assets/images/maps/m6_bg6.png"),
+    require("@/assets/images/maps/m6_bg7.png"),
+    require("@/assets/images/maps/m6_bg8.png"),
+    require("@/assets/images/maps/m6_bg9.png"),
+    require("@/assets/images/maps/m6_bg10.png"),
+  ],
+  m7: [
+    require("@/assets/images/maps/m7_bg1.png"),
+    require("@/assets/images/maps/m7_bg2.png"),
+    require("@/assets/images/maps/m7_bg3.png"),
+    require("@/assets/images/maps/m7_bg4.png"),
+    require("@/assets/images/maps/m7_bg5.png"),
+    require("@/assets/images/maps/m7_bg6.png"),
+    require("@/assets/images/maps/m7_bg7.png"),
+    require("@/assets/images/maps/m7_bg8.png"),
+    require("@/assets/images/maps/m7_bg9.png"),
+    require("@/assets/images/maps/m7_bg10.png"),
+  ],
+  m8: [
+    require("@/assets/images/maps/m8_bg1.png"),
+    require("@/assets/images/maps/m8_bg2.png"),
+    require("@/assets/images/maps/m8_bg3.png"),
+    require("@/assets/images/maps/m8_bg4.png"),
+    require("@/assets/images/maps/m8_bg5.png"),
+    require("@/assets/images/maps/m8_bg6.png"),
+    require("@/assets/images/maps/m8_bg7.png"),
+    require("@/assets/images/maps/m8_bg8.png"),
+    require("@/assets/images/maps/m8_bg9.png"),
+    require("@/assets/images/maps/m8_bg10.png"),
+  ],
+};
 
-export const BG_IMAGES_COUNT = BG_IMAGES.length;
+export const BG_IMAGES_COUNT = 10;
 
 const SCENE_TINT: Record<SceneType, string> = {
   default: "transparent",
@@ -62,38 +128,48 @@ const SCENE_TINT: Record<SceneType, string> = {
   night: "rgba(5,5,40,0.55)",
 };
 
-const SCENE_LABELS: Record<SceneType, string> = {
-  default: "Mysterious Road",
-  storm: "The Storm Path",
-  treasure: "Ancient Ruins Trail",
-  combat: "Danger Zone",
-  ruins: "Forgotten Ruins",
-  forest: "Enchanted Forest",
-  snow: "Blizzard Pass",
-  dungeon: "Sunken Dungeon",
-  volcanic: "Volcanic Ridge",
-  night: "Moonlit Path",
-};
-
-const SCENE_SUBTITLES: Record<SceneType, string> = {
-  default: "Something stirs on the mountain road...",
-  storm: "Lightning crackles. Proceed with caution.",
-  treasure: "Golden light glints off the ancient stones.",
-  combat: "A shadow moves between the rocks!",
-  ruins: "Echoes of a lost civilization.",
-  forest: "The trees whisper warnings of what lurks ahead.",
-  snow: "Frost bites the air. Wind howls through the peaks.",
-  dungeon: "Water drips in the darkness below.",
-  volcanic: "The earth trembles. Embers drift on hot winds.",
-  night: "Stars pierce the ink-black sky above.",
+const MAP_LOCATION: Record<MapId, { label: string; subtitle: string }> = {
+  m1: {
+    label: "Verdant Summit",
+    subtitle: "Mountain forest trails wind past ancient pines and moss-covered stone.",
+  },
+  m2: {
+    label: "Iron Peak",
+    subtitle: "Windswept mining tunnels cut deep into the ore-rich mountain top.",
+  },
+  m3: {
+    label: "Blood Moor",
+    subtitle: "Fetid swamps stretch beneath a blood-red sky, thick with danger.",
+  },
+  m4: {
+    label: "Whispering Isle",
+    subtitle: "Salt winds carry whispers across the tide pools of this lonely island.",
+  },
+  m5: {
+    label: "Scorched Dunes",
+    subtitle: "Endless dunes shimmer under a merciless desert sun.",
+  },
+  m6: {
+    label: "Crimson Ruins",
+    subtitle: "Crumbling castle ruins hold the secrets of a fallen ancient empire.",
+  },
+  m7: {
+    label: "Aether City",
+    subtitle: "Floating spires and arcane light define this ancient city in the sky.",
+  },
+  m8: {
+    label: "Golden Fields",
+    subtitle: "Golden wheat sways beneath open skies across peaceful farmland.",
+  },
 };
 
 interface SceneViewProps {
   scene: SceneType;
   artIndex: number;
+  mapId: MapId;
 }
 
-export function SceneView({ scene, artIndex }: SceneViewProps) {
+export function SceneView({ scene, artIndex, mapId }: SceneViewProps) {
   const fadeAnim = useRef(new RNAnimated.Value(1)).current;
   const prevArtIndex = useRef(artIndex);
 
@@ -108,7 +184,9 @@ export function SceneView({ scene, artIndex }: SceneViewProps) {
     }
   }, [artIndex]);
 
-  const bgImage = BG_IMAGES[artIndex % BG_IMAGES_COUNT];
+  const bgPool = MAP_BG_IMAGES[mapId];
+  const bgImage = bgPool[artIndex % bgPool.length];
+  const location = MAP_LOCATION[mapId];
 
   return (
     <View style={styles.wrapper}>
@@ -140,9 +218,9 @@ export function SceneView({ scene, artIndex }: SceneViewProps) {
             <View style={styles.labelArea} pointerEvents="none">
               <View style={styles.labelBadge}>
                 <Ionicons name="location" size={11} color={Colors.game.goldLight} />
-                <Text style={styles.labelText}>{SCENE_LABELS[scene]}</Text>
+                <Text style={styles.labelText}>{location.label}</Text>
               </View>
-              <Text style={styles.subtitleText}>{SCENE_SUBTITLES[scene]}</Text>
+              <Text style={styles.subtitleText}>{location.subtitle}</Text>
             </View>
           </View>
         </RNAnimated.View>

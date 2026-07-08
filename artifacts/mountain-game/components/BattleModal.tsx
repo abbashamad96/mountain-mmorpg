@@ -11,20 +11,92 @@ import {
   View,
 } from "react-native";
 import Colors from "@/constants/colors";
-import { CharacterStats, NpcBattleStats, RARITY_COLORS, RarityName } from "@/context/GameContext";
+import { CharacterStats, MapId, NpcBattleStats, RARITY_COLORS, RarityName } from "@/context/GameContext";
 import { RarityText } from "./RarityText";
 import { BannerLabel, FantasyButton, GemBar, OrnatePanel } from "@/components/ui";
 
 // ─── NPC images ───────────────────────────────────────────────────────────────
-const NPC_SPLASH: Record<RarityName, ImageSourcePropType> = {
-  Common:    require("@/assets/images/npcs/npc_common.png"),
-  Uncommon:  require("@/assets/images/npcs/npc_uncommon.png"),
-  Rare:      require("@/assets/images/npcs/npc_rare.png"),
-  Epic:      require("@/assets/images/npcs/npc_epic.png"),
-  Elite:     require("@/assets/images/npcs/npc_elite.png"),
-  Legendary: require("@/assets/images/npcs/npc_legendary.png"),
-  Superior:  require("@/assets/images/npcs/npc_superior.png"),
-  Cosmic:    require("@/assets/images/npcs/npc_cosmic.png"),
+const NPC_SPLASH: Record<MapId, Record<RarityName, ImageSourcePropType>> = {
+  m1: {
+    Common:    require("@/assets/images/npcs/m1_common.png"),
+    Uncommon:  require("@/assets/images/npcs/m1_uncommon.png"),
+    Rare:      require("@/assets/images/npcs/m1_rare.png"),
+    Epic:      require("@/assets/images/npcs/m1_epic.png"),
+    Elite:     require("@/assets/images/npcs/m1_elite.png"),
+    Legendary: require("@/assets/images/npcs/m1_legendary.png"),
+    Superior:  require("@/assets/images/npcs/m1_superior.png"),
+    Cosmic:    require("@/assets/images/npcs/m1_cosmic.png"),
+  },
+  m2: {
+    Common:    require("@/assets/images/npcs/m2_common.png"),
+    Uncommon:  require("@/assets/images/npcs/m2_uncommon.png"),
+    Rare:      require("@/assets/images/npcs/m2_rare.png"),
+    Epic:      require("@/assets/images/npcs/m2_epic.png"),
+    Elite:     require("@/assets/images/npcs/m2_elite.png"),
+    Legendary: require("@/assets/images/npcs/m2_legendary.png"),
+    Superior:  require("@/assets/images/npcs/m2_superior.png"),
+    Cosmic:    require("@/assets/images/npcs/m2_cosmic.png"),
+  },
+  m3: {
+    Common:    require("@/assets/images/npcs/m3_common.png"),
+    Uncommon:  require("@/assets/images/npcs/m3_uncommon.png"),
+    Rare:      require("@/assets/images/npcs/m3_rare.png"),
+    Epic:      require("@/assets/images/npcs/m3_epic.png"),
+    Elite:     require("@/assets/images/npcs/m3_elite.png"),
+    Legendary: require("@/assets/images/npcs/m3_legendary.png"),
+    Superior:  require("@/assets/images/npcs/m3_superior.png"),
+    Cosmic:    require("@/assets/images/npcs/m3_cosmic.png"),
+  },
+  m4: {
+    Common:    require("@/assets/images/npcs/m4_common.png"),
+    Uncommon:  require("@/assets/images/npcs/m4_uncommon.png"),
+    Rare:      require("@/assets/images/npcs/m4_rare.png"),
+    Epic:      require("@/assets/images/npcs/m4_epic.png"),
+    Elite:     require("@/assets/images/npcs/m4_elite.png"),
+    Legendary: require("@/assets/images/npcs/m4_legendary.png"),
+    Superior:  require("@/assets/images/npcs/m4_superior.png"),
+    Cosmic:    require("@/assets/images/npcs/m4_cosmic.png"),
+  },
+  m5: {
+    Common:    require("@/assets/images/npcs/m5_common.png"),
+    Uncommon:  require("@/assets/images/npcs/m5_uncommon.png"),
+    Rare:      require("@/assets/images/npcs/m5_rare.png"),
+    Epic:      require("@/assets/images/npcs/m5_epic.png"),
+    Elite:     require("@/assets/images/npcs/m5_elite.png"),
+    Legendary: require("@/assets/images/npcs/m5_legendary.png"),
+    Superior:  require("@/assets/images/npcs/m5_superior.png"),
+    Cosmic:    require("@/assets/images/npcs/m5_cosmic.png"),
+  },
+  m6: {
+    Common:    require("@/assets/images/npcs/m6_common.png"),
+    Uncommon:  require("@/assets/images/npcs/m6_uncommon.png"),
+    Rare:      require("@/assets/images/npcs/m6_rare.png"),
+    Epic:      require("@/assets/images/npcs/m6_epic.png"),
+    Elite:     require("@/assets/images/npcs/m6_elite.png"),
+    Legendary: require("@/assets/images/npcs/m6_legendary.png"),
+    Superior:  require("@/assets/images/npcs/m6_superior.png"),
+    Cosmic:    require("@/assets/images/npcs/m6_cosmic.png"),
+  },
+  m7: {
+    Common:    require("@/assets/images/npcs/m7_common.png"),
+    Uncommon:  require("@/assets/images/npcs/m7_uncommon.png"),
+    Rare:      require("@/assets/images/npcs/m7_rare.png"),
+    Epic:      require("@/assets/images/npcs/m7_epic.png"),
+    Elite:     require("@/assets/images/npcs/m7_elite.png"),
+    Legendary: require("@/assets/images/npcs/m7_legendary.png"),
+    Superior:  require("@/assets/images/npcs/m7_superior.png"),
+    Cosmic:    require("@/assets/images/npcs/m7_cosmic.png"),
+  },
+  m8: {
+    Common:    require("@/assets/images/npcs/m8_common.png"),
+    Uncommon:  require("@/assets/images/npcs/m8_uncommon.png"),
+    Rare:      require("@/assets/images/npcs/m8_rare.png"),
+    Epic:      require("@/assets/images/npcs/m8_epic.png"),
+    Elite:     require("@/assets/images/npcs/m8_elite.png"),
+    Legendary: require("@/assets/images/npcs/m8_legendary.png"),
+    Superior:  require("@/assets/images/npcs/m8_superior.png"),
+    Cosmic:    require("@/assets/images/npcs/m8_cosmic.png"),
+  },
 };
 
 // ─── Timeline combat engine ───────────────────────────────────────────────────
@@ -352,7 +424,7 @@ export function BattleModal({ visible, npc, playerStats, playerLevel, healingPot
 
             {/* NPC splash */}
             <Animated.View style={[styles.npcWrap, { transform: [{ translateX: npcShake }] }]}>
-              <Image source={NPC_SPLASH[npc.rarity]} style={styles.npcImg} resizeMode="cover" />
+              <Image source={NPC_SPLASH[npc.mapId][npc.rarity]} style={styles.npcImg} resizeMode="cover" />
               <View style={[styles.npcBorder, { borderColor: rarityColor }]} />
               <View style={styles.npcHpBar}>
                 <GemBar progress={nHpPct / 100} gem="ruby" height={7} style={{ flex: 1 }} />

@@ -74,6 +74,7 @@ export interface MaterialEntry {
 }
 
 export interface NpcBattleStats {
+  mapId: MapId;
   rarity: RarityName;
   version: VersionNum;
   name: string;
@@ -220,17 +221,6 @@ export function rollVersion(): VersionNum {
 
 // ─── NPC Data ────────────────────────────────────────────────────────────────
 
-const NPC_NAMES: Record<RarityName, string[]> = {
-  Common: ["Mountain Rat", "Stray Wolf", "Cave Bat"],
-  Uncommon: ["Stone Golem", "Forest Imp", "Bog Troll"],
-  Rare: ["Ice Serpent", "Dark Archer", "Iron Bandit"],
-  Epic: ["Shadow Knight", "Ancient Drake", "Plague Wraith"],
-  Elite: ["Void Walker", "Bone Titan", "Storm Colossus"],
-  Legendary: ["Chaos Leviathan", "Death Oracle", "Abyssal Warlord"],
-  Superior: ["Abyss Sovereign", "Celestial Demon", "World Eater"],
-  Cosmic: ["Primordial God", "Infinite Lich", "Void Emperor"],
-};
-
 // Monster stat total = base * tier * level * weakness
 // Base: T0 Common = 0.7, +0.1 per rarity step
 // Tier: T0=1.0, T1=1.1, T2=1.2, T3=1.35
@@ -244,39 +234,6 @@ function randomSplit3(total: number): [number, number, number] {
   const b = Math.random() * (total - a);
   const c = total - a - b;
   return [a, b, c];
-}
-
-export function buildNpcBattle(xpToNextVal: number, playerLevel: number = 1): NpcBattleStats {
-  const rarity = rollRarity();
-  const version = rollVersion();
-  const idx = RARITIES.indexOf(rarity);
-  const level = Math.max(1, playerLevel + 1);
-
-  const baseMultiplier = 1.5 + idx * 0.1;
-  const tierMultiplier = [1.0, 1.1, 1.2, 1.35][version];
-  const totalPool = Math.max(3, baseMultiplier * tierMultiplier * level);
-
-  const minHP  = 5;
-  const minStr = 5;
-  const minSpd = 2;
-  const [randHP, randStr, randSpd] = randomSplit3(totalPool);
-
-  const hpStat = Math.floor(minHP + randHP);
-  const atk   = Math.floor(minStr + randStr);
-  const spd   = Math.floor(minSpd + randSpd);
-  const def   = 0;
-
-  // HP stat is 5 HP per point
-  const maxHp = hpStat * 5;
-
-  const vm = version === 3 ? 2 : version === 2 ? 1.5 : version === 1 ? 1.2 : 1;
-  const names = NPC_NAMES[rarity];
-  const name = names[Math.floor(Math.random() * names.length)];
-  const goldReward = Math.floor((NPC_GOLD_BASE[idx] + Math.random() * NPC_GOLD_RANGE[idx]) * vm * Math.max(1, level * 0.1));
-  const xpPct = NPC_XP_PCT[idx] * (0.8 + Math.random() * 0.4) * vm;
-  const xpReward = Math.max(1, Math.floor((xpToNextVal * xpPct) / 100));
-
-  return { rarity, version, name, hp: maxHp, maxHp, atk, def, spd, goldReward, xpReward };
 }
 
 // ─── Battle Material Drop ─────────────────────────────────────────────────────
@@ -453,7 +410,7 @@ export interface GameMap {
   cost: number;
   eventWeights: Record<EventType, number>;
   gatherWeights: Record<MaterialType, number>;
-  npcNames: Record<RarityName, string[]>;
+  npcNames: Record<RarityName, string>;
   scenes: { goldXp: SceneType[]; gather: SceneType[]; battle: SceneType[] };
 }
 
@@ -463,14 +420,14 @@ export const MAPS: Record<MapId, GameMap> = {
     eventWeights: { gold_xp: 60, gather: 25, battle: 10, item_chest: 5, system: 0 },
     gatherWeights: { Ore: 25, Wood: 25, Herb: 25, Leather: 25, RubyShard: 0 },
     npcNames: {
-      Common: ["Moss Rat", "Pine Beetle", "Fern Snake"],
-      Uncommon: ["Bark Golem", "Thorn Imp", "Mushroom Troll"],
-      Rare: ["Viper Stalker", "Canopy Archer", "Root Bandit"],
-      Epic: ["Emerald Knight", "Ancient Wyrm", "Blight Wraith"],
-      Elite: ["Forest Walker", "Ironwood Colossus", "Storm Treant"],
-      Legendary: ["Verdant Leviathan", "Wild Oracle", "Deepwood Warlord"],
-      Superior: ["Forest Sovereign", "Elder Demon", "World Eater"],
-      Cosmic: ["Primordial God", "Infinite Lich", "Void Emperor"],
+      Common: "Moss Rat",
+      Uncommon: "Bark Golem",
+      Rare: "Viper Stalker",
+      Epic: "Emerald Knight",
+      Elite: "Ironwood Colossus",
+      Legendary: "Verdant Leviathan",
+      Superior: "Forest Sovereign",
+      Cosmic: "Sylvan World-Tree Avatar",
     },
     scenes: { goldXp: ["default", "treasure", "ruins"], gather: ["forest", "snow"], battle: ["combat", "dungeon"] },
   },
@@ -479,14 +436,14 @@ export const MAPS: Record<MapId, GameMap> = {
     eventWeights: { gold_xp: 65, gather: 20, battle: 5, item_chest: 10, system: 0 },
     gatherWeights: { Ore: 70, Wood: 0, Herb: 0, Leather: 30, RubyShard: 0 },
     npcNames: {
-      Common: ["Cave Rat", "Bat Swarm", "Rock Lizard"],
-      Uncommon: ["Stone Golem", "Crystal Imp", "Ore Troll"],
-      Rare: ["Iron Serpent", "Dark Archer", "Mine Bandit"],
-      Epic: ["Shadow Knight", "Ancient Drake", "Plague Wraith"],
-      Elite: ["Void Walker", "Bone Titan", "Storm Colossus"],
-      Legendary: ["Chaos Leviathan", "Death Oracle", "Abyssal Warlord"],
-      Superior: ["Abyss Sovereign", "Celestial Demon", "World Eater"],
-      Cosmic: ["Primordial God", "Infinite Lich", "Void Emperor"],
+      Common: "Cave Rat",
+      Uncommon: "Stone Golem",
+      Rare: "Iron Serpent",
+      Epic: "Shadow Knight",
+      Elite: "Bone Titan",
+      Legendary: "Chaos Leviathan",
+      Superior: "Abyss Sovereign",
+      Cosmic: "Primordial Forge-God",
     },
     scenes: { goldXp: ["default", "treasure"], gather: ["forest", "snow"], battle: ["combat", "dungeon"] },
   },
@@ -495,14 +452,14 @@ export const MAPS: Record<MapId, GameMap> = {
     eventWeights: { gold_xp: 70, gather: 5, battle: 20, item_chest: 5, system: 0 },
     gatherWeights: { Ore: 25, Wood: 25, Herb: 25, Leather: 25, RubyShard: 0 },
     npcNames: {
-      Common: ["Swamp Rat", "Mud Crab", "Leech"],
-      Uncommon: ["Bog Golem", "Mire Imp", "Fungus Troll"],
-      Rare: ["Venom Snake", "Marsh Archer", "Mud Bandit"],
-      Epic: ["Rot Knight", "Swamp Drake", "Plague Wraith"],
-      Elite: ["Bog Walker", "Slime Titan", "Storm Colossus"],
-      Legendary: ["Chaos Leviathan", "Death Oracle", "Abyssal Warlord"],
-      Superior: ["Abyss Sovereign", "Celestial Demon", "World Eater"],
-      Cosmic: ["Primordial God", "Infinite Lich", "Void Emperor"],
+      Common: "Swamp Rat",
+      Uncommon: "Bog Golem",
+      Rare: "Venom Snake",
+      Epic: "Rot Knight",
+      Elite: "Slime Titan",
+      Legendary: "Miasma Leviathan",
+      Superior: "Plague Sovereign",
+      Cosmic: "Rotmire Deathlord",
     },
     scenes: { goldXp: ["default", "ruins"], gather: ["forest", "snow"], battle: ["combat", "volcanic"] },
   },
@@ -511,14 +468,14 @@ export const MAPS: Record<MapId, GameMap> = {
     eventWeights: { gold_xp: 60, gather: 20, battle: 5, item_chest: 5, system: 0 },
     gatherWeights: { Ore: 15, Wood: 15, Herb: 60, Leather: 10, RubyShard: 0 },
     npcNames: {
-      Common: ["Beach Crab", "Seagull", "Sand Lizard"],
-      Uncommon: ["Coral Golem", "Tide Imp", "Shell Troll"],
-      Rare: ["Reef Serpent", "Wave Archer", "Pearl Bandit"],
-      Epic: ["Tide Knight", "Sea Drake", "Abyss Wraith"],
-      Elite: ["Deep Walker", "Coral Titan", "Storm Colossus"],
-      Legendary: ["Chaos Leviathan", "Death Oracle", "Abyssal Warlord"],
-      Superior: ["Abyss Sovereign", "Celestial Demon", "World Eater"],
-      Cosmic: ["Primordial God", "Infinite Lich", "Void Emperor"],
+      Common: "Beach Crab",
+      Uncommon: "Coral Golem",
+      Rare: "Reef Serpent",
+      Epic: "Tide Knight",
+      Elite: "Coral Titan",
+      Legendary: "Tidal Leviathan",
+      Superior: "Ocean Sovereign",
+      Cosmic: "Abyssal Tide-God",
     },
     scenes: { goldXp: ["default", "treasure"], gather: ["forest", "snow"], battle: ["combat", "dungeon"] },
   },
@@ -527,14 +484,14 @@ export const MAPS: Record<MapId, GameMap> = {
     eventWeights: { gold_xp: 60, gather: 15, battle: 10, item_chest: 15, system: 0 },
     gatherWeights: { Ore: 0, Wood: 50, Herb: 0, Leather: 50, RubyShard: 0 },
     npcNames: {
-      Common: ["Dune Rat", "Scorpion", "Sand Snake"],
-      Uncommon: ["Sand Golem", "Dust Imp", "Cactus Troll"],
-      Rare: ["Dune Serpent", "Desert Archer", "Sand Bandit"],
-      Epic: ["Sun Knight", "Ancient Drake", "Heat Wraith"],
-      Elite: ["Desert Walker", "Sand Titan", "Storm Colossus"],
-      Legendary: ["Chaos Leviathan", "Death Oracle", "Abyssal Warlord"],
-      Superior: ["Abyss Sovereign", "Celestial Demon", "World Eater"],
-      Cosmic: ["Primordial God", "Infinite Lich", "Void Emperor"],
+      Common: "Dune Rat",
+      Uncommon: "Sand Golem",
+      Rare: "Dune Serpent",
+      Epic: "Sun Knight",
+      Elite: "Sand Titan",
+      Legendary: "Mirage Leviathan",
+      Superior: "Desert Sovereign",
+      Cosmic: "Sunscorched Djinn-Lord",
     },
     scenes: { goldXp: ["default", "treasure", "ruins"], gather: ["forest", "snow"], battle: ["combat", "volcanic"] },
   },
@@ -543,14 +500,14 @@ export const MAPS: Record<MapId, GameMap> = {
     eventWeights: { gold_xp: 65, gather: 20, battle: 10, item_chest: 0, system: 0 },
     gatherWeights: { Ore: 0, Wood: 60, Herb: 40, Leather: 0, RubyShard: 0 },
     npcNames: {
-      Common: ["Ruin Rat", "Ghost Bat", "Dust Lizard"],
-      Uncommon: ["Brick Golem", "Rubble Imp", "Stone Troll"],
-      Rare: ["Ruin Serpent", "Dark Archer", "Iron Bandit"],
-      Epic: ["Shadow Knight", "Ancient Drake", "Plague Wraith"],
-      Elite: ["Void Walker", "Bone Titan", "Storm Colossus"],
-      Legendary: ["Chaos Leviathan", "Death Oracle", "Abyssal Warlord"],
-      Superior: ["Abyss Sovereign", "Celestial Demon", "World Eater"],
-      Cosmic: ["Primordial God", "Infinite Lich", "Void Emperor"],
+      Common: "Ruin Rat",
+      Uncommon: "Rubble Golem",
+      Rare: "Crypt Serpent",
+      Epic: "Wraith Knight",
+      Elite: "Gargoyle Titan",
+      Legendary: "Ruinous Leviathan",
+      Superior: "Castle Sovereign",
+      Cosmic: "Crimson Ancient-King",
     },
     scenes: { goldXp: ["ruins", "night"], gather: ["forest", "snow"], battle: ["combat", "dungeon"] },
   },
@@ -559,14 +516,14 @@ export const MAPS: Record<MapId, GameMap> = {
     eventWeights: { gold_xp: 70, gather: 5, battle: 5, item_chest: 20, system: 0 },
     gatherWeights: { Ore: 100, Wood: 0, Herb: 0, Leather: 0, RubyShard: 0 },
     npcNames: {
-      Common: ["Street Rat", "Alley Cat", "Sewer Lizard"],
-      Uncommon: ["Brick Golem", "Statue Imp", "Alley Troll"],
-      Rare: ["City Serpent", "Rooftop Archer", "Gold Bandit"],
-      Epic: ["Guard Knight", "Ancient Drake", "Plague Wraith"],
-      Elite: ["Void Walker", "Bone Titan", "Storm Colossus"],
-      Legendary: ["Chaos Leviathan", "Death Oracle", "Abyssal Warlord"],
-      Superior: ["Abyss Sovereign", "Celestial Demon", "World Eater"],
-      Cosmic: ["Primordial God", "Infinite Lich", "Void Emperor"],
+      Common: "Street Rat",
+      Uncommon: "Statue Golem",
+      Rare: "Rooftop Serpent",
+      Epic: "Arcane Knight",
+      Elite: "Aether Titan",
+      Legendary: "Skybound Leviathan",
+      Superior: "City Sovereign",
+      Cosmic: "Aetherborn Archon",
     },
     scenes: { goldXp: ["default", "treasure", "ruins"], gather: ["forest", "snow"], battle: ["combat", "dungeon"] },
   },
@@ -575,14 +532,14 @@ export const MAPS: Record<MapId, GameMap> = {
     eventWeights: { gold_xp: 60, gather: 5, battle: 15, item_chest: 10, system: 0 },
     gatherWeights: { Ore: 15, Wood: 10, Herb: 15, Leather: 60, RubyShard: 0 },
     npcNames: {
-      Common: ["Field Mouse", "Grass Snake", "Corn Beetle"],
-      Uncommon: ["Hay Golem", "Field Imp", "Scarecrow Troll"],
-      Rare: ["Wheat Serpent", "Field Archer", "Crop Bandit"],
-      Epic: ["Harvest Knight", "Ancient Drake", "Plague Wraith"],
-      Elite: ["Void Walker", "Bone Titan", "Storm Colossus"],
-      Legendary: ["Chaos Leviathan", "Death Oracle", "Abyssal Warlord"],
-      Superior: ["Abyss Sovereign", "Celestial Demon", "World Eater"],
-      Cosmic: ["Primordial God", "Infinite Lich", "Void Emperor"],
+      Common: "Field Mouse",
+      Uncommon: "Hay Golem",
+      Rare: "Wheat Serpent",
+      Epic: "Harvest Knight",
+      Elite: "Scarecrow Titan",
+      Legendary: "Golden Leviathan",
+      Superior: "Harvest Sovereign",
+      Cosmic: "Golden Reaper-God",
     },
     scenes: { goldXp: ["default", "treasure"], gather: ["forest", "snow"], battle: ["combat", "volcanic"] },
   },
@@ -638,13 +595,12 @@ function buildNpcBattleForMap(xpToNextVal: number, playerLevel: number, map: Gam
   const maxHp = hpStat * 5;
 
   const vm = version === 3 ? 2 : version === 2 ? 1.5 : version === 1 ? 1.2 : 1;
-  const names = map.npcNames[rarity];
-  const name = names[Math.floor(Math.random() * names.length)];
+  const name = map.npcNames[rarity];
   const goldReward = Math.floor((NPC_GOLD_BASE[idx] + Math.random() * NPC_GOLD_RANGE[idx]) * vm * Math.max(1, level * 0.1));
   const xpPct = NPC_XP_PCT[idx] * (0.8 + Math.random() * 0.4) * vm;
   const xpReward = Math.max(1, Math.floor((xpToNextVal * xpPct) / 100));
 
-  return { rarity, version, name, hp: maxHp, maxHp, atk, def, spd, goldReward, xpReward };
+  return { mapId: map.id, rarity, version, name, hp: maxHp, maxHp, atk, def, spd, goldReward, xpReward };
 }
 
 export function rollEvent(char: Character, mapId?: MapId): EventRoll {

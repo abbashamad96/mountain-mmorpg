@@ -1862,7 +1862,7 @@ export default function GameScreen() {
       {/* ── Fixed scene art + explore + potion picker ─────────────────────── */}
       <View style={styles.bottomFixed}>
         <View style={styles.sceneWrapFixed}>
-          <SceneView scene={gameState.currentScene} artIndex={artIndex} />
+          <SceneView scene={gameState.currentScene} artIndex={artIndex} mapId={gameState.currentMap} />
         </View>
         <View
           style={[
