@@ -792,6 +792,7 @@ interface GameContextType {
   addDungeonPotion: (potion: Potion) => void;
   consumeDungeonPotion: (potion: Potion) => void;
   incrementDungeonExplore: () => { leveledUp: boolean; newLevel: number };
+  setDungeonHpAndRegen: (hp: number) => { leveledUp: boolean; newLevel: number };
 }
 
 const GameContext = createContext<GameContextType | null>(null);
@@ -1526,6 +1527,38 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  // Atomic: sets post-battle HP and increments explore (regen + level-up) in ONE state update.
+  // Replaces the old setDungeonHp → incrementDungeonExplore pattern which was vulnerable to
+  // batching races when multiple state updaters ran in the same synchronous block.
+  const setDungeonHpAndRegen = useCallback((hp: number): { leveledUp: boolean; newLevel: number } => {
+    let leveledUp = false;
+    let newLevel = 0;
+    setGameState((prev) => {
+      const char = prev.character;
+      const newCount = (char.dungeonExploreCount ?? 0) + 1;
+      const curLevel = char.dungeonLevel ?? 0;
+      const didLevel = newCount % 10 === 0 && newCount > 0;
+      const nextLevel = didLevel ? curLevel + 1 : curLevel;
+      leveledUp = didLevel;
+      newLevel = nextLevel;
+      const maxHp = Math.max(1, Math.floor(getEffectiveStats(char).health * 10));
+      const regenAmt = Math.max(1, Math.round(maxHp * 0.005));
+      const newHp = Math.min(maxHp, Math.max(0, hp) + regenAmt);
+      const next = {
+        ...prev,
+        character: {
+          ...char,
+          dungeonCurrentHp: newHp,
+          dungeonExploreCount: newCount,
+          dungeonLevel: nextLevel,
+        },
+      };
+      stateRef.current = next;
+      return next;
+    });
+    return { leveledUp, newLevel };
+  }, []);
+
   const addDungeonGold = useCallback((amount: number): void => {
     if (amount <= 0) return;
     setGameState((prev) => {
@@ -1675,7 +1708,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <GameContext.Provider
-      value={{ gameState, setScene, setCurrentMap, applyGoldXp, addMaterials, addMaterialCount, removeMaterial, allocateStat, addLogEntry, incrementEvents, incrementEnemiesDefeated, loadState, resetGameState, equipItem, unequipItem, addItemToBag, removeItemFromBag, addChestToBag, removeChestFromBag, addPotionToBag, removePotionFromBag, consumePotion, getActiveBuffMultiplier, addToolToBag, removeToolFromBag, equipGatheringTool, unequipGatheringTool, craftItem, salvageItem, sellItemToNpc, startCraftingJob, collectCraftBatch, regenCraftingEnergy, checkCraftingJobs, useSweepCharge, purchaseEnergyWithRubies, purchaseEnergyLimitExtender, convertRubyShards, enterDungeon, exitDungeon, setDungeonHp, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonItem, addDungeonChest, addDungeonPotion, consumeDungeonPotion, incrementDungeonExplore }}
+      value={{ gameState, setScene, setCurrentMap, applyGoldXp, addMaterials, addMaterialCount, removeMaterial, allocateStat, addLogEntry, incrementEvents, incrementEnemiesDefeated, loadState, resetGameState, equipItem, unequipItem, addItemToBag, removeItemFromBag, addChestToBag, removeChestFromBag, addPotionToBag, removePotionFromBag, consumePotion, getActiveBuffMultiplier, addToolToBag, removeToolFromBag, equipGatheringTool, unequipGatheringTool, craftItem, salvageItem, sellItemToNpc, startCraftingJob, collectCraftBatch, regenCraftingEnergy, checkCraftingJobs, useSweepCharge, purchaseEnergyWithRubies, purchaseEnergyLimitExtender, convertRubyShards, enterDungeon, exitDungeon, setDungeonHp, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonItem, addDungeonChest, addDungeonPotion, consumeDungeonPotion, incrementDungeonExplore, setDungeonHpAndRegen }}
     >
       {children}
     </GameContext.Provider>

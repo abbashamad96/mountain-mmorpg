@@ -908,7 +908,7 @@ function BottomTabBar({
       colors={[Colors.game.surfaceHi, Colors.game.background]}
       start={{ x: 0, y: 0 }}
       end={{ x: 0, y: 1 }}
-      style={[tabBarStyles.bar, { paddingBottom: bottomPad + 6 }]}
+      style={[tabBarStyles.bar, { paddingBottom: Math.max(0, bottomPad - 2) }]}
     >
       <LinearGradient
         colors={["transparent", Colors.game.gold, "transparent"]}
@@ -1042,6 +1042,7 @@ export default function GameScreen() {
     addDungeonPotion,
     consumeDungeonPotion,
     incrementDungeonExplore,
+    setDungeonHpAndRegen,
   } = useGame();
   const {
     ahEvents,
@@ -1670,13 +1671,15 @@ export default function GameScreen() {
           return;
         }
         incrementEnemiesDefeated();
-        // Save remaining HP — this is the authoritative dungeon HP after the fight
-        setDungeonHp(remainingHp);
-        // Apply gold+xp; tick regen+level
+        // Apply gold+xp first, then atomically save post-battle HP + regen in one state update.
+        // Using setDungeonHpAndRegen avoids the race where separate setDungeonHp +
+        // incrementDungeonExplore calls could clobber each other when batched.
         const npc = battleNpcRef.current;
         if (npc) {
           addDungeonGold(npc.goldReward);
           applyDungeonXp(npc.xpReward);
+          // Atomic HP set + regen + level-tick in one state update
+          const { leveledUp: dungeonLeveledUp, newLevel: dungeonNewLevel } = setDungeonHpAndRegen(remainingHp);
           // Roll drop — show in BattleDropModal (goes to dungeon bag on collect)
           const drop = rollDungeonNpcDrop(npc, char.dungeonLevel ?? 0);
           const dungeonDrops: BattleDrop[] = [];
@@ -1697,8 +1700,13 @@ export default function GameScreen() {
             npcRarity: npc.rarity, npcVersion: npc.version, victory: true,
             material: null,
           });
-          // Tick regen+level after battle
-          incrementDungeonExplore();
+          if (dungeonLeveledUp) {
+            addLogEntry({
+              id: `dlvl-${Date.now()}`, timestamp: Date.now(), type: "system",
+              summary: `[Dungeon] ⬆ Reached Dungeon Level ${dungeonNewLevel}!`,
+              goldGained: 0, xpGained: 0, npcRarity: "Common", npcVersion: 1, victory: true, material: null,
+            });
+          }
           if (dungeonDrops.length > 0) {
             setBattleDrops(dungeonDrops);
             setBattleDropNpcName(npc.name);
@@ -1813,7 +1821,7 @@ export default function GameScreen() {
         cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
       }
     },
-    [applyGoldXp, addLogEntry, char, handleDungeonExit, incrementEnemiesDefeated, setDungeonHp, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonChest, addDungeonPotion, rollDungeonNpcDrop],
+    [applyGoldXp, addLogEntry, char, handleDungeonExit, incrementEnemiesDefeated, setDungeonHpAndRegen, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonChest, addDungeonPotion, rollDungeonNpcDrop],
   );
 
   const handleCollectBattleDrops = useCallback(
