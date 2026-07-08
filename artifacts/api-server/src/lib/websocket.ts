@@ -740,12 +740,13 @@ async function handleMessage(player: Player, raw: string) {
       const potion = msg.potion as Record<string, unknown>;
       const rarity = String(potion.rarity ?? "Common").slice(0, 20);
       const tier   = parseInt(String(potion.tier ?? "0")) || 0;
+      const count  = Math.max(1, Math.min(parseInt(String(msg.count ?? "1")) || 1, 999));
       const listing: AuctionListing = {
         id: `ah-${Date.now()}-${player.id}`,
         sellerId: stableId(player),
         sellerName: player.name,
         material: { type: "Potion", rarity, version: tier },
-        count: 1,
+        count,
         price,
         listedAt: Date.now(),
         item: potion,
@@ -872,23 +873,31 @@ async function handleMessage(player: Player, raw: string) {
     if (!order) { send(player.ws, { type: "bo_fill_fail", reason: "Buy order no longer available." }); return; }
     if (order.buyerId === stableId(player)) return;
 
+    try {
     const remaining = order.count - order.filled;
+    if (remaining <= 0) { send(player.ws, { type: "bo_fill_fail", reason: "Buy order is already fully filled." }); return; }
     const isMaterial = !["Equipment", "Chest", "Potion", "Tool"].includes(order.material.type);
     const count = isMaterial
       ? Math.max(1, Math.min(parseInt(msg.count) || 1, remaining))
       : 1;
     const goldEarned = count * order.pricePerUnit;
 
-    order.filled += count;
-    if (order.filled >= order.count) {
-      buyOrders.delete(order.id);
-      await dbDeleteBuyOrder(order.id);
-    } else {
-      await dbSaveBuyOrder(order);
-    }
+    // NOTE: order.filled is intentionally NOT incremented here. Each path below
+    // validates the seller actually has a matching item before committing the
+    // fill, so a failed match never consumes part of the buy order's capacity.
+    const commitFill = async () => {
+      order.filled += count;
+      if (order.filled >= order.count) {
+        buyOrders.delete(order.id);
+        await dbDeleteBuyOrder(order.id);
+      } else {
+        await dbSaveBuyOrder(order);
+      }
+    };
 
     // ── Material path ───────────────────────────────────────────────
     if (isMaterial) {
+      await commitFill();
       const actualVersion = (msg.version !== null && msg.version !== undefined)
         ? parseInt(msg.version) : (order.material.version ?? 0);
       updateCachedGold(player, goldEarned);
@@ -946,6 +955,7 @@ async function handleMessage(player: Player, raw: string) {
         );
         if (itemStat !== highest) { send(player.ws, { type: "bo_fill_fail", reason: "Item does not have the requested highest stat." }); return; }
       }
+      await commitFill();
       removeCachedItemById(player, itemId);
       updateCachedGold(player, goldEarned);
       send(player.ws, {
@@ -983,6 +993,7 @@ async function handleMessage(player: Player, raw: string) {
       const tier = (chest as any).tier ?? 0;
       if (order.material.rarity !== rarity) { send(player.ws, { type: "bo_fill_fail", reason: "Chest rarity does not match the order." }); return; }
       if (order.material.version !== null && order.material.version !== undefined && order.material.version !== tier) { send(player.ws, { type: "bo_fill_fail", reason: "Chest tier does not match the order." }); return; }
+      await commitFill();
       removeCachedChestById(player, chestId);
       updateCachedGold(player, goldEarned);
       send(player.ws, {
@@ -1023,6 +1034,7 @@ async function handleMessage(player: Player, raw: string) {
       if (order.material.version !== null && order.material.version !== undefined && order.material.version !== tier) { send(player.ws, { type: "bo_fill_fail", reason: "Potion tier does not match the order." }); return; }
       const potionType = (potion as any).type ?? "";
       if (order.material.potionType && order.material.potionType !== potionType) { send(player.ws, { type: "bo_fill_fail", reason: "Potion type does not match the order." }); return; }
+      await commitFill();
       removeCachedPotionById(player, potionId);
       updateCachedGold(player, goldEarned);
       send(player.ws, {
@@ -1061,6 +1073,7 @@ async function handleMessage(player: Player, raw: string) {
       if (order.material.rarity !== rarity) { send(player.ws, { type: "bo_fill_fail", reason: "Tool rarity does not match the order." }); return; }
       const orderToolType = (order.material as any).toolType as string | undefined;
       if (orderToolType && orderToolType !== (tool as any).type) { send(player.ws, { type: "bo_fill_fail", reason: "Tool type does not match the order." }); return; }
+      await commitFill();
       removeCachedToolById(player, toolId);
       updateCachedGold(player, goldEarned);
       send(player.ws, {
@@ -1084,6 +1097,10 @@ async function handleMessage(player: Player, raw: string) {
       }
       broadcastBoUpdate();
       return;
+    }
+    } catch (err) {
+      logger.error({ err, orderId: order.id, playerId: player.id }, "Error filling buy order");
+      send(player.ws, { type: "bo_fill_fail", reason: "Something went wrong filling this order. Please try again." });
     }
   }
 }

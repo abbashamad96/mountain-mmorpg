@@ -2220,7 +2220,7 @@ export default function GameScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={{
                       fontSize: 13, fontFamily: "Inter_700Bold",
-                      color: current ? Colors.game.gold : locked ? Colors.game.textMuted : Colors.game.text,
+                      color: current ? Colors.game.gold : Colors.game.text,
                     }}>
                       {map.name}
                     </Text>
@@ -2230,7 +2230,20 @@ export default function GameScreen() {
                       {map.theme} {locked ? `\u00b7 ${map.cost.toLocaleString()}g` : ""}
                     </Text>
                   </View>
-                  {current && <Text style={{ fontSize: 11, color: Colors.game.gold }}>\u2713</Text>}
+                  {current && (
+                    <Pressable
+                      onPress={() => setShowMapPicker(false)}
+                      hitSlop={8}
+                      style={({ pressed }) => ({
+                        width: 26, height: 26, borderRadius: 13,
+                        alignItems: "center", justifyContent: "center",
+                        backgroundColor: pressed ? Colors.game.gold + "44" : Colors.game.gold + "22",
+                        borderWidth: 1, borderColor: Colors.game.gold + "88",
+                      })}
+                    >
+                      <Feather name="x" size={14} color={Colors.game.gold} />
+                    </Pressable>
+                  )}
                   {locked && char.gold < map.cost && (
                     <Feather name="lock" size={14} color={Colors.game.textMuted} />
                   )}

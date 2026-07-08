@@ -260,9 +260,9 @@ export function ChestOpenModal({ chest, onClaim, onClose, onSellOnAh, playerLeve
               {/* Potion actions */}
               {isPotion(revealedDrop) && (
                 <>
-                  {(onConsumePotion || (onSellOnAh && revealedDrop.tradable)) && (
+                  {((onConsumePotion && revealedDrop.type !== "Heal") || (onSellOnAh && revealedDrop.tradable)) && (
                     <View style={styles.actionRow}>
-                      {onConsumePotion && (
+                      {onConsumePotion && revealedDrop.type !== "Heal" && (
                         <FantasyButton label="CONSUME" icon="flask" variant="emerald" style={styles.actionHalf} onPress={() => onConsumePotion(revealedDrop)} />
                       )}
                       {onSellOnAh && revealedDrop.tradable && (

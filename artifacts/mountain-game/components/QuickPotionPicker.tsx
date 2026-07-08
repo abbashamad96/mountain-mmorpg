@@ -13,7 +13,7 @@ import { PotionImage } from "./PotionImage";
 
 // ─── Sort helpers ─────────────────────────────────────────────────────────────
 
-const TYPE_ORDER: PotionType[] = ["Gold", "XP", "Exploration", "Energy", "Heal"];
+const TYPE_ORDER: PotionType[] = ["Gold", "XP", "Exploration", "Energy"];
 const RARITY_ORDER = ["Common", "Uncommon", "Rare", "Epic", "Elite", "Legendary"];
 
 const TYPE_COLORS: Record<PotionType, string> = {
@@ -74,7 +74,7 @@ export function QuickPotionPicker({ potionBag, onUse }: QuickPotionPickerProps) 
   const [open, setOpen] = useState(false);
 
   const validBag = useMemo(
-    () => potionBag.filter((p) => "effectPercent" in p),
+    () => potionBag.filter((p) => "effectPercent" in p && p.type !== "Heal"),
     [potionBag]
   );
   const stacks = useMemo(() => buildStacks(potionBag), [potionBag]);

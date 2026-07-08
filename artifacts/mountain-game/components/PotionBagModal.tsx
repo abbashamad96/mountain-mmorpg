@@ -74,7 +74,7 @@ export function PotionBagModal({ potion, onClose, onConsume, onSellOnAh }: Potio
 
           {/* Actions */}
           <View style={styles.actions}>
-            {onConsume && (
+            {onConsume && potion.type !== "Heal" && (
               <Pressable
                 style={[styles.consumeBtn, { borderColor: Colors.game.green }]}
                 onPress={() => { onConsume(); onClose(); }}

@@ -541,6 +541,7 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
     } else if (visible && preSelectedPotion) {
       setPickedPotion(preSelectedPotion);
       setPriceStr("");
+      setCountStr("1");
       setStep("potion-price");
       setTab("listings");
     } else if (visible && preSelectedTool) {
@@ -661,15 +662,22 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
 
   const handleConfirmListPotion = () => {
     if (!pickedPotion) return;
+    const matchingPotions = (char.potionBag ?? []).filter((p) =>
+      p.rarity === pickedPotion.rarity && p.tier === pickedPotion.tier && p.type === pickedPotion.type
+    );
+    const ownedCount = Math.max(1, matchingPotions.length);
+    const count = Math.max(1, Math.min(parseInt(countStr.replace(/[^0-9]/g, ""), 10) || 1, ownedCount));
     const price = parseInt(priceStr.replace(/[^0-9]/g, ""), 10) || 0;
     if (price <= 0) { showFeedback("Enter a price above 0.", false); return; }
-    removePotionFromBag(pickedPotion.id);
-    listAhPotion(pickedPotion, price);
+    const idsToRemove = [pickedPotion.id, ...matchingPotions.filter((p) => p.id !== pickedPotion.id).map((p) => p.id)].slice(0, count);
+    idsToRemove.forEach((id) => removePotionFromBag(id));
+    listAhPotion(pickedPotion, price, count);
     setStep("tabs");
     setTab("listings");
     setPickedPotion(null);
     setPriceStr("");
-    showFeedback("Potion listed for sale!");
+    setCountStr("1");
+    showFeedback(count > 1 ? `${count} potions listed for sale!` : "Potion listed for sale!");
   };
 
   const handleConfirmListTool = () => {
@@ -1906,6 +1914,11 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
   const renderPotionPriceStep = () => {
     if (!pickedPotion) return null;
     const rc = (ITEM_RARITY_COLORS as Record<string, string>)[pickedPotion.rarity] ?? "#A855F7";
+    const ownedCount = Math.max(1, (char.potionBag ?? []).filter((p) =>
+      p.rarity === pickedPotion.rarity && p.tier === pickedPotion.tier && p.type === pickedPotion.type
+    ).length);
+    const qty = Math.max(1, Math.min(parseInt(countStr.replace(/[^0-9]/g, ""), 10) || 1, ownedCount));
+    const clampQty = (n: number) => Math.max(1, Math.min(n, ownedCount));
     return (
       <ScrollView style={styles.wizardArea} showsVerticalScrollIndicator={false}>
         <BannerLabel title="LIST POTION FOR SALE" icon="flask" size="sm" style={styles.wizardBanner} />
@@ -1916,10 +1929,46 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
               {pickedPotion.name}
             </Text>
             <Text style={styles.previewSub}>T{pickedPotion.tier} · {pickedPotion.rarity} · {pickedPotion.type}</Text>
+            <Text style={styles.previewSub}>In inventory: ×{ownedCount}</Text>
           </View>
         </View>
+        {ownedCount > 1 && (
+          <View style={styles.inputRow}>
+            <Text style={styles.inputLabel}>Quantity</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <Pressable
+                onPress={() => setCountStr(String(clampQty(qty - 1)))}
+                style={{
+                  width: 30, height: 30, borderRadius: 8, alignItems: "center", justifyContent: "center",
+                  backgroundColor: Colors.game.surfaceAlt, borderWidth: 1, borderColor: Colors.game.border,
+                }}
+              >
+                <Feather name="minus" size={14} color={Colors.game.text} />
+              </Pressable>
+              <TextInput
+                style={[styles.priceInput, { minWidth: 60, textAlign: "center" }]}
+                keyboardType={Platform.OS === "web" ? "default" : "number-pad"}
+                value={countStr}
+                onChangeText={(v) => setCountStr(v.replace(/[^0-9]/g, ""))}
+                onBlur={() => setCountStr(String(clampQty(parseInt(countStr, 10) || 1)))}
+                maxLength={4} placeholderTextColor={Colors.game.textMuted}
+                placeholder="1" selectionColor={Colors.game.gold}
+                {...(Platform.OS === "web" ? { outlineStyle: "none" } as any : {})}
+              />
+              <Pressable
+                onPress={() => setCountStr(String(clampQty(qty + 1)))}
+                style={{
+                  width: 30, height: 30, borderRadius: 8, alignItems: "center", justifyContent: "center",
+                  backgroundColor: Colors.game.surfaceAlt, borderWidth: 1, borderColor: Colors.game.border,
+                }}
+              >
+                <Feather name="plus" size={14} color={Colors.game.text} />
+              </Pressable>
+            </View>
+          </View>
+        )}
         <View style={styles.inputRow}>
-          <Text style={styles.inputLabel}>Price (G)</Text>
+          <Text style={styles.inputLabel}>{qty > 1 ? "Total Price (G)" : "Price (G)"}</Text>
           <TextInput
             style={styles.priceInput}
             keyboardType={Platform.OS === "web" ? "default" : "number-pad"}
@@ -1932,7 +1981,7 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
           />
         </View>
         <View style={styles.wizardBtnRow}>
-          <FantasyButton label="CANCEL" variant="dark" size="md" icon="arrow-back" onPress={() => { setStep("tabs"); setPickedPotion(null); }} />
+          <FantasyButton label="CANCEL" variant="dark" size="md" icon="arrow-back" onPress={() => { setStep("tabs"); setPickedPotion(null); setCountStr("1"); }} />
           <FantasyButton label="LIST FOR SALE" variant="gold" size="md" icon="pricetag" onPress={handleConfirmListPotion} />
         </View>
       </ScrollView>

@@ -164,6 +164,14 @@ export function ItemBagModal({ item, onClose, onEquip, onSellOnAh, onSalvage, on
                 </Text>
               </Pressable>
             )}
+            {onSellOnAh && item.tradable && (
+              <Pressable
+                style={[ss.actionBtn, ss.ahBtn]}
+                onPress={onSellOnAh}
+              >
+                <Text style={ss.ahBtnTxt}>LIST ON AH</Text>
+              </Pressable>
+            )}
           </View>
           )}
 

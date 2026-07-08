@@ -219,51 +219,55 @@ export function CraftRevealModal({
             <View style={ss.actions}>
               {item && (
                 <>
-                  <View style={ss.actionRow}>
-                    {onEquipItem && (
-                      (() => {
-                        const req = item.levelRequirement ?? 0;
-                        const meetsLevel = playerLevel >= req;
-                        return (
+                  {!(salvagePreview && salvagePreview.item.id === item.id) && (
+                    <>
+                      <View style={ss.actionRow}>
+                        {onEquipItem && (
+                          (() => {
+                            const req = item.levelRequirement ?? 0;
+                            const meetsLevel = playerLevel >= req;
+                            return (
+                              <Pressable
+                                style={[ss.actionBtn, { borderColor: rc, backgroundColor: rc + "22", flex: 1 }, !meetsLevel && ss.btnDim]}
+                                onPress={meetsLevel ? () => doAction(() => onEquipItem(item)) : undefined}
+                                disabled={!meetsLevel}
+                              >
+                                <Text style={[ss.actionBtnTxt, { color: meetsLevel ? rc : Colors.game.textMuted }]}>
+                                  {meetsLevel ? "EQUIP" : `LV ${req} REQ`}
+                                </Text>
+                              </Pressable>
+                            );
+                          })()
+                        )}
+                        {onSellOnAh && item.tradable && (
                           <Pressable
-                            style={[ss.actionBtn, { borderColor: rc, backgroundColor: rc + "22", flex: 1 }, !meetsLevel && ss.btnDim]}
-                            onPress={meetsLevel ? () => doAction(() => onEquipItem(item)) : undefined}
-                            disabled={!meetsLevel}
+                            style={[ss.actionBtn, { borderColor: Colors.game.gold, backgroundColor: Colors.game.gold + "22", flex: 1 }]}
+                            onPress={() => doAction(() => onSellOnAh(item))}
                           >
-                            <Text style={[ss.actionBtnTxt, { color: meetsLevel ? rc : Colors.game.textMuted }]}>
-                              {meetsLevel ? "EQUIP" : `LV ${req} REQ`}
-                            </Text>
+                            <Text style={[ss.actionBtnTxt, { color: Colors.game.gold }]}>SELL ON AH</Text>
                           </Pressable>
-                        );
-                      })()
-                    )}
-                    {onSellOnAh && item.tradable && (
-                      <Pressable
-                        style={[ss.actionBtn, { borderColor: Colors.game.gold, backgroundColor: Colors.game.gold + "22", flex: 1 }]}
-                        onPress={() => doAction(() => onSellOnAh(item))}
-                      >
-                        <Text style={[ss.actionBtnTxt, { color: Colors.game.gold }]}>SELL ON AH</Text>
-                      </Pressable>
-                    )}
-                  </View>
-                  <View style={ss.actionRow}>
-                    {onSalvageItem && !salvagePreview && (
-                      <Pressable
-                        style={[ss.actionBtn, { borderColor: Colors.game.blue, backgroundColor: Colors.game.blue + "22", flex: 1 }]}
-                        onPress={() => doSalvage(item)}
-                      >
-                        <Text style={[ss.actionBtnTxt, { color: Colors.game.blue }]}>SALVAGE</Text>
-                      </Pressable>
-                    )}
-                    {onSellItemToNpc && (
-                      <Pressable
-                        style={[ss.actionBtn, { borderColor: "#F59E0B", backgroundColor: "#F59E0B22", flex: 1 }]}
-                        onPress={() => doAction(() => onSellItemToNpc(item))}
-                      >
-                        <Text style={[ss.actionBtnTxt, { color: "#F59E0B" }]}>SELL TO NPC</Text>
-                      </Pressable>
-                    )}
-                  </View>
+                        )}
+                      </View>
+                      <View style={ss.actionRow}>
+                        {onSalvageItem && (
+                          <Pressable
+                            style={[ss.actionBtn, { borderColor: Colors.game.blue, backgroundColor: Colors.game.blue + "22", flex: 1 }]}
+                            onPress={() => doSalvage(item)}
+                          >
+                            <Text style={[ss.actionBtnTxt, { color: Colors.game.blue }]}>SALVAGE</Text>
+                          </Pressable>
+                        )}
+                        {onSellItemToNpc && (
+                          <Pressable
+                            style={[ss.actionBtn, { borderColor: "#F59E0B", backgroundColor: "#F59E0B22", flex: 1 }]}
+                            onPress={() => doAction(() => onSellItemToNpc(item))}
+                          >
+                            <Text style={[ss.actionBtnTxt, { color: "#F59E0B" }]}>SELL TO NPC</Text>
+                          </Pressable>
+                        )}
+                      </View>
+                    </>
+                  )}
                   {salvagePreview && salvagePreview.item.id === item.id && (
                     <SalvageResultView result={salvagePreview.result} xp={salvagePreview.xp} />
                   )}
@@ -271,7 +275,7 @@ export function CraftRevealModal({
               )}
               {potion && (
                 <View style={ss.actionRow}>
-                  {onUsePotion && (
+                  {potion.type !== "Heal" && onUsePotion && (
                     <Pressable
                       style={[ss.actionBtn, { borderColor: rc, backgroundColor: rc + "22", flex: 1 }]}
                       onPress={() => doAction(() => onUsePotion(potion))}
@@ -284,7 +288,7 @@ export function CraftRevealModal({
                       style={[ss.actionBtn, { borderColor: Colors.game.gold, backgroundColor: Colors.game.gold + "22", flex: 1 }]}
                       onPress={() => doAction(() => onSellPotionOnAh(potion))}
                     >
-                      <Text style={[ss.actionBtnTxt, { color: Colors.game.gold }]}>SELL ON AH</Text>
+                      <Text style={[ss.actionBtnTxt, { color: Colors.game.gold }]}>LIST ON AH</Text>
                     </Pressable>
                   )}
                 </View>

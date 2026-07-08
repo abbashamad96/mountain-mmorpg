@@ -69828,12 +69828,13 @@ async function handleMessage(player, raw) {
       const potion = msg.potion;
       const rarity = String(potion.rarity ?? "Common").slice(0, 20);
       const tier = parseInt(String(potion.tier ?? "0")) || 0;
+      const count = Math.max(1, Math.min(parseInt(String(msg.count ?? "1")) || 1, 999));
       const listing = {
         id: `ah-${Date.now()}-${player.id}`,
         sellerId: stableId(player),
         sellerName: player.name,
         material: { type: "Potion", rarity, version: tier },
-        count: 1,
+        count,
         price,
         listedAt: Date.now(),
         item: potion
@@ -69953,262 +69954,278 @@ async function handleMessage(player, raw) {
       return;
     }
     if (order.buyerId === stableId(player)) return;
-    const remaining = order.count - order.filled;
-    const isMaterial = !["Equipment", "Chest", "Potion", "Tool"].includes(order.material.type);
-    const count = isMaterial ? Math.max(1, Math.min(parseInt(msg.count) || 1, remaining)) : 1;
-    const goldEarned = count * order.pricePerUnit;
-    order.filled += count;
-    if (order.filled >= order.count) {
-      buyOrders.delete(order.id);
-      await dbDeleteBuyOrder(order.id);
-    } else {
-      await dbSaveBuyOrder(order);
-    }
-    if (isMaterial) {
-      const actualVersion = msg.version !== null && msg.version !== void 0 ? parseInt(msg.version) : order.material.version ?? 0;
-      updateCachedGold(player, goldEarned);
-      updateCachedMaterials(player, { type: order.material.type, rarity: order.material.rarity, version: actualVersion }, -count);
-      send(player.ws, {
-        type: "bo_sold",
-        orderId: order.id,
-        count,
-        goldEarned,
-        material: { type: order.material.type, rarity: order.material.rarity, version: actualVersion }
-      });
-      const buyerPlayer = getPlayerByStableId(order.buyerId);
-      const receivedPayload = {
-        orderId: order.id,
-        count,
-        material: { type: order.material.type, rarity: order.material.rarity, version: actualVersion }
-      };
-      if (buyerPlayer) {
-        updateCachedMaterials(buyerPlayer, { type: order.material.type, rarity: order.material.rarity, version: actualVersion }, count);
-        send(buyerPlayer.ws, { type: "bo_received", ...receivedPayload });
-      } else {
-        const buyerUname = order.buyerId.toLowerCase();
-        const buyerUser = await dbGetUser(buyerUname);
-        if (buyerUser) {
-          await dbQueueDelivery(buyerUname, "bo_received", receivedPayload);
+    try {
+      const remaining = order.count - order.filled;
+      if (remaining <= 0) {
+        send(player.ws, { type: "bo_fill_fail", reason: "Buy order is already fully filled." });
+        return;
+      }
+      const isMaterial = !["Equipment", "Chest", "Potion", "Tool"].includes(order.material.type);
+      const count = isMaterial ? Math.max(1, Math.min(parseInt(msg.count) || 1, remaining)) : 1;
+      const goldEarned = count * order.pricePerUnit;
+      const commitFill = async () => {
+        order.filled += count;
+        if (order.filled >= order.count) {
+          buyOrders.delete(order.id);
+          await dbDeleteBuyOrder(order.id);
+        } else {
+          await dbSaveBuyOrder(order);
         }
-      }
-      broadcastBoUpdate();
-      return;
-    }
-    const itemType = order.material.type;
-    if (itemType === "Equipment") {
-      const itemId = String(msg.itemId || "");
-      if (!itemId) {
-        send(player.ws, { type: "bo_fill_fail", reason: "No item selected to sell." });
+      };
+      if (isMaterial) {
+        await commitFill();
+        const actualVersion = msg.version !== null && msg.version !== void 0 ? parseInt(msg.version) : order.material.version ?? 0;
+        updateCachedGold(player, goldEarned);
+        updateCachedMaterials(player, { type: order.material.type, rarity: order.material.rarity, version: actualVersion }, -count);
+        send(player.ws, {
+          type: "bo_sold",
+          orderId: order.id,
+          count,
+          goldEarned,
+          material: { type: order.material.type, rarity: order.material.rarity, version: actualVersion }
+        });
+        const buyerPlayer = getPlayerByStableId(order.buyerId);
+        const receivedPayload = {
+          orderId: order.id,
+          count,
+          material: { type: order.material.type, rarity: order.material.rarity, version: actualVersion }
+        };
+        if (buyerPlayer) {
+          updateCachedMaterials(buyerPlayer, { type: order.material.type, rarity: order.material.rarity, version: actualVersion }, count);
+          send(buyerPlayer.ws, { type: "bo_received", ...receivedPayload });
+        } else {
+          const buyerUname = order.buyerId.toLowerCase();
+          const buyerUser = await dbGetUser(buyerUname);
+          if (buyerUser) {
+            await dbQueueDelivery(buyerUname, "bo_received", receivedPayload);
+          }
+        }
+        broadcastBoUpdate();
         return;
       }
-      const sellerState = player.cachedGameState;
-      const sellerChar = sellerState?.character ?? {};
-      const itemBag = Array.isArray(sellerChar.itemBag) ? sellerChar.itemBag : [];
-      const item = itemBag.find((i) => i.id === itemId);
-      if (!item) {
-        send(player.ws, { type: "bo_fill_fail", reason: "Item not found in your bag." });
-        return;
-      }
-      const slot = item.slot ?? "";
-      const rarity = item.rarity ?? "";
-      if (order.material.slot && order.material.slot !== slot) {
-        send(player.ws, { type: "bo_fill_fail", reason: "Item slot does not match the order." });
-        return;
-      }
-      if (order.material.rarity !== rarity) {
-        send(player.ws, { type: "bo_fill_fail", reason: "Item rarity does not match the order." });
-        return;
-      }
-      if (order.material.quality && order.material.quality !== item.quality) {
-        send(player.ws, { type: "bo_fill_fail", reason: "Item quality does not match the order." });
-        return;
-      }
-      if (order.material.statPref) {
-        const statPref = order.material.statPref;
-        const itemStat = item[statPref] ?? 0;
-        const highest = Math.max(
-          item.strength ?? 0,
-          item.health ?? 0,
-          item.defence ?? 0,
-          item.speed ?? 0
-        );
-        if (itemStat !== highest) {
-          send(player.ws, { type: "bo_fill_fail", reason: "Item does not have the requested highest stat." });
+      const itemType = order.material.type;
+      if (itemType === "Equipment") {
+        const itemId = String(msg.itemId || "");
+        if (!itemId) {
+          send(player.ws, { type: "bo_fill_fail", reason: "No item selected to sell." });
           return;
         }
-      }
-      removeCachedItemById(player, itemId);
-      updateCachedGold(player, goldEarned);
-      send(player.ws, {
-        type: "bo_sold",
-        orderId: order.id,
-        count: 1,
-        goldEarned,
-        material: { type: "Equipment", rarity, version: null },
-        item
-      });
-      const buyerPlayer = getPlayerByStableId(order.buyerId);
-      if (buyerPlayer) {
-        addCachedItem(buyerPlayer, item);
-        send(buyerPlayer.ws, { type: "bo_received", orderId: order.id, count: 1, material: { type: "Equipment", rarity, version: null }, item });
-      } else {
-        const buyerUname = order.buyerId.toLowerCase();
-        const buyerUser = await dbGetUser(buyerUname);
-        if (buyerUser) {
-          await dbQueueDelivery(buyerUname, "bo_received", { orderId: order.id, count: 1, material: { type: "Equipment", rarity, version: null }, item });
+        const sellerState = player.cachedGameState;
+        const sellerChar = sellerState?.character ?? {};
+        const itemBag = Array.isArray(sellerChar.itemBag) ? sellerChar.itemBag : [];
+        const item = itemBag.find((i) => i.id === itemId);
+        if (!item) {
+          send(player.ws, { type: "bo_fill_fail", reason: "Item not found in your bag." });
+          return;
         }
-      }
-      broadcastBoUpdate();
-      return;
-    }
-    if (itemType === "Chest") {
-      const chestId = String(msg.chestId || "");
-      if (!chestId) {
-        send(player.ws, { type: "bo_fill_fail", reason: "No chest selected to sell." });
-        return;
-      }
-      const sellerState = player.cachedGameState;
-      const sellerChar = sellerState?.character ?? {};
-      const chestBag = Array.isArray(sellerChar.chestBag) ? sellerChar.chestBag : [];
-      const chest = chestBag.find((c) => c.id === chestId);
-      if (!chest) {
-        send(player.ws, { type: "bo_fill_fail", reason: "Chest not found in your bag." });
-        return;
-      }
-      const rarity = chest.rarity ?? "";
-      const tier = chest.tier ?? 0;
-      if (order.material.rarity !== rarity) {
-        send(player.ws, { type: "bo_fill_fail", reason: "Chest rarity does not match the order." });
-        return;
-      }
-      if (order.material.version !== null && order.material.version !== void 0 && order.material.version !== tier) {
-        send(player.ws, { type: "bo_fill_fail", reason: "Chest tier does not match the order." });
-        return;
-      }
-      removeCachedChestById(player, chestId);
-      updateCachedGold(player, goldEarned);
-      send(player.ws, {
-        type: "bo_sold",
-        orderId: order.id,
-        count: 1,
-        goldEarned,
-        material: { type: "Chest", rarity, version: tier },
-        chest
-      });
-      const buyerPlayer = getPlayerByStableId(order.buyerId);
-      if (buyerPlayer) {
-        addCachedChest(buyerPlayer, chest);
-        send(buyerPlayer.ws, { type: "bo_received", orderId: order.id, count: 1, material: { type: "Chest", rarity, version: tier }, chest });
-      } else {
-        const buyerUname = order.buyerId.toLowerCase();
-        const buyerUser = await dbGetUser(buyerUname);
-        if (buyerUser) {
-          await dbQueueDelivery(buyerUname, "bo_received", { orderId: order.id, count: 1, material: { type: "Chest", rarity, version: tier }, chest });
+        const slot = item.slot ?? "";
+        const rarity = item.rarity ?? "";
+        if (order.material.slot && order.material.slot !== slot) {
+          send(player.ws, { type: "bo_fill_fail", reason: "Item slot does not match the order." });
+          return;
         }
-      }
-      broadcastBoUpdate();
-      return;
-    }
-    if (itemType === "Potion") {
-      const potionId = String(msg.potionId || "");
-      if (!potionId) {
-        send(player.ws, { type: "bo_fill_fail", reason: "No potion selected to sell." });
-        return;
-      }
-      const sellerState = player.cachedGameState;
-      const sellerChar = sellerState?.character ?? {};
-      const potionBag = Array.isArray(sellerChar.potionBag) ? sellerChar.potionBag : [];
-      const potion = potionBag.find((p) => p.id === potionId);
-      if (!potion) {
-        send(player.ws, { type: "bo_fill_fail", reason: "Potion not found in your bag." });
-        return;
-      }
-      const rarity = potion.rarity ?? "";
-      const tier = potion.tier ?? 0;
-      if (order.material.rarity !== rarity) {
-        send(player.ws, { type: "bo_fill_fail", reason: "Potion rarity does not match the order." });
-        return;
-      }
-      if (order.material.version !== null && order.material.version !== void 0 && order.material.version !== tier) {
-        send(player.ws, { type: "bo_fill_fail", reason: "Potion tier does not match the order." });
-        return;
-      }
-      const potionType = potion.type ?? "";
-      if (order.material.potionType && order.material.potionType !== potionType) {
-        send(player.ws, { type: "bo_fill_fail", reason: "Potion type does not match the order." });
-        return;
-      }
-      removeCachedPotionById(player, potionId);
-      updateCachedGold(player, goldEarned);
-      send(player.ws, {
-        type: "bo_sold",
-        orderId: order.id,
-        count: 1,
-        goldEarned,
-        material: { type: "Potion", rarity, version: tier },
-        potion
-      });
-      const buyerPlayer = getPlayerByStableId(order.buyerId);
-      if (buyerPlayer) {
-        addCachedPotion(buyerPlayer, potion);
-        send(buyerPlayer.ws, { type: "bo_received", orderId: order.id, count: 1, material: { type: "Potion", rarity, version: tier }, potion });
-      } else {
-        const buyerUname = order.buyerId.toLowerCase();
-        const buyerUser = await dbGetUser(buyerUname);
-        if (buyerUser) {
-          await dbQueueDelivery(buyerUname, "bo_received", { orderId: order.id, count: 1, material: { type: "Potion", rarity, version: tier }, potion });
+        if (order.material.rarity !== rarity) {
+          send(player.ws, { type: "bo_fill_fail", reason: "Item rarity does not match the order." });
+          return;
         }
-      }
-      broadcastBoUpdate();
-      return;
-    }
-    if (itemType === "Tool") {
-      const toolId = String(msg.toolId || "");
-      if (!toolId) {
-        send(player.ws, { type: "bo_fill_fail", reason: "No tool selected to sell." });
-        return;
-      }
-      const sellerState = player.cachedGameState;
-      const sellerChar = sellerState?.character ?? {};
-      const toolBag = Array.isArray(sellerChar.toolBag) ? sellerChar.toolBag : [];
-      const tool = toolBag.find((t) => t.id === toolId);
-      if (!tool) {
-        send(player.ws, { type: "bo_fill_fail", reason: "Tool not found in your bag." });
-        return;
-      }
-      const rarity = tool.rarity ?? "";
-      if (order.material.rarity !== rarity) {
-        send(player.ws, { type: "bo_fill_fail", reason: "Tool rarity does not match the order." });
-        return;
-      }
-      const orderToolType = order.material.toolType;
-      if (orderToolType && orderToolType !== tool.type) {
-        send(player.ws, { type: "bo_fill_fail", reason: "Tool type does not match the order." });
-        return;
-      }
-      removeCachedToolById(player, toolId);
-      updateCachedGold(player, goldEarned);
-      send(player.ws, {
-        type: "bo_sold",
-        orderId: order.id,
-        count: 1,
-        goldEarned,
-        material: { type: "Tool", rarity },
-        tool
-      });
-      const buyerPlayer = getPlayerByStableId(order.buyerId);
-      if (buyerPlayer) {
-        addCachedTool(buyerPlayer, tool);
-        send(buyerPlayer.ws, { type: "bo_received", orderId: order.id, count: 1, material: { type: "Tool", rarity }, tool });
-      } else {
-        const buyerUname = order.buyerId.toLowerCase();
-        const buyerUser = await dbGetUser(buyerUname);
-        if (buyerUser) {
-          await dbQueueDelivery(buyerUname, "bo_received", { orderId: order.id, count: 1, material: { type: "Tool", rarity }, tool });
+        if (order.material.quality && order.material.quality !== item.quality) {
+          send(player.ws, { type: "bo_fill_fail", reason: "Item quality does not match the order." });
+          return;
         }
+        if (order.material.statPref) {
+          const statPref = order.material.statPref;
+          const itemStat = item[statPref] ?? 0;
+          const highest = Math.max(
+            item.strength ?? 0,
+            item.health ?? 0,
+            item.defence ?? 0,
+            item.speed ?? 0
+          );
+          if (itemStat !== highest) {
+            send(player.ws, { type: "bo_fill_fail", reason: "Item does not have the requested highest stat." });
+            return;
+          }
+        }
+        await commitFill();
+        removeCachedItemById(player, itemId);
+        updateCachedGold(player, goldEarned);
+        send(player.ws, {
+          type: "bo_sold",
+          orderId: order.id,
+          count: 1,
+          goldEarned,
+          material: { type: "Equipment", rarity, version: null },
+          item
+        });
+        const buyerPlayer = getPlayerByStableId(order.buyerId);
+        if (buyerPlayer) {
+          addCachedItem(buyerPlayer, item);
+          send(buyerPlayer.ws, { type: "bo_received", orderId: order.id, count: 1, material: { type: "Equipment", rarity, version: null }, item });
+        } else {
+          const buyerUname = order.buyerId.toLowerCase();
+          const buyerUser = await dbGetUser(buyerUname);
+          if (buyerUser) {
+            await dbQueueDelivery(buyerUname, "bo_received", { orderId: order.id, count: 1, material: { type: "Equipment", rarity, version: null }, item });
+          }
+        }
+        broadcastBoUpdate();
+        return;
       }
-      broadcastBoUpdate();
-      return;
+      if (itemType === "Chest") {
+        const chestId = String(msg.chestId || "");
+        if (!chestId) {
+          send(player.ws, { type: "bo_fill_fail", reason: "No chest selected to sell." });
+          return;
+        }
+        const sellerState = player.cachedGameState;
+        const sellerChar = sellerState?.character ?? {};
+        const chestBag = Array.isArray(sellerChar.chestBag) ? sellerChar.chestBag : [];
+        const chest = chestBag.find((c) => c.id === chestId);
+        if (!chest) {
+          send(player.ws, { type: "bo_fill_fail", reason: "Chest not found in your bag." });
+          return;
+        }
+        const rarity = chest.rarity ?? "";
+        const tier = chest.tier ?? 0;
+        if (order.material.rarity !== rarity) {
+          send(player.ws, { type: "bo_fill_fail", reason: "Chest rarity does not match the order." });
+          return;
+        }
+        if (order.material.version !== null && order.material.version !== void 0 && order.material.version !== tier) {
+          send(player.ws, { type: "bo_fill_fail", reason: "Chest tier does not match the order." });
+          return;
+        }
+        await commitFill();
+        removeCachedChestById(player, chestId);
+        updateCachedGold(player, goldEarned);
+        send(player.ws, {
+          type: "bo_sold",
+          orderId: order.id,
+          count: 1,
+          goldEarned,
+          material: { type: "Chest", rarity, version: tier },
+          chest
+        });
+        const buyerPlayer = getPlayerByStableId(order.buyerId);
+        if (buyerPlayer) {
+          addCachedChest(buyerPlayer, chest);
+          send(buyerPlayer.ws, { type: "bo_received", orderId: order.id, count: 1, material: { type: "Chest", rarity, version: tier }, chest });
+        } else {
+          const buyerUname = order.buyerId.toLowerCase();
+          const buyerUser = await dbGetUser(buyerUname);
+          if (buyerUser) {
+            await dbQueueDelivery(buyerUname, "bo_received", { orderId: order.id, count: 1, material: { type: "Chest", rarity, version: tier }, chest });
+          }
+        }
+        broadcastBoUpdate();
+        return;
+      }
+      if (itemType === "Potion") {
+        const potionId = String(msg.potionId || "");
+        if (!potionId) {
+          send(player.ws, { type: "bo_fill_fail", reason: "No potion selected to sell." });
+          return;
+        }
+        const sellerState = player.cachedGameState;
+        const sellerChar = sellerState?.character ?? {};
+        const potionBag = Array.isArray(sellerChar.potionBag) ? sellerChar.potionBag : [];
+        const potion = potionBag.find((p) => p.id === potionId);
+        if (!potion) {
+          send(player.ws, { type: "bo_fill_fail", reason: "Potion not found in your bag." });
+          return;
+        }
+        const rarity = potion.rarity ?? "";
+        const tier = potion.tier ?? 0;
+        if (order.material.rarity !== rarity) {
+          send(player.ws, { type: "bo_fill_fail", reason: "Potion rarity does not match the order." });
+          return;
+        }
+        if (order.material.version !== null && order.material.version !== void 0 && order.material.version !== tier) {
+          send(player.ws, { type: "bo_fill_fail", reason: "Potion tier does not match the order." });
+          return;
+        }
+        const potionType = potion.type ?? "";
+        if (order.material.potionType && order.material.potionType !== potionType) {
+          send(player.ws, { type: "bo_fill_fail", reason: "Potion type does not match the order." });
+          return;
+        }
+        await commitFill();
+        removeCachedPotionById(player, potionId);
+        updateCachedGold(player, goldEarned);
+        send(player.ws, {
+          type: "bo_sold",
+          orderId: order.id,
+          count: 1,
+          goldEarned,
+          material: { type: "Potion", rarity, version: tier },
+          potion
+        });
+        const buyerPlayer = getPlayerByStableId(order.buyerId);
+        if (buyerPlayer) {
+          addCachedPotion(buyerPlayer, potion);
+          send(buyerPlayer.ws, { type: "bo_received", orderId: order.id, count: 1, material: { type: "Potion", rarity, version: tier }, potion });
+        } else {
+          const buyerUname = order.buyerId.toLowerCase();
+          const buyerUser = await dbGetUser(buyerUname);
+          if (buyerUser) {
+            await dbQueueDelivery(buyerUname, "bo_received", { orderId: order.id, count: 1, material: { type: "Potion", rarity, version: tier }, potion });
+          }
+        }
+        broadcastBoUpdate();
+        return;
+      }
+      if (itemType === "Tool") {
+        const toolId = String(msg.toolId || "");
+        if (!toolId) {
+          send(player.ws, { type: "bo_fill_fail", reason: "No tool selected to sell." });
+          return;
+        }
+        const sellerState = player.cachedGameState;
+        const sellerChar = sellerState?.character ?? {};
+        const toolBag = Array.isArray(sellerChar.toolBag) ? sellerChar.toolBag : [];
+        const tool = toolBag.find((t) => t.id === toolId);
+        if (!tool) {
+          send(player.ws, { type: "bo_fill_fail", reason: "Tool not found in your bag." });
+          return;
+        }
+        const rarity = tool.rarity ?? "";
+        if (order.material.rarity !== rarity) {
+          send(player.ws, { type: "bo_fill_fail", reason: "Tool rarity does not match the order." });
+          return;
+        }
+        const orderToolType = order.material.toolType;
+        if (orderToolType && orderToolType !== tool.type) {
+          send(player.ws, { type: "bo_fill_fail", reason: "Tool type does not match the order." });
+          return;
+        }
+        await commitFill();
+        removeCachedToolById(player, toolId);
+        updateCachedGold(player, goldEarned);
+        send(player.ws, {
+          type: "bo_sold",
+          orderId: order.id,
+          count: 1,
+          goldEarned,
+          material: { type: "Tool", rarity },
+          tool
+        });
+        const buyerPlayer = getPlayerByStableId(order.buyerId);
+        if (buyerPlayer) {
+          addCachedTool(buyerPlayer, tool);
+          send(buyerPlayer.ws, { type: "bo_received", orderId: order.id, count: 1, material: { type: "Tool", rarity }, tool });
+        } else {
+          const buyerUname = order.buyerId.toLowerCase();
+          const buyerUser = await dbGetUser(buyerUname);
+          if (buyerUser) {
+            await dbQueueDelivery(buyerUname, "bo_received", { orderId: order.id, count: 1, material: { type: "Tool", rarity }, tool });
+          }
+        }
+        broadcastBoUpdate();
+        return;
+      }
+    } catch (err) {
+      logger.error({ err, orderId: order.id, playerId: player.id }, "Error filling buy order");
+      send(player.ws, { type: "bo_fill_fail", reason: "Something went wrong filling this order. Please try again." });
     }
   }
 }

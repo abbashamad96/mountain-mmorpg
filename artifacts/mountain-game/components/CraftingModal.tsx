@@ -393,15 +393,15 @@ export function CraftingModal({ visible, onClose, onListItemOnAh, onListPotionOn
             {isRarityUnlocked && !hasActiveJob && (
               <>
                 <Text style={[s.sectionLabel, { marginTop: 10 }]}>Quantity</Text>
-                <View style={s.tierRow}>
-                  {[1, 2, 3, 4, 5].map((q) => {
+                <View style={s.qtyRow}>
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((q) => {
                     const maxForEnergy = Math.floor(char.craftingEnergy / baseEnergyCost);
                     const disabled = q > maxForEnergy;
                     return (
                       <Pressable
                         key={q}
                         style={[
-                          s.tierBtn,
+                          s.qtyBtn,
                           quantity === q && { borderColor: rc, backgroundColor: rc + "22" },
                           quantity !== q && { borderColor: Colors.game.border },
                           disabled && { opacity: 0.35 },
@@ -669,6 +669,12 @@ const s = StyleSheet.create({
     backgroundColor: Colors.game.surface,
   },
   tierBtnText: { fontSize: 12, fontFamily: "Inter_700Bold" },
+  qtyRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 2 },
+  qtyBtn: {
+    width: "18%", alignItems: "center", justifyContent: "center",
+    height: 34, borderRadius: 10, borderWidth: 1,
+    backgroundColor: Colors.game.surface,
+  },
 
   // 1-craft-at-a-time busy notice
   busyNotice: {

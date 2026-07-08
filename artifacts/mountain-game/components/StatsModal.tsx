@@ -536,7 +536,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
           {/* ── Equipment tab ───────────────────────────────────────────── */}
           {activeTab === "equipment" && (
             <View style={styles.tabContent}>
-              <EquipmentTab onListOnAh={onListItemOnAh} />
+              <EquipmentTab />
             </View>
           )}
 

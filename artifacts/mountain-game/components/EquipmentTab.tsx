@@ -27,12 +27,10 @@ function EquippedItemDetail({
   item,
   onClose,
   onUnequip,
-  onListOnAh,
 }: {
   item: GameItem;
   onClose: () => void;
   onUnequip: () => void;
-  onListOnAh?: () => void;
 }) {
   const rc = ITEM_RARITY_COLORS[item.rarity];
   const qc = ITEM_QUALITY_COLORS[item.quality];
@@ -128,11 +126,6 @@ function EquippedItemDetail({
             <Pressable style={[styles.detailBtn, styles.unequipBtn]} onPress={() => { onUnequip(); onClose(); }}>
               <Text style={styles.detailBtnTxt}>UNEQUIP</Text>
             </Pressable>
-            {onListOnAh && item.tradable && (
-              <Pressable style={[styles.detailBtn, styles.listBtn]} onPress={() => { onListOnAh(); onClose(); }}>
-                <Text style={styles.detailBtnTxt}>LIST ON AH</Text>
-              </Pressable>
-            )}
           </View>
           <Pressable style={styles.closeDetailBtn} onPress={onClose}>
             <Text style={styles.closeDetailBtnTxt}>CLOSE</Text>
@@ -145,7 +138,7 @@ function EquippedItemDetail({
 
 // ─── Equipment Tab ────────────────────────────────────────────────────────────
 
-export function EquipmentTab({ onListOnAh }: { onListOnAh?: (item: GameItem) => void }) {
+export function EquipmentTab() {
   const { gameState, unequipItem, equipItem } = useGame();
   const char = gameState.character;
   const [selected, setSelected] = useState<{ slot: ItemSlot; item: GameItem } | null>(null);
@@ -286,7 +279,6 @@ export function EquipmentTab({ onListOnAh }: { onListOnAh?: (item: GameItem) => 
           item={selected.item}
           onClose={() => setSelected(null)}
           onUnequip={() => unequipItem(selected.slot)}
-          onListOnAh={onListOnAh ? () => onListOnAh(selected.item) : undefined}
         />
       )}
 

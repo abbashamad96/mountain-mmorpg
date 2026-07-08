@@ -77,7 +77,7 @@ interface MultiplayerContextType {
   listAhItem: (material: Material, count: number, price: number) => void;
   listAhEquipItem: (item: unknown, price: number) => void;
   listAhChestItem: (chest: ItemChest, price: number) => void;
-  listAhPotion: (potion: unknown, price: number) => void;
+  listAhPotion: (potion: unknown, price: number, count?: number) => void;
   listAhTool: (tool: unknown, price: number) => void;
   buyAhItem: (listingId: string) => void;
   cancelAhListing: (listingId: string) => void;
@@ -263,7 +263,13 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         } else if (isChest && msg.listing.item) {
           game.addChestToBag(msg.listing.item as any);
         } else if (isPotion && msg.listing.item) {
-          game.addPotionToBag(msg.listing.item as any);
+          const potionCount = Math.max(1, msg.listing.count ?? 1);
+          for (let i = 0; i < potionCount; i++) {
+            const potionItem = i === 0
+              ? (msg.listing.item as any)
+              : { ...(msg.listing.item as any), id: `${(msg.listing.item as any).id}-x${i}-${Date.now()}` };
+            game.addPotionToBag(potionItem);
+          }
         } else if (isTool && msg.listing.item) {
           game.addToolToBag(msg.listing.item as any);
         }
@@ -315,7 +321,13 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         } else if (isChest && msg.listing.item) {
           game.addChestToBag(msg.listing.item as any);
         } else if (isPotion && msg.listing.item) {
-          game.addPotionToBag(msg.listing.item as any);
+          const potionCount = Math.max(1, msg.listing.count ?? 1);
+          for (let i = 0; i < potionCount; i++) {
+            const potionItem = i === 0
+              ? (msg.listing.item as any)
+              : { ...(msg.listing.item as any), id: `${(msg.listing.item as any).id}-x${i}-${Date.now()}` };
+            game.addPotionToBag(potionItem);
+          }
         } else if (isTool && msg.listing.item) {
           game.addToolToBag(msg.listing.item as any);
         }
@@ -502,8 +514,8 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     sendWs({ type: "ah_list", chest, price });
   }, [sendWs]);
 
-  const listAhPotion = useCallback((potion: unknown, price: number) => {
-    sendWs({ type: "ah_list", potion, price });
+  const listAhPotion = useCallback((potion: unknown, price: number, count: number = 1) => {
+    sendWs({ type: "ah_list", potion, price, count });
   }, [sendWs]);
 
   const listAhTool = useCallback((tool: unknown, price: number) => {
