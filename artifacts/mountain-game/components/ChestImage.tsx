@@ -1,6 +1,6 @@
-import React from "react";
-import { Image, StyleSheet, View } from "react-native";
-import { ITEM_RARITY_COLORS, ItemRarity } from "@/lib/items";
+import React, { useEffect, useRef } from "react";
+import { Animated, Image, StyleSheet, View } from "react-native";
+import { ITEM_RARITY_COLORS, ItemRarity, ItemTier } from "@/lib/items";
 
 // ─── Static require map ───────────────────────────────────────────────────────
 
@@ -31,14 +31,46 @@ const RARITY_GLOW_OPACITY: Record<ItemRarity, number> = {
 
 interface ChestImageProps {
   rarity: ItemRarity;
+  tier?: ItemTier;
   size?: number;
   compact?: boolean;
 }
 
-export function ChestImage({ rarity, size = 80, compact: _compact = false }: ChestImageProps) {
+const SPARKLE_POSITIONS: [number, number][][] = [
+  [],
+  [[0.05, 0.05], [0.95, 0.05], [0.95, 0.95], [0.05, 0.95]],
+  [[0.05, 0.05], [0.50, 0.04], [0.95, 0.05],
+   [0.96, 0.50],
+   [0.95, 0.95], [0.50, 0.96], [0.05, 0.95],
+   [0.04, 0.50]],
+  [[0.05, 0.05], [0.38, 0.04], [0.62, 0.04], [0.95, 0.05],
+   [0.96, 0.35], [0.96, 0.65],
+   [0.95, 0.95], [0.62, 0.96], [0.38, 0.96], [0.05, 0.95],
+   [0.04, 0.65], [0.04, 0.35]],
+];
+
+const SPARKLE_SIZES: number[] = [0, 3.5, 4.5, 6];
+
+export function ChestImage({ rarity, tier = 0, size = 80, compact = false }: ChestImageProps) {
   const rc = ITEM_RARITY_COLORS[rarity];
   const rings = RARITY_GLOW_RINGS[rarity];
   const baseOpacity = RARITY_GLOW_OPACITY[rarity];
+
+  const sparkleAnim = useRef(new Animated.Value(0.55)).current;
+  useEffect(() => {
+    if (compact || tier === 0) { sparkleAnim.setValue(0.55); return; }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(sparkleAnim, { toValue: 1.0, duration: 800 + tier * 150, useNativeDriver: true }),
+        Animated.timing(sparkleAnim, { toValue: 0.15, duration: 800 + tier * 150, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [compact, tier, sparkleAnim]);
+
+  const sparklePts  = SPARKLE_POSITIONS[tier] ?? [];
+  const sparkleSize = SPARKLE_SIZES[tier] ?? 0;
 
   const imgSize = size * 0.90;
   const imgOffset = (size - imgSize) / 2;
@@ -74,6 +106,19 @@ export function ChestImage({ rarity, size = 80, compact: _compact = false }: Che
         {/* Rarity tint overlay */}
         <View style={[ss.tint, { borderRadius: imgSize * 0.16, backgroundColor: rc + "1A" }]} />
       </View>
+
+      {/* Tier sparkle dots */}
+      {sparklePts.map(([lf, tf], i) => (
+        <Animated.View key={i} style={[ss.sparkle, {
+          width: sparkleSize, height: sparkleSize,
+          backgroundColor: rc,
+          left: lf * size - sparkleSize / 2,
+          top: tf * size - sparkleSize / 2,
+          opacity: compact ? (0.3 + tier * 0.15) : sparkleAnim,
+          shadowColor: rc, shadowOpacity: 0.85,
+          shadowRadius: sparkleSize * 1.2, elevation: 3,
+        }]} />
+      ))}
     </View>
   );
 }
@@ -81,8 +126,9 @@ export function ChestImage({ rarity, size = 80, compact: _compact = false }: Che
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const ss = StyleSheet.create({
-  root:   { alignItems: "center", justifyContent: "center" },
-  ring:   { position: "absolute", borderWidth: 1 },
-  imgWrap:{ position: "absolute", overflow: "hidden" },
-  tint:   { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
+  root:    { alignItems: "center", justifyContent: "center" },
+  ring:    { position: "absolute", borderWidth: 1 },
+  imgWrap: { position: "absolute", overflow: "hidden" },
+  tint:    { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
+  sparkle: { position: "absolute", transform: [{ rotate: "45deg" }] },
 });

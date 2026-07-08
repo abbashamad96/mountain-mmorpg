@@ -27,10 +27,12 @@ function EquippedItemDetail({
   item,
   onClose,
   onUnequip,
+  onListOnAh,
 }: {
   item: GameItem;
   onClose: () => void;
   onUnequip: () => void;
+  onListOnAh?: () => void;
 }) {
   const rc = ITEM_RARITY_COLORS[item.rarity];
   const qc = ITEM_QUALITY_COLORS[item.quality];
@@ -122,9 +124,16 @@ function EquippedItemDetail({
           </View>
 
           {/* Buttons */}
-          <Pressable style={styles.unequipBtn} onPress={() => { onUnequip(); onClose(); }}>
-            <Text style={styles.unequipBtnTxt}>UNEQUIP</Text>
-          </Pressable>
+          <View style={styles.btnRow}>
+            <Pressable style={[styles.detailBtn, styles.unequipBtn]} onPress={() => { onUnequip(); onClose(); }}>
+              <Text style={styles.detailBtnTxt}>UNEQUIP</Text>
+            </Pressable>
+            {onListOnAh && item.tradable && (
+              <Pressable style={[styles.detailBtn, styles.listBtn]} onPress={() => { onListOnAh(); onClose(); }}>
+                <Text style={styles.detailBtnTxt}>LIST ON AH</Text>
+              </Pressable>
+            )}
+          </View>
           <Pressable style={styles.closeDetailBtn} onPress={onClose}>
             <Text style={styles.closeDetailBtnTxt}>CLOSE</Text>
           </Pressable>
@@ -136,7 +145,7 @@ function EquippedItemDetail({
 
 // ─── Equipment Tab ────────────────────────────────────────────────────────────
 
-export function EquipmentTab() {
+export function EquipmentTab({ onListOnAh }: { onListOnAh?: (item: GameItem) => void }) {
   const { gameState, unequipItem, equipItem } = useGame();
   const char = gameState.character;
   const [selected, setSelected] = useState<{ slot: ItemSlot; item: GameItem } | null>(null);
@@ -277,6 +286,7 @@ export function EquipmentTab() {
           item={selected.item}
           onClose={() => setSelected(null)}
           onUnequip={() => unequipItem(selected.slot)}
+          onListOnAh={onListOnAh ? () => onListOnAh(selected.item) : undefined}
         />
       )}
 
@@ -479,19 +489,30 @@ const styles = StyleSheet.create({
     color: Colors.game.textDim,
   },
 
-  unequipBtn: {
-    backgroundColor: "rgba(239,68,68,0.1)",
+  btnRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 6,
+  },
+  detailBtn: {
+    flex: 1,
     borderRadius: 12,
     paddingVertical: 12,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: Colors.game.red,
   },
-  unequipBtnTxt: {
+  detailBtnTxt: {
     fontSize: 12,
     fontFamily: "Inter_700Bold",
-    color: Colors.game.red,
     letterSpacing: 1.5,
+  },
+  unequipBtn: {
+    backgroundColor: "rgba(239,68,68,0.1)",
+    borderColor: Colors.game.red,
+  },
+  listBtn: {
+    backgroundColor: "rgba(245,158,11,0.1)",
+    borderColor: Colors.game.gold,
   },
   closeDetailBtn: {
     backgroundColor: Colors.game.surface,

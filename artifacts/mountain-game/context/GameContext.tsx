@@ -1154,7 +1154,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const startCraftingJob = useCallback((rarity: RarityName, tier: VersionNum, allocation: Record<string, number>, quantity = 1): { ok: boolean; reason?: string } => {
-    const qty = Math.max(1, Math.min(5, quantity));
+    const qty = Math.max(1, Math.min(10, quantity));
     const char = stateRef.current.character;
     if (char.craftingJobs.length >= 1) return { ok: false, reason: "A crafting job is already in progress" };
     const needed = CRAFTING_MATERIALS_NEEDED[rarity as RarityName];

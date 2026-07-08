@@ -157,7 +157,7 @@ export function ChestOpenModal({ chest, onClaim, onClose, onSellOnAh, playerLeve
               {/* Drop card matching BattleDropModal */}
               <Animated.View style={[styles.dropCard, { borderColor: rc + "55", opacity: chestOp }]}>
                 <View style={styles.dropRow}>
-                  <ChestImage rarity={chest.rarity} size={56} />
+                  <ChestImage rarity={chest.rarity} tier={chest.tier} size={56} />
                   <View style={styles.dropInfo}>
                     <Text style={[styles.dropName, { color: rc }]} numberOfLines={1}>
                       {formatChestName(chest)}

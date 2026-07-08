@@ -167,7 +167,7 @@ function BuyOrderCard({
             <Text style={[styles.equipPlaceholderText, { color: rarityColor }]}>{ITEM_SLOT_ICONS[order.material.slot as ItemSlot] ?? "⚔"}</Text>
           </View>
         ) : isChest && matchChest ? (
-          <ChestImage rarity={matchChest.rarity} size={54} />
+          <ChestImage rarity={matchChest.rarity} tier={matchChest.tier} size={54} />
         ) : isChest ? (
           <View style={[styles.equipPlaceholder, { borderColor: rarityColor }]}>
             <Text style={[styles.equipPlaceholderText, { color: rarityColor }]}>📦</Text>
@@ -255,7 +255,7 @@ function ChestListingCard({
   return (
     <View style={[styles.listingCard, isOwn && styles.ownCard, { borderColor: rc + "55" }]}>
       <View style={styles.listingImg}>
-        <ChestImage rarity={listing.material.rarity as ItemRarity} size={54} compact />
+        <ChestImage rarity={listing.material.rarity as ItemRarity} tier={(listing.item as any)?.tier ?? listing.material.version ?? 0} size={54} compact />
       </View>
       <View style={styles.listingInfo}>
         <Text style={[styles.listingName, { color: rc }]} numberOfLines={1}>
@@ -506,7 +506,7 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
   const [boSlot, setBoSlot] = useState<ItemSlot | null>(null);
   const [boQuality, setBoQuality] = useState<ItemQuality | null>(null);
   const [boStatPref, setBoStatPref] = useState<"strength" | "health" | "defence" | "speed" | null>(null);
-  const [boPotionType, setBoPotionType] = useState<"Gold" | "XP" | "Exploration" | null>(null);
+  const [boPotionType, setBoPotionType] = useState<"Gold" | "XP" | "Exploration" | "Heal" | null>(null);
   const [boToolType, setBoToolType] = useState<ToolType | null>(null);
   const [boCountStr, setBoCountStr] = useState("1");
   const [boPriceStr, setBoPriceStr] = useState("");
@@ -721,7 +721,7 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
     }
     if (mType === "Potion") {
       if (!potionId) { showFeedback("Select a potion to sell.", false); return; }
-      const potion = char.potionBag.find((p) => p.id === potionId);
+      const potion = (char.potionBag ?? []).find((p) => p.id === potionId);
       if (!potion) { showFeedback("Potion not found.", false); return; }
       if (order.material.rarity !== potion.rarity) { showFeedback("Rarity mismatch.", false); return; }
       if (order.material.version !== null && order.material.version !== undefined && order.material.version !== potion.tier) { showFeedback("Tier mismatch.", false); return; }
@@ -1047,11 +1047,11 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
           { key: "Exploration", label: "Exploration Potion", icon: "🌟" },
           { key: "Energy",      label: "Energy Stone",       icon: "⚡" },
         ];
-        subs = potSubs.map((s) => ({ ...s, count: potionListings.filter((l) => (l.material as any).potionType === s.key).length }));
+        subs = potSubs.map((s) => ({ ...s, count: potionListings.filter((l) => ((l.item as any)?.type ?? (l.material as any).potionType) === s.key).length }));
       } else if (browseCategory === "Tools") {
         subs = TOOL_TYPES.map((t) => ({
           key: t, label: TOOL_NAMES[t], icon: TOOL_ICONS[t],
-          count: toolListings.filter((l) => (l.material as any).toolType === t).length,
+          count: toolListings.filter((l) => ((l.item as any)?.type ?? (l.material as any).toolType) === t).length,
         }));
       } else if (browseCategory === "Equipment") {
         subs = [
@@ -1104,9 +1104,9 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
       } else if (browseCategory === "Chests") {
         filtered = chestListings;
       } else if (browseCategory === "Potions" && browseSub) {
-        filtered = potionListings.filter((l) => (l.material as any).potionType === browseSub);
+        filtered = potionListings.filter((l) => ((l.item as any)?.type ?? (l.material as any).potionType) === browseSub);
       } else if (browseCategory === "Tools" && browseSub) {
-        filtered = toolListings.filter((l) => (l.material as any).toolType === browseSub);
+        filtered = toolListings.filter((l) => ((l.item as any)?.type ?? (l.material as any).toolType) === browseSub);
       }
       const sorted = [...filtered].sort((a, b) => a.price - b.price);
 
@@ -1645,7 +1645,7 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
                                   (o.material.version === null || o.material.version === undefined || c.tier === o.material.version)
                                 );
                               } else if (mType === "Potion") {
-                                const p = char.potionBag.find((p) =>
+                                const p = (char.potionBag ?? []).find((p) =>
                                   p.rarity === o.material.rarity &&
                                   (o.material.version === null || o.material.version === undefined || p.tier === o.material.version) &&
                                   (!o.material.potionType || p.type === o.material.potionType)
@@ -1855,7 +1855,7 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
       <ScrollView style={styles.wizardArea} showsVerticalScrollIndicator={false}>
         <BannerLabel title="LIST CHEST FOR SALE" icon="cube" size="sm" style={styles.wizardBanner} />
         <View style={[styles.pricePreview, { borderColor: rc + "55" }]}>
-          <ChestImage rarity={pickedChest.rarity as ItemRarity} size={64} compact />
+          <ChestImage rarity={pickedChest.rarity as ItemRarity} tier={pickedChest.tier} size={64} compact />
           <View style={{ flex: 1 }}>
             <Text style={[styles.previewName, { color: rc }]} numberOfLines={2}>
               {`T${pickedChest.tier} ${pickedChest.rarity} Chest`}
@@ -2094,7 +2094,7 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
           <>
             <Text style={styles.boSectionLabel}>POTION TYPE</Text>
             <View style={styles.boTypeRow}>
-              {([null, "Gold", "XP", "Exploration"] as (null | "Gold" | "XP" | "Exploration")[]).map((pt, idx) => (
+              {([null, "Gold", "XP", "Exploration", "Heal"] as (null | "Gold" | "XP" | "Exploration" | "Heal")[]).map((pt, idx) => (
                 <Pressable
                   key={idx}
                   style={[styles.boChip, boPotionType === pt && styles.boChipActive]}
@@ -2127,8 +2127,8 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
             </View>
           </>
         )}
-        {/* Material / Chest / Potion: tier selector */}
-        {(isMaterial || isChest || isPotion) && boRarity && (
+        {/* Material / Chest / Potion / Energy: tier selector */}
+        {(isMaterial || isChest || isPotion || boCategory === "Energy") && boRarity && (
           <>
             <Text style={styles.boSectionLabel}>TIER (OPTIONAL)</Text>
             <View style={styles.boVersionRow}>
@@ -2147,7 +2147,7 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
           </>
         )}
         {/* Count + price for all categories */}
-        {boRarity && (isMaterial || isChest || isPotion || isTool || (isEquip && boSlot)) && (
+        {boRarity && (isMaterial || isChest || isPotion || isTool || boCategory === "Energy" || (isEquip && boSlot)) && (
           <>
             <View style={styles.inputRow}>
               <Text style={styles.inputLabel}>Quantity Wanted</Text>
@@ -2183,7 +2183,7 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
         )}
         <View style={styles.wizardBtnRow}>
           <FantasyButton label="BACK" variant="dark" size="md" icon="arrow-back" onPress={() => setStep("tabs")} />
-          {boRarity && (isMaterial || isChest || isPotion || (isEquip && boSlot)) && (
+          {boRarity && (isMaterial || isChest || isPotion || boCategory === "Energy" || (isEquip && boSlot)) && (
             <FantasyButton label="POST ORDER" variant="gold" size="md" icon="megaphone" onPress={handleConfirmBoCreate} />
           )}
         </View>
@@ -2340,7 +2340,8 @@ const styles = StyleSheet.create({
     color: Colors.game.gold, letterSpacing: 3,
   },
   headerRight: { flexDirection: "row", alignItems: "center", gap: 10 },
-  goldPill: { flexDirection: "row", alignItems: "center", gap: 6 },
+  goldPill: { flexDirection: "row", alignItems: "center", gap: 6, maxWidth: 110 },
+  goldAmt: { fontSize: 15, fontFamily: "Inter_700Bold", color: Colors.game.gold, flexShrink: 1 },
   goldCoin: {
     width: 18, height: 18, borderRadius: 9,
     backgroundColor: Colors.game.gold,
@@ -2348,7 +2349,6 @@ const styles = StyleSheet.create({
     borderWidth: 1.5, borderColor: "#a07820",
   },
   goldCoinTxt: { fontSize: 8, fontFamily: "Inter_700Bold", color: "#3d2e00" },
-  goldAmt: { fontSize: 15, fontFamily: "Inter_700Bold", color: Colors.game.gold },
   refreshBtn: {
     padding: 6, borderRadius: 8,
     backgroundColor: Colors.game.surface,

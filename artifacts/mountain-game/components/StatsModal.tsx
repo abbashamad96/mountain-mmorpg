@@ -235,6 +235,8 @@ export function BatchResultModal({
     count: number;
     totalGold: number;
     items: { name: string; rarity: string; slot: string; gold?: number; mats?: string }[];
+    allMats?: { type: string; rarity: string; tier: number; count: number }[];
+    totalXp?: number;
   };
   onClose: () => void;
 }) {
@@ -256,7 +258,7 @@ export function BatchResultModal({
             <ScrollView style={brm.list} showsVerticalScrollIndicator={false}>
               {result.action === "salvage" && result.allMats && (
                 <SalvageResultView
-                  result={{ materials: result.allMats }}
+                  result={{ materials: result.allMats as any, totalCount: result.allMats.reduce((s, m) => s + m.count, 0), yieldPct: 0 }}
                   xp={result.totalXp}
                 />
               )}
@@ -394,13 +396,13 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     count: number;
     totalGold: number;
     items: { name: string; rarity: string; slot: string; gold?: number }[];
-    allMats?: { type: string; rarity: string; tier: string; count: number }[];
+    allMats?: { type: string; rarity: string; tier: number; count: number }[];
     totalXp?: number;
   } | null>(null);
 
   const handleBatchSalvage = () => {
     const items: { name: string; rarity: string; slot: string }[] = [];
-    const matMap = new Map<string, { type: string; rarity: string; tier: string; count: number }>();
+    const matMap = new Map<string, { type: string; rarity: string; tier: number; count: number }>();
     let count = 0;
     let totalXp = 0;
     selectedItemIds.forEach(id => {
@@ -534,7 +536,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
           {/* ── Equipment tab ───────────────────────────────────────────── */}
           {activeTab === "equipment" && (
             <View style={styles.tabContent}>
-              <EquipmentTab />
+              <EquipmentTab onListOnAh={onListItemOnAh} />
             </View>
           )}
 
@@ -650,7 +652,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
                           return (
                             <Pressable key={`${rep.rarity}-${rep.tier}`} style={styles.invSlotWrap} onPress={() => setSelectedChest(rep)}>
                               <RivetFrame color={rc}>
-                                <ChestImage rarity={rep.rarity} size={68} compact />
+                                <ChestImage rarity={rep.rarity} tier={rep.tier} size={68} compact />
                               </RivetFrame>
                               <View style={[styles.countBadge, { backgroundColor: rc }]}>
                                 <Text style={styles.countText} numberOfLines={1}>×{count}</Text>
@@ -674,7 +676,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
                         <Text style={[styles.typeHeaderIcon, { color: Colors.game.purpleLight }]}>⚗</Text>
                         <Text style={[styles.typeHeaderName, { color: Colors.game.purpleLight }]}>POTIONS</Text>
                         <View style={[styles.typeHeaderBadge, { backgroundColor: Colors.game.purpleLight }]}>
-                          <Text style={styles.typeHeaderBadgeText}>×{char.potionBag.length}</Text>
+                          <Text style={styles.typeHeaderBadgeText}>×{(char.potionBag?.length ?? 0)}</Text>
                         </View>
                         <Ionicons name={expandedSlots.has("Potions") ? "chevron-down" : "chevron-forward"} size={13} color={Colors.game.textDim} style={styles.chevronIcon} />
                       </Pressable>
@@ -867,7 +869,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
           onSalvageItem={(item) => {
             salvageItem(item.id, item);
             removeChestFromBag(selectedChest!.id);
-            setSelectedChest(null);
+            // Keep modal open so ChestOpenModal can show the salvage preview
           }}
           onSellItemToNpc={(item) => {
             sellItemToNpc(item.id, item);
