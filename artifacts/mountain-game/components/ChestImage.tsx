@@ -2,6 +2,7 @@ import React from "react";
 import { Image, StyleSheet, View } from "react-native";
 import { ITEM_RARITY_COLORS, ItemRarity, ItemTier } from "@/lib/items";
 import { AmbientParticles } from "@/components/AmbientParticles";
+import { VERSION_PARTICLE_COLORS } from "@/context/GameContext";
 
 // ─── Static require map ───────────────────────────────────────────────────────
 
@@ -80,7 +81,7 @@ export function ChestImage({ rarity, tier = 0, size = 80, compact = false }: Che
       {/* Tier ambient particle halo */}
       {tier > 0 && (
         <AmbientParticles
-          color={rc}
+          color={VERSION_PARTICLE_COLORS[tier]}
           version={tier as 1 | 2 | 3}
           size={size}
           animated={!compact}

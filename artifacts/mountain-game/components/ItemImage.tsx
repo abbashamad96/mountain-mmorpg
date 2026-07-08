@@ -2,6 +2,7 @@ import React from "react";
 import { Image, StyleSheet, View } from "react-native";
 import { ITEM_QUALITY_COLORS, ITEM_RARITY_COLORS, ItemQuality, ItemRarity, ItemSlot, ItemTier } from "@/lib/items";
 import { AmbientParticles } from "@/components/AmbientParticles";
+import { VERSION_PARTICLE_COLORS } from "@/context/GameContext";
 
 // ─── Static require map (Metro bundler needs literal require calls) ────────────
 // 6 slots × 8 rarities = 48 images
@@ -181,7 +182,7 @@ export function ItemImage({
       {/* Tier ambient particle halo */}
       {tier > 0 && (
         <AmbientParticles
-          color={rc}
+          color={VERSION_PARTICLE_COLORS[tier]}
           version={tier as 1 | 2 | 3}
           size={size}
           animated={!compact}

@@ -165,7 +165,7 @@ export function DropCard({ drop, onListOnAh, onPress, onOpenChest, claimed, hide
     return (
       <View style={[styles.dropCard, { borderColor: rc + "55" }]}>
         <View style={styles.dropRow}>
-          <ChestImage rarity={drop.chest.rarity} size={56} />
+          <ChestImage rarity={drop.chest.rarity} tier={drop.chest.tier} size={56} />
           <View style={styles.dropInfo}>
             <Text style={[styles.dropName, { color: rc }]} numberOfLines={1}>
               {formatChestName(drop.chest)}

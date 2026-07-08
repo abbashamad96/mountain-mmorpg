@@ -73,7 +73,7 @@ export function ChestDropModal({
 
                   <View style={styles.imageWrap}>
                     <RivetFrame color={rc + "88"} size={148}>
-                      <ChestImage rarity={chest.rarity} size={128} />
+                      <ChestImage rarity={chest.rarity} tier={chest.tier} size={128} />
                     </RivetFrame>
                   </View>
 
@@ -117,7 +117,7 @@ export function ChestDropModal({
 
                 <View style={styles.imageWrap}>
                   <RivetFrame color={rc + "88"} size={148}>
-                    <ChestImage rarity={chest.rarity} size={128} />
+                    <ChestImage rarity={chest.rarity} tier={chest.tier} size={128} />
                   </RivetFrame>
                 </View>
 

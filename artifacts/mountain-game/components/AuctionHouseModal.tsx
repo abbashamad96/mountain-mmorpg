@@ -334,7 +334,7 @@ function ItemListingCard({
     <View style={[styles.listingCard, isOwn && styles.ownCard, { borderColor: rc + "55" }]}>
       <View style={styles.listingImg}>
         {item ? (
-          <ItemImage slot={item.slot} rarity={item.rarity} quality={item.quality} size={54} compact />
+          <ItemImage slot={item.slot} rarity={item.rarity} quality={item.quality} tier={item.tier} size={54} compact />
         ) : (
           <View style={{ width: 54, height: 54, alignItems: "center", justifyContent: "center" }}>
             <Text style={{ fontSize: 28 }}>⚔</Text>
@@ -1810,7 +1810,7 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
       <ScrollView style={styles.wizardArea} showsVerticalScrollIndicator={false}>
         <BannerLabel title="LIST EQUIPMENT FOR SALE" icon="shield" size="sm" style={styles.wizardBanner} />
         <View style={[styles.pricePreview, { borderColor: rc + "55" }]}>
-          <ItemImage slot={pickedItem.slot} rarity={pickedItem.rarity} quality={pickedItem.quality} size={64} compact />
+          <ItemImage slot={pickedItem.slot} rarity={pickedItem.rarity} quality={pickedItem.quality} tier={pickedItem.tier} size={64} compact />
           <View style={{ flex: 1 }}>
             <Text style={[styles.previewName, { color: rc }]} numberOfLines={2}>{pickedItem.name}</Text>
             <Text style={styles.previewSub}>{pickedItem.slot} · T{pickedItem.tier} · {pickedItem.rarity}</Text>
