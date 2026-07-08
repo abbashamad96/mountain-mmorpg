@@ -64,6 +64,8 @@ interface BattleDropModalProps {
   /** Materials aren't validated against synced server state on sell, so quick-selling
    * straight from the drop reveal (before claiming) is safe. */
   onQuickSellMaterial?: (qty: number, order: BuyOrder, material: Material) => void;
+  /** When true, hides all sell/AH/equip/salvage/quick-sell actions (dungeon mode). */
+  isDungeon?: boolean;
 }
 
 // ─── Component ──────────────────────────────────────────────────────────────
@@ -80,6 +82,7 @@ export function BattleDropModal({
   onListToolOnAh,
   onOpenChest,
   onQuickSellMaterial,
+  isDungeon = false,
 }: BattleDropModalProps) {
   const {
     addItemToBag,
@@ -167,11 +170,11 @@ export function BattleDropModal({
                     key={idx}
                     drop={drop}
                     claimed={claimed}
-                    onListOnAh={onListOnAh ? () => {
+                    onListOnAh={!isDungeon && onListOnAh ? () => {
                       onCollectAll(handledRef.current);
                       onListOnAh(drop);
                     } : undefined}
-                    onQuickSell={onQuickSellMaterial ? (qty, order) => {
+                    onQuickSell={!isDungeon && onQuickSellMaterial ? (qty, order) => {
                       if (!handledRef.current.has(idx)) {
                         markHandled(idx);
                       }
@@ -187,11 +190,11 @@ export function BattleDropModal({
                     key={idx}
                     drop={drop}
                     claimed={claimed}
-                    onPress={onOpenChest ? () => {
+                    onPress={!isDungeon && onOpenChest ? () => {
                       onCollectAll(handledRef.current);
                       onOpenChest(drop.chest);
                     } : undefined}
-                    onListOnAh={onListOnAh ? () => {
+                    onListOnAh={!isDungeon && onListOnAh ? () => {
                       onCollectAll(handledRef.current);
                       onListOnAh(drop);
                     } : undefined}
@@ -205,13 +208,13 @@ export function BattleDropModal({
                     key={idx}
                     drop={drop}
                     claimed={claimed}
-                    onPress={() => {
+                    onPress={!isDungeon ? () => {
                       if (!handledRef.current.has(idx)) {
                         addItemToBag(drop.item);
                         markHandled(idx);
                       }
                       setSelectedItemDrop({ item: drop.item, idx });
-                    }}
+                    } : undefined}
                   />
                 );
               }
@@ -222,13 +225,13 @@ export function BattleDropModal({
                     key={idx}
                     drop={drop}
                     claimed={claimed}
-                    onPress={() => {
+                    onPress={!isDungeon ? () => {
                       if (!handledRef.current.has(idx)) {
                         addPotionToBag(drop.potion);
                         markHandled(idx);
                       }
                       setSelectedPotionDrop({ potion: drop.potion, idx });
-                    }}
+                    } : undefined}
                   />
                 );
               }
@@ -239,13 +242,13 @@ export function BattleDropModal({
                     key={idx}
                     drop={drop}
                     claimed={claimed}
-                    onPress={() => {
+                    onPress={!isDungeon ? () => {
                       if (!handledRef.current.has(idx)) {
                         addToolToBag(drop.tool);
                         markHandled(idx);
                       }
                       setSelectedToolDrop({ tool: drop.tool, idx });
-                    }}
+                    } : undefined}
                   />
                 );
               }

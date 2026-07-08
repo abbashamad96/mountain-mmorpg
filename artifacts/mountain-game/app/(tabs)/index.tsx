@@ -1392,6 +1392,19 @@ export default function GameScreen() {
       setCooldownDuration(duration);
       setIsInteracting(true);
 
+      // HP regen fires on every explore event
+      const dungeonRegenAndLevel = () => {
+        const { leveledUp, newLevel } = incrementDungeonExplore();
+        if (leveledUp) {
+          addLogEntry({
+            id: `dl-${Date.now()}`, timestamp: Date.now(), type: "gold_xp",
+            summary: `[Dungeon] Reached Level ${newLevel}!`,
+            goldGained: 0, xpGained: 0, material: null,
+          });
+        }
+        return { leveledUp, newLevel };
+      };
+
       const eventRoll = Math.random();
       if (eventRoll < 0.70) {
         // Gold + XP event (70%)
@@ -1407,54 +1420,56 @@ export default function GameScreen() {
         if (Math.random() < 0.05) {
           setTimeout(() => setShowDungeonExitOffer(true), 400);
         }
-        const { leveledUp, newLevel } = incrementDungeonExplore();
-        if (leveledUp) {
-          addLogEntry({
-            id: `dl-${Date.now()}`, timestamp: Date.now(), type: "gold_xp",
-            summary: `[Dungeon] Reached Level ${newLevel}!`,
-            goldGained: 0, xpGained: 0, material: null,
-          });
-        }
+        dungeonRegenAndLevel();
         if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
         cooldownTimer.current = setTimeout(() => setIsInteracting(false), duration);
       } else if (eventRoll < 0.80) {
-        // Battle (10%)
+        // Battle (10%) — use real NPC formula + dungeon level amplification
         const npc = buildDungeonNpc(char, char.dungeonLevel ?? 0);
         battleNpcRef.current = npc;
         setBattleNpc(npc);
-        incrementDungeonExplore();
+        // regen happens when battle resolves (in handleBattleComplete via incrementDungeonExplore)
         setShowBattle(true);
       } else if (eventRoll < 0.90) {
-        // Item chest drop (10%)
+        // Gather event 1 (10%) — open GatherModal, materials → dungeon bag
         const mat = rollDungeonGatherMaterial(char.dungeonLevel ?? 0);
-        addDungeonMaterial(mat, 1);
-        addLogEntry({
-          id: `dm-${Date.now()}`, timestamp: Date.now(), type: "gather",
-          summary: `[Dungeon] Found ${mat.rarity} ${mat.type} ×1`,
-          goldGained: 0, xpGained: 0, material: mat,
-        });
-        incrementDungeonExplore();
-        if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
-        cooldownTimer.current = setTimeout(() => setIsInteracting(false), duration);
-      } else {
-        // Gather (10%)
-        const mat = rollDungeonGatherMaterial(char.dungeonLevel ?? 0);
-        addDungeonMaterial(mat, 1);
-        addLogEntry({
-          id: `dg2-${Date.now()}`, timestamp: Date.now(), type: "gather",
-          summary: `[Dungeon] Gathered ${mat.rarity} ${mat.type} ×1`,
-          goldGained: 0, xpGained: 0, material: mat,
-        });
-        const { leveledUp, newLevel } = incrementDungeonExplore();
-        if (leveledUp) {
-          addLogEntry({
-            id: `dl2-${Date.now()}`, timestamp: Date.now(), type: "gold_xp",
-            summary: `[Dungeon] Reached Level ${newLevel}!`,
-            goldGained: 0, xpGained: 0, material: null,
-          });
+        gatherXpRef.current = 0;
+        gatherXpBonusRef.current = 0;
+        setGatherMaterial(mat);
+        const matchedTool = char.equippedTools[MATERIAL_TO_TOOL[mat.type]];
+        let computedAttempts: number;
+        if (matchedTool) {
+          const base =
+            matchedTool.effectMinBonus +
+            Math.floor(Math.random() * (matchedTool.effectMaxBonus - matchedTool.effectMinBonus + 1));
+          const bonus = Math.random() * 100 < matchedTool.effectChance ? 1 : 0;
+          computedAttempts = base + bonus;
+        } else {
+          computedAttempts = 1 + Math.floor(Math.random() * 3);
         }
-        if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
-        cooldownTimer.current = setTimeout(() => setIsInteracting(false), duration);
+        setGatherAttempts(computedAttempts);
+        setShowGather(true);
+        // regen + level tracked when gather completes (handleDungeonGatherComplete)
+      } else {
+        // Gather event 2 (10%) — same GatherModal flow
+        const mat = rollDungeonGatherMaterial(char.dungeonLevel ?? 0);
+        gatherXpRef.current = 0;
+        gatherXpBonusRef.current = 0;
+        setGatherMaterial(mat);
+        const matchedTool = char.equippedTools[MATERIAL_TO_TOOL[mat.type]];
+        let computedAttempts: number;
+        if (matchedTool) {
+          const base =
+            matchedTool.effectMinBonus +
+            Math.floor(Math.random() * (matchedTool.effectMaxBonus - matchedTool.effectMinBonus + 1));
+          const bonus = Math.random() * 100 < matchedTool.effectChance ? 1 : 0;
+          computedAttempts = base + bonus;
+        } else {
+          computedAttempts = 1 + Math.floor(Math.random() * 3);
+        }
+        setGatherAttempts(computedAttempts);
+        setShowGather(true);
+        // regen + level tracked when gather completes (handleDungeonGatherComplete)
       }
       return;
     }
@@ -1601,6 +1616,41 @@ export default function GameScreen() {
     [addMaterials, addLogEntry],
   );
 
+  const handleDungeonGatherComplete = useCallback(
+    (gathered: Material[]) => {
+      setShowGather(false);
+      if (gathered.length > 0) {
+        // Route each gathered material to the dungeon bag
+        for (const mat of gathered) {
+          addDungeonMaterial(mat, 1);
+        }
+        const mat = gathered[0];
+        const totalXp = gatherXpRef.current;
+        addLogEntry({
+          id: `dg-${Date.now()}`,
+          timestamp: Date.now(),
+          type: "gather",
+          summary: `[Dungeon] Gathered ${mat.type} ×${gathered.length}${totalXp > 0 ? ` +${totalXp}xp` : ""}`,
+          goldGained: 0,
+          xpGained: totalXp,
+          material: mat,
+        });
+      }
+      // Tick regen + dungeon level
+      const { leveledUp, newLevel } = incrementDungeonExplore();
+      if (leveledUp) {
+        addLogEntry({
+          id: `dl-${Date.now()}`, timestamp: Date.now(), type: "gold_xp",
+          summary: `[Dungeon] Reached Level ${newLevel}!`,
+          goldGained: 0, xpGained: 0, material: null,
+        });
+      }
+      if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
+      cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
+    },
+    [addDungeonMaterial, addLogEntry, incrementDungeonExplore],
+  );
+
   const handleBattleComplete = useCallback(
     (victory: boolean, goldReward: number, xpReward: number, remainingHp: number) => {
       setShowBattle(false);
@@ -1612,33 +1662,48 @@ export default function GameScreen() {
           handleDungeonExit(true);
           return;
         }
-        if (victory) incrementEnemiesDefeated();
-        // Update HP
+        incrementEnemiesDefeated();
+        // Save remaining HP — this is the authoritative dungeon HP after the fight
         setDungeonHp(remainingHp);
-        // Apply gold+xp to dungeon/main
+        // Apply gold+xp; tick regen+level
         const npc = battleNpcRef.current;
         if (npc) {
           addDungeonGold(npc.goldReward);
           applyDungeonXp(npc.xpReward);
-          // Roll drop
+          // Roll drop — show in BattleDropModal (goes to dungeon bag on collect)
           const drop = rollDungeonNpcDrop(npc, char.dungeonLevel ?? 0);
+          const dungeonDrops: BattleDrop[] = [];
           if (drop) {
             if (drop.type === "material") {
-              addDungeonMaterial(drop.material, drop.count);
+              dungeonDrops.push({ type: "material", material: drop.material, count: drop.count });
             } else if (drop.type === "chest") {
-              addDungeonChest(drop.chest);
+              dungeonDrops.push({ type: "chest", chest: drop.chest });
             }
           }
+          let dropSuffix = "";
+          if (dungeonDrops[0]?.type === "material") dropSuffix = ` · ${dungeonDrops[0].material.rarity} ${dungeonDrops[0].material.type}`;
+          else if (dungeonDrops[0]?.type === "chest") dropSuffix = ` · 📦 ${dungeonDrops[0].chest.rarity} Chest`;
           addLogEntry({
             id: `db-${Date.now()}`, timestamp: Date.now(), type: "battle",
-            summary: `[Dungeon] Defeated ${npc.name} +${npc.goldReward}g +${npc.xpReward}xp`,
+            summary: `[Dungeon] Defeated ${npc.name} +${npc.goldReward}g +${npc.xpReward}xp${dropSuffix}`,
             goldGained: npc.goldReward, xpGained: npc.xpReward,
             npcRarity: npc.rarity, npcVersion: npc.version, victory: true,
             material: null,
           });
+          // Tick regen+level after battle
+          incrementDungeonExplore();
+          if (dungeonDrops.length > 0) {
+            setBattleDrops(dungeonDrops);
+            setBattleDropNpcName(npc.name);
+            setShowBattleDrops(true);
+          } else {
+            if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
+            cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
+          }
+        } else {
+          if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
+          cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
         }
-        if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
-        cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
         return;
       }
 
@@ -1748,29 +1813,39 @@ export default function GameScreen() {
     (handledIndices: Set<number> = new Set()) => {
       battleDrops.forEach((drop, idx) => {
         if (handledIndices.has(idx)) return;
-        if (drop.type === "material") {
-          const mats = Array.from({ length: drop.count }, () => ({
-            ...drop.material,
-          }));
-          addMaterials(mats);
-        } else if (drop.type === "item") {
-          addItemToBag(drop.item);
-        } else if (drop.type === "potion") {
-          addPotionToBag(drop.potion);
-        } else if (drop.type === "chest") {
-          setPendingDropChest(drop.chest);
-          pendingDropCooldownRef.current = 400;
-        } else if (drop.type === "tool") {
-          addToolToBag(drop.tool);
+        if (char.inDungeon) {
+          // Dungeon mode: all drops go to dungeon bag
+          if (drop.type === "material") {
+            addDungeonMaterial(drop.material, drop.count);
+          } else if (drop.type === "chest") {
+            addDungeonChest(drop.chest);
+          }
+          // items/potions/tools don't appear in dungeon drops but handled gracefully
+        } else {
+          if (drop.type === "material") {
+            const mats = Array.from({ length: drop.count }, () => ({
+              ...drop.material,
+            }));
+            addMaterials(mats);
+          } else if (drop.type === "item") {
+            addItemToBag(drop.item);
+          } else if (drop.type === "potion") {
+            addPotionToBag(drop.potion);
+          } else if (drop.type === "chest") {
+            setPendingDropChest(drop.chest);
+            pendingDropCooldownRef.current = 400;
+          } else if (drop.type === "tool") {
+            addToolToBag(drop.tool);
+          }
         }
       });
       setShowBattleDrops(false);
       setBattleDrops([]);
-      if (!battleDrops.some((d) => d.type === "chest")) {
+      if (!battleDrops.some((d) => d.type === "chest") || char.inDungeon) {
         cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
       }
     },
-    [battleDrops, addMaterials, addItemToBag, addPotionToBag, addToolToBag],
+    [char.inDungeon, battleDrops, addMaterials, addItemToBag, addPotionToBag, addToolToBag, addDungeonMaterial, addDungeonChest],
   );
 
   const handleCloseBattleDrops = useCallback(() => {
@@ -2104,7 +2179,6 @@ export default function GameScreen() {
             (char.dungeonChestBag ?? []).length +
             (char.dungeonPotionBag ?? []).length
           }
-          onExitPress={() => handleDungeonExit(false)}
           onBagPress={() => setShowDungeonBag(true)}
         />
       )}
@@ -2599,15 +2673,19 @@ export default function GameScreen() {
             ? (char.equippedTools[MATERIAL_TO_TOOL[gatherMaterial.type]] ?? null)
             : null
         }
-        sweepCharges={char.craftingEnergy}
+        sweepCharges={char.inDungeon ? 0 : char.craftingEnergy}
         maxEnergy={CRAFTING_MAX_ENERGY + char.energyLimitExtender}
-        onComplete={handleGatherComplete}
+        onComplete={char.inDungeon ? handleDungeonGatherComplete : handleGatherComplete}
         onAttemptXp={(xp) => {
-          const result = applyGoldXp(0, xp);
-          gatherXpRef.current += xp;
-          gatherXpBonusRef.current += result.xpBonus;
+          if (!char.inDungeon) {
+            const result = applyGoldXp(0, xp);
+            gatherXpRef.current += xp;
+            gatherXpBonusRef.current += result.xpBonus;
+          } else {
+            gatherXpRef.current += xp;
+          }
         }}
-        onSweep={() => useSweepCharge()}
+        onSweep={char.inDungeon ? undefined : () => useSweepCharge()}
       />
       <BattleModal
         visible={showBattle}
@@ -2693,16 +2771,17 @@ export default function GameScreen() {
         drops={battleDrops}
         onCollectAll={handleCollectBattleDrops}
         onClose={handleCloseBattleDrops}
-        onListOnAh={handleListBattleDropOnAh}
-        onListItemOnAh={handleBattleDropListItemOnAh}
-        onListPotionOnAh={handleBattleDropListPotionOnAh}
-        onListToolOnAh={handleBattleDropListToolOnAh}
-        onOpenChest={(chest) => {
+        isDungeon={char.inDungeon}
+        onListOnAh={char.inDungeon ? undefined : handleListBattleDropOnAh}
+        onListItemOnAh={char.inDungeon ? undefined : handleBattleDropListItemOnAh}
+        onListPotionOnAh={char.inDungeon ? undefined : handleBattleDropListPotionOnAh}
+        onListToolOnAh={char.inDungeon ? undefined : handleBattleDropListToolOnAh}
+        onOpenChest={char.inDungeon ? undefined : (chest) => {
           setShowBattleDrops(false);
           setBattleDrops([]);
           setAutoOpenChest(chest);
         }}
-        onQuickSellMaterial={handleQuickSellBattleDropMaterial}
+        onQuickSellMaterial={char.inDungeon ? undefined : handleQuickSellBattleDropMaterial}
       />
 
       {/* Offline / disconnected overlay — Modal so it renders above all RN modals.

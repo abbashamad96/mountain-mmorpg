@@ -10,7 +10,6 @@ interface DungeonHUDProps {
   dungeonGold: number;
   exploreCount: number;
   lootCount: number;
-  onExitPress: () => void;
   onBagPress: () => void;
 }
 
@@ -21,7 +20,6 @@ export function DungeonHUD({
   dungeonGold,
   exploreCount,
   lootCount,
-  onExitPress,
   onBagPress,
 }: DungeonHUDProps) {
   const pct = maxHp > 0 ? Math.max(0, Math.min(1, currentHp / maxHp)) : 0;
@@ -44,9 +42,6 @@ export function DungeonHUD({
             <Text style={ss.levelText}>DUNGEON LV {dungeonLevel}</Text>
           </View>
           <Text style={ss.nextLvl}>Next in {exploresLeft} explores</Text>
-          <Pressable style={ss.exitBtn} onPress={onExitPress} hitSlop={6}>
-            <Text style={ss.exitText}>EXIT ↩</Text>
-          </Pressable>
         </View>
 
         {/* HP Bar */}
