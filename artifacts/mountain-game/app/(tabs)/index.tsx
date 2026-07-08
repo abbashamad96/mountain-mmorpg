@@ -70,6 +70,7 @@ import { GatheringTool, MATERIAL_TO_TOOL, formatToolName } from "@/lib/tools";
 import { FullChestDrop } from "@/components/ChestOpenModal";
 import { useMultiplayer } from "@/context/MultiplayerContext";
 import { CRAFTING_MAX_ENERGY, CRAFTING_ENERGY_REGEN_MS } from "@/lib/crafting";
+import { SALVAGE_XP_REWARDS } from "@/lib/salvaging";
 
 // ─── Tool shop prices ─────────────────────────────────────────────────────────
 
@@ -1100,6 +1101,8 @@ export default function GameScreen() {
       gold?: number;
       mats?: string;
     }[];
+    allMats?: { type: string; rarity: string; tier: number; count: number }[];
+    totalXp?: number;
   } | null>(null);
 
   const insets = useSafeAreaInsets();
@@ -2073,6 +2076,7 @@ export default function GameScreen() {
                     .map((m) => `${m.count} ${m.rarity} ${m.type}`)
                     .join(", ")
                 : "nothing";
+            const salvageXp = SALVAGE_XP_REWARDS[item.rarity as keyof typeof SALVAGE_XP_REWARDS] ?? 5;
             setSingleResult({
               open: true,
               action: "salvage",
@@ -2086,6 +2090,8 @@ export default function GameScreen() {
                   mats: matsDesc,
                 },
               ],
+              allMats: result ? result.materials : [],
+              totalXp: salvageXp,
             });
             addLogEntry({
               id: `c-${Date.now()}`,
