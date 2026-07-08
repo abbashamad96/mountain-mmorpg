@@ -45,6 +45,7 @@ interface ChestOpenModalProps {
   onClaim: (drop: FullChestDrop) => void;
   onClose?: () => void;
   onSellOnAh?: () => void;
+  onSellRevealedOnAh?: (drop: GameItem | Potion) => void;
   playerLevel?: number;
   onEquipItem?: (item: GameItem) => void;
   onSalvageItem?: (item: GameItem) => void;
@@ -65,7 +66,7 @@ const OPEN_MESSAGES: Record<string, string> = {
 
 // ─── Component ──────────────────────────────────────────────────────────────
 
-export function ChestOpenModal({ chest, onClaim, onClose, onSellOnAh, playerLevel = 1, onEquipItem, onSalvageItem, onSellItemToNpc, onConsumePotion }: ChestOpenModalProps) {
+export function ChestOpenModal({ chest, onClaim, onClose, onSellOnAh, onSellRevealedOnAh, playerLevel = 1, onEquipItem, onSalvageItem, onSellItemToNpc, onConsumePotion }: ChestOpenModalProps) {
   const [phase, setPhase] = useState<"idle" | "opening" | "revealed">("idle");
   const [revealedDrop, setRevealedDrop] = useState<FullChestDrop | null>(null);
   const [salvagePreview, setSalvagePreview] = useState<{ result: ReturnType<typeof rollSalvageYield>; xp: number } | null>(null);
@@ -209,9 +210,9 @@ export function ChestOpenModal({ chest, onClaim, onClose, onSellOnAh, playerLeve
               {/* Item actions */}
               {isItem(revealedDrop) && (
                 <>
-                  {(onEquipItem || (onSellOnAh && revealedDrop.tradable) || onSalvageItem || onSellItemToNpc) && (
+                  {(onEquipItem || (onSellRevealedOnAh && revealedDrop.tradable) || onSalvageItem || onSellItemToNpc) && (
                     <View style={styles.actionBlock}>
-                      {(onEquipItem || (onSellOnAh && revealedDrop.tradable)) && (
+                      {(onEquipItem || (onSellRevealedOnAh && revealedDrop.tradable)) && (
                         <View style={styles.actionRow}>
                           {onEquipItem && (
                             (() => {
@@ -229,8 +230,8 @@ export function ChestOpenModal({ chest, onClaim, onClose, onSellOnAh, playerLeve
                               );
                             })()
                           )}
-                          {onSellOnAh && revealedDrop.tradable && (
-                            <FantasyButton label="LIST ON AH" icon="pricetag" variant="ember" style={styles.actionHalf} onPress={onSellOnAh} />
+                          {onSellRevealedOnAh && revealedDrop.tradable && (
+                            <FantasyButton label="LIST ON AH" icon="pricetag" variant="ember" style={styles.actionHalf} onPress={() => onSellRevealedOnAh(revealedDrop)} />
                           )}
                         </View>
                       )}
@@ -260,13 +261,13 @@ export function ChestOpenModal({ chest, onClaim, onClose, onSellOnAh, playerLeve
               {/* Potion actions */}
               {isPotion(revealedDrop) && (
                 <>
-                  {((onConsumePotion && revealedDrop.type !== "Heal") || (onSellOnAh && revealedDrop.tradable)) && (
+                  {((onConsumePotion && revealedDrop.type !== "Heal") || (onSellRevealedOnAh && revealedDrop.tradable)) && (
                     <View style={styles.actionRow}>
                       {onConsumePotion && revealedDrop.type !== "Heal" && (
                         <FantasyButton label="CONSUME" icon="flask" variant="emerald" style={styles.actionHalf} onPress={() => onConsumePotion(revealedDrop)} />
                       )}
-                      {onSellOnAh && revealedDrop.tradable && (
-                        <FantasyButton label="LIST ON AH" icon="pricetag" variant="ember" style={styles.actionHalf} onPress={onSellOnAh} />
+                      {onSellRevealedOnAh && revealedDrop.tradable && (
+                        <FantasyButton label="LIST ON AH" icon="pricetag" variant="ember" style={styles.actionHalf} onPress={() => onSellRevealedOnAh(revealedDrop)} />
                       )}
                     </View>
                   )}

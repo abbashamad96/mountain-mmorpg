@@ -859,6 +859,15 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
             setSelectedChest(null);
             onListChestOnAh(c);
           } : undefined}
+          onSellRevealedOnAh={(onListItemOnAh || onListPotionOnAh) ? (drop) => {
+            removeChestFromBag(selectedChest!.id);
+            setSelectedChest(null);
+            if ("slot" in drop) {
+              onListItemOnAh?.(drop as GameItem);
+            } else {
+              onListPotionOnAh?.(drop as Potion);
+            }
+          } : undefined}
           onEquipItem={(item) => {
             addItemToBag(item);
             equipItem(item);

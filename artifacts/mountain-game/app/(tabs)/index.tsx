@@ -1993,6 +1993,19 @@ export default function GameScreen() {
           key={autoOpenChest.id}
           chest={autoOpenChest}
           playerLevel={char.level}
+          onSellRevealedOnAh={(drop) => {
+            setAutoOpenChest(null);
+            if ("slot" in drop) {
+              handleListItemOnAh(drop as GameItem);
+            } else {
+              handleListPotionOnAh(drop as any);
+            }
+            if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
+            cooldownTimer.current = setTimeout(
+              () => setIsInteracting(false),
+              500,
+            );
+          }}
           onClaim={(drop: FullChestDrop) => {
             const isTool = "passiveChance" in drop;
             const isItem = !isTool && "slot" in drop;
