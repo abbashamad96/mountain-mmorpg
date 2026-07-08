@@ -1,0 +1,133 @@
+import React from "react";
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import Colors from "@/constants/colors";
+import { OrnatePanel, FantasyButton } from "@/components/ui";
+
+interface DungeonEntryModalProps {
+  visible: boolean;
+  gold: number;
+  onConfirm: () => void;
+  onClose: () => void;
+}
+
+const ENTRY_COST = 50_000;
+
+export function DungeonEntryModal({ visible, gold, onConfirm, onClose }: DungeonEntryModalProps) {
+  const canAfford = gold >= ENTRY_COST;
+
+  return (
+    <Modal transparent visible={visible} animationType="fade">
+      <View style={ss.overlay}>
+        <View style={ss.wrap}>
+          <OrnatePanel padding={20} glow contentStyle={{ gap: 14 }}>
+            <Text style={ss.title}>⚔ Infinite Dungeon</Text>
+            <Text style={ss.subtitle}>Enter at your own risk</Text>
+
+            <View style={ss.section}>
+              <Text style={ss.rule}>• Entry fee: 50,000 🪙 gold</Text>
+              <Text style={ss.rule}>• Separate HP bar — fights carry over damage</Text>
+              <Text style={ss.rule}>• Separate inventory — items returned on exit</Text>
+              <Text style={ss.rule}>• Escape to collect your loot anytime</Text>
+              <Text style={ss.rule}>• Death loses 50% of everything you gathered</Text>
+            </View>
+
+            <View style={ss.goldRow}>
+              <Text style={ss.goldLabel}>Your gold:</Text>
+              <Text style={[ss.goldVal, !canAfford && { color: Colors.game.red }]}>
+                {gold.toLocaleString()} 🪙
+              </Text>
+            </View>
+
+            {!canAfford && (
+              <Text style={ss.insufficient}>
+                Need {(ENTRY_COST - gold).toLocaleString()} more gold
+              </Text>
+            )}
+
+            <View style={ss.btnRow}>
+              <FantasyButton
+                label="Cancel"
+                variant="ruby"
+                size="md"
+                onPress={onClose}
+              />
+              <FantasyButton
+                label="Enter Dungeon"
+                variant="gold"
+                size="md"
+                disabled={!canAfford}
+                onPress={() => {
+                  if (canAfford) { onConfirm(); onClose(); }
+                }}
+              />
+            </View>
+          </OrnatePanel>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const ss = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    backgroundColor: "rgba(7,4,9,0.88)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  wrap: { width: "100%", maxWidth: 360 },
+  title: {
+    fontSize: 22,
+    fontFamily: "Inter_700Bold",
+    color: Colors.game.gold,
+    textAlign: "center",
+  },
+  subtitle: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    color: Colors.game.textDim,
+    textAlign: "center",
+    marginTop: -6,
+  },
+  section: { gap: 5 },
+  rule: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    color: Colors.game.text,
+    lineHeight: 18,
+  },
+  goldRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 6,
+    paddingVertical: 8,
+    backgroundColor: Colors.game.surface,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: Colors.game.gold + "44",
+  },
+  goldLabel: {
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    color: Colors.game.textDim,
+  },
+  goldVal: {
+    fontSize: 15,
+    fontFamily: "Inter_700Bold",
+    color: Colors.game.gold,
+  },
+  insufficient: {
+    fontSize: 11,
+    fontFamily: "Inter_500Medium",
+    color: Colors.game.red,
+    textAlign: "center",
+  },
+  btnRow: {
+    flexDirection: "row",
+    gap: 10,
+    justifyContent: "center",
+    marginTop: 4,
+  },
+});

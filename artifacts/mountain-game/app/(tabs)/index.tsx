@@ -71,6 +71,21 @@ import { FullChestDrop } from "@/components/ChestOpenModal";
 import { useMultiplayer, BuyOrder } from "@/context/MultiplayerContext";
 import { CRAFTING_MAX_ENERGY, CRAFTING_ENERGY_REGEN_MS } from "@/lib/crafting";
 import { SALVAGE_XP_REWARDS } from "@/lib/salvaging";
+import {
+  buildDungeonNpc,
+  rollDungeonNpcDrop,
+  rollDungeonGoldXp,
+  rollDungeonGatherMaterial,
+  getDungeonMaxHp,
+  DUNGEON_ENTRY_COST,
+} from "@/lib/dungeon";
+import { DungeonEntryModal } from "@/components/DungeonEntryModal";
+import { DungeonHUD } from "@/components/DungeonHUD";
+import {
+  DungeonExitOfferModal,
+  DungeonDeathModal,
+  DungeonExitSummaryModal,
+} from "@/components/DungeonExitModal";
 
 // ─── Tool shop prices ─────────────────────────────────────────────────────────
 
@@ -1014,6 +1029,17 @@ export default function GameScreen() {
     purchaseEnergyLimitExtender,
     regenCraftingEnergy,
     checkCraftingJobs,
+    enterDungeon,
+    exitDungeon,
+    setDungeonHp,
+    addDungeonGold,
+    applyDungeonXp,
+    addDungeonMaterial,
+    addDungeonItem,
+    addDungeonChest,
+    addDungeonPotion,
+    consumeDungeonPotion,
+    incrementDungeonExplore,
   } = useGame();
   const {
     ahEvents,
@@ -1090,6 +1116,21 @@ export default function GameScreen() {
   const [showRubyShop, setShowRubyShop] = useState(false);
   const [showMapPicker, setShowMapPicker] = useState(false);
   const [selectedMap, setSelectedMap] = useState<GameMap | null>(null);
+
+  // ── Dungeon state ─────────────────────────────────────────────────────────
+  const [showDungeonEntry, setShowDungeonEntry] = useState(false);
+  const [showDungeonExitOffer, setShowDungeonExitOffer] = useState(false);
+  const [showDungeonDeath, setShowDungeonDeath] = useState(false);
+  const [dungeonDeathGoldKept, setDungeonDeathGoldKept] = useState(0);
+  const [dungeonDeathGoldLost, setDungeonDeathGoldLost] = useState(0);
+  const [showDungeonExitSummary, setShowDungeonExitSummary] = useState(false);
+  const [dungeonExitSummaryData, setDungeonExitSummaryData] = useState<{
+    level: number; gold: number;
+    materials: typeof char.dungeonMaterials;
+    items: typeof char.dungeonItemBag;
+    chests: typeof char.dungeonChestBag;
+    potions: typeof char.dungeonPotionBag;
+  } | null>(null);
   const [explorePressed, setExplorePressed] = useState(false);
   const [exploreBtnW, setExploreBtnW] = useState(260);
 
@@ -1290,8 +1331,115 @@ export default function GameScreen() {
   }, [ahEvents, applyGoldXp, addMaterials, consumeAhEvent, pushToast]);
 
   // ── Scene exploration ─────────────────────────────────────────────────────
+  // ── Dungeon exit helpers ───────────────────────────────────────────────────
+  const handleDungeonExit = useCallback((died: boolean) => {
+    const ch = char;
+    // Snapshot dungeon data BEFORE calling exitDungeon (which clears it)
+    const totalDungeonGold = ch.dungeonGold ?? 0;
+    const snapshotMaterials = [...(ch.dungeonMaterials ?? [])];
+    const snapshotItems = [...(ch.dungeonItemBag ?? [])];
+    const snapshotChests = [...(ch.dungeonChestBag ?? [])];
+    const snapshotPotions = [...(ch.dungeonPotionBag ?? [])];
+    const snapshotLevel = ch.dungeonLevel ?? 0;
+
+    if (died) {
+      const kept = Math.floor(totalDungeonGold * 0.5);
+      const lost = totalDungeonGold - kept;
+      setDungeonDeathGoldKept(kept);
+      setDungeonDeathGoldLost(lost);
+      exitDungeon(true);
+      // exitDungeon applies 50% survival to each item — snapshot for display
+      setShowDungeonDeath(true);
+    } else {
+      setDungeonExitSummaryData({
+        level: snapshotLevel,
+        gold: totalDungeonGold,
+        materials: snapshotMaterials,
+        items: snapshotItems,
+        chests: snapshotChests,
+        potions: snapshotPotions,
+      });
+      exitDungeon(false);
+      setShowDungeonExitSummary(true);
+    }
+  }, [char, exitDungeon]);
+
   const handleScenePress = useCallback(() => {
     if (isInteracting) return;
+
+    // ── DUNGEON MODE explore ─────────────────────────────────────────────
+    if (char.inDungeon) {
+      const baseDuration = Math.floor(2000 + Math.random() * 1000);
+      const duration = Math.max(600, Math.floor(baseDuration / getActiveBuffMultiplier("Exploration")));
+      setCooldownDuration(duration);
+      setIsInteracting(true);
+
+      const eventRoll = Math.random();
+      if (eventRoll < 0.70) {
+        // Gold + XP event (70%)
+        const result = rollDungeonGoldXp(char, char.dungeonLevel ?? 0);
+        applyDungeonXp(result.xp);
+        addDungeonGold(result.gold);
+        addLogEntry({
+          id: `dg-${Date.now()}`, timestamp: Date.now(), type: "gold_xp",
+          summary: `[Dungeon] +${result.gold}g +${result.xp}xp`,
+          goldGained: result.gold, xpGained: result.xp, material: null,
+        });
+        // 5% chance: exit portal offer
+        if (Math.random() < 0.05) {
+          setTimeout(() => setShowDungeonExitOffer(true), 400);
+        }
+        const { leveledUp, newLevel } = incrementDungeonExplore();
+        if (leveledUp) {
+          addLogEntry({
+            id: `dl-${Date.now()}`, timestamp: Date.now(), type: "gold_xp",
+            summary: `[Dungeon] Reached Level ${newLevel}!`,
+            goldGained: 0, xpGained: 0, material: null,
+          });
+        }
+        if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
+        cooldownTimer.current = setTimeout(() => setIsInteracting(false), duration);
+      } else if (eventRoll < 0.80) {
+        // Battle (10%)
+        const npc = buildDungeonNpc(char, char.dungeonLevel ?? 0);
+        battleNpcRef.current = npc;
+        setBattleNpc(npc);
+        incrementDungeonExplore();
+        setShowBattle(true);
+      } else if (eventRoll < 0.90) {
+        // Item chest drop (10%)
+        const mat = rollDungeonGatherMaterial(char.dungeonLevel ?? 0);
+        addDungeonMaterial(mat, 1);
+        addLogEntry({
+          id: `dm-${Date.now()}`, timestamp: Date.now(), type: "gather",
+          summary: `[Dungeon] Found ${mat.rarity} ${mat.type} ×1`,
+          goldGained: 0, xpGained: 0, material: mat,
+        });
+        incrementDungeonExplore();
+        if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
+        cooldownTimer.current = setTimeout(() => setIsInteracting(false), duration);
+      } else {
+        // Gather (10%)
+        const mat = rollDungeonGatherMaterial(char.dungeonLevel ?? 0);
+        addDungeonMaterial(mat, 1);
+        addLogEntry({
+          id: `dg2-${Date.now()}`, timestamp: Date.now(), type: "gather",
+          summary: `[Dungeon] Gathered ${mat.rarity} ${mat.type} ×1`,
+          goldGained: 0, xpGained: 0, material: mat,
+        });
+        const { leveledUp, newLevel } = incrementDungeonExplore();
+        if (leveledUp) {
+          addLogEntry({
+            id: `dl2-${Date.now()}`, timestamp: Date.now(), type: "gold_xp",
+            summary: `[Dungeon] Reached Level ${newLevel}!`,
+            goldGained: 0, xpGained: 0, material: null,
+          });
+        }
+        if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
+        cooldownTimer.current = setTimeout(() => setIsInteracting(false), duration);
+      }
+      return;
+    }
 
     const baseDuration = Math.floor(2850 + Math.random() * 1500);
     const cooldownReduction = getActiveBuffMultiplier("Exploration");
@@ -1402,6 +1550,12 @@ export default function GameScreen() {
     incrementEvents,
     setScene,
     getActiveBuffMultiplier,
+    applyDungeonXp,
+    addDungeonGold,
+    addDungeonMaterial,
+    buildDungeonNpc,
+    incrementDungeonExplore,
+    handleDungeonExit,
   ]);
 
   const handleGatherComplete = useCallback(
@@ -1430,8 +1584,46 @@ export default function GameScreen() {
   );
 
   const handleBattleComplete = useCallback(
-    (victory: boolean, goldReward: number, xpReward: number) => {
+    (victory: boolean, goldReward: number, xpReward: number, remainingHp: number) => {
       setShowBattle(false);
+
+      // ── Dungeon battle ─────────────────────────────────────────────────────
+      if (char.inDungeon) {
+        if (!victory) {
+          // Player died (fled counts as defeat in dungeon)
+          handleDungeonExit(true);
+          return;
+        }
+        if (victory) incrementEnemiesDefeated();
+        // Update HP
+        setDungeonHp(remainingHp);
+        // Apply gold+xp to dungeon/main
+        const npc = battleNpcRef.current;
+        if (npc) {
+          addDungeonGold(npc.goldReward);
+          applyDungeonXp(npc.xpReward);
+          // Roll drop
+          const drop = rollDungeonNpcDrop(npc, char.dungeonLevel ?? 0);
+          if (drop) {
+            if (drop.type === "material") {
+              addDungeonMaterial(drop.material, drop.count);
+            } else if (drop.type === "chest") {
+              addDungeonChest(drop.chest);
+            }
+          }
+          addLogEntry({
+            id: `db-${Date.now()}`, timestamp: Date.now(), type: "battle",
+            summary: `[Dungeon] Defeated ${npc.name} +${npc.goldReward}g +${npc.xpReward}xp`,
+            goldGained: npc.goldReward, xpGained: npc.xpReward,
+            npcRarity: npc.rarity, npcVersion: npc.version, victory: true,
+            material: null,
+          });
+        }
+        if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
+        cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
+        return;
+      }
+
       if (victory) incrementEnemiesDefeated();
       let battleResult = null as null | ReturnType<typeof applyGoldXp>;
       if (victory && (goldReward > 0 || xpReward > 0)) {
@@ -1531,7 +1723,7 @@ export default function GameScreen() {
         cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
       }
     },
-    [applyGoldXp, addLogEntry],
+    [applyGoldXp, addLogEntry, char, handleDungeonExit, incrementEnemiesDefeated, setDungeonHp, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonChest, addDungeonPotion, rollDungeonNpcDrop],
   );
 
   const handleCollectBattleDrops = useCallback(
@@ -1875,6 +2067,18 @@ export default function GameScreen() {
         </View>
       </ScrollView>
 
+      {/* ── Dungeon HUD (visible when in dungeon) ────────────────────────── */}
+      {char.inDungeon && (
+        <DungeonHUD
+          currentHp={char.dungeonCurrentHp ?? 0}
+          maxHp={getDungeonMaxHp(char)}
+          dungeonLevel={char.dungeonLevel ?? 0}
+          dungeonGold={char.dungeonGold ?? 0}
+          exploreCount={char.dungeonExploreCount ?? 0}
+          onExitPress={() => handleDungeonExit(false)}
+        />
+      )}
+
       {/* ── Fixed scene art + explore + potion picker ─────────────────────── */}
       <View style={styles.bottomFixed}>
         <View style={styles.sceneWrapFixed}>
@@ -1942,16 +2146,37 @@ export default function GameScreen() {
         }
       />
 
+      {/* ── Dungeon Entry Button (shown when not in dungeon, above tab bar) ── */}
+      {!char.inDungeon && (
+        <Pressable
+          style={({pressed}) => [{
+            marginHorizontal: 14, marginBottom: 4, marginTop: 2,
+            paddingVertical: 10, borderRadius: 12, alignItems: "center",
+            backgroundColor: pressed ? "#3B0764" : "#1E0A3C",
+            borderWidth: 1, borderColor: "#6D28D9" + "88",
+          }]}
+          onPress={() => setShowDungeonEntry(true)}
+          hitSlop={4}
+        >
+          <Text style={{ fontSize: 13, fontFamily: "Inter_700Bold", color: "#A78BFA", letterSpacing: 0.5 }}>
+            ⚔ Enter Infinite Dungeon
+          </Text>
+          <Text style={{ fontSize: 10, fontFamily: "Inter_400Regular", color: "#7C3AED" + "CC", marginTop: 1 }}>
+            {char.gold >= DUNGEON_ENTRY_COST ? `50,000 🪙 entry fee` : `Need ${(DUNGEON_ENTRY_COST - char.gold).toLocaleString()} more gold`}
+          </Text>
+        </Pressable>
+      )}
+
       {/* ── Bottom tab bar ───────────────────────────────────────────────── */}
       <BottomTabBar
-        onPressAH={() => setShowAuction(true)}
-        onPressInventory={() => {
+        onPressAH={char.inDungeon ? () => {} : () => setShowAuction(true)}
+        onPressInventory={char.inDungeon ? () => {} : () => {
           setStatsDefaultTab("inventory");
           setShowStats(true);
         }}
         onPressChat={() => setShowChat(true)}
-        onPressCraft={() => setShowCrafting(true)}
-        onPressMaps={() => setShowMapPicker(true)}
+        onPressCraft={char.inDungeon ? () => {} : () => setShowCrafting(true)}
+        onPressMaps={char.inDungeon ? () => {} : () => setShowMapPicker(true)}
         unreadCount={unreadCount}
         bottomPad={bottomPad}
       />
@@ -2353,24 +2578,76 @@ export default function GameScreen() {
         npc={battleNpc}
         playerStats={getEffectiveStats(char)}
         playerLevel={char.level}
-        healingPotions={char.potionBag
-          .filter((p) => p.type === "Heal")
-          .map((p) => ({
-            id: p.id,
-            rarity: p.rarity,
-            tier: p.tier,
-            effectPercent: p.effectPercent,
-          }))}
+        startingHp={char.inDungeon ? (char.dungeonCurrentHp ?? undefined) : undefined}
+        healingPotions={[
+          ...char.potionBag.filter((p) => p.type === "Heal"),
+          ...(char.inDungeon ? (char.dungeonPotionBag ?? []).filter((p) => p.type === "Heal") : []),
+        ].map((p) => ({
+          id: p.id,
+          rarity: p.rarity,
+          tier: p.tier,
+          effectPercent: p.effectPercent,
+        }))}
         onHeal={(id) => {
-          const potion = char.potionBag.find((p) => p.id === id);
-          if (!potion || potion.type !== "Heal") return 0;
           const maxHp = Math.max(1, Math.floor(getEffectiveStats(char).health * 10));
-          const restored = Math.floor((maxHp * potion.effectPercent) / 100);
-          consumePotion(potion);
-          return restored;
+          // Check main potionBag first
+          let potion = char.potionBag.find((p) => p.id === id && p.type === "Heal");
+          if (potion) {
+            const restored = Math.floor((maxHp * potion.effectPercent) / 100);
+            consumePotion(potion);
+            return restored;
+          }
+          // Check dungeon potionBag
+          if (char.inDungeon) {
+            potion = (char.dungeonPotionBag ?? []).find((p) => p.id === id && p.type === "Heal");
+            if (potion) {
+              const restored = Math.floor((maxHp * potion.effectPercent) / 100);
+              consumeDungeonPotion(potion);
+              return restored;
+            }
+          }
+          return 0;
         }}
         onComplete={handleBattleComplete}
       />
+
+      {/* ── Dungeon modals ────────────────────────────────────────────────── */}
+      <DungeonEntryModal
+        visible={showDungeonEntry}
+        gold={char.gold}
+        onConfirm={() => { enterDungeon(); }}
+        onClose={() => setShowDungeonEntry(false)}
+      />
+      <DungeonExitOfferModal
+        visible={showDungeonExitOffer}
+        dungeonLevel={char.dungeonLevel ?? 0}
+        dungeonGold={char.dungeonGold ?? 0}
+        onStay={() => setShowDungeonExitOffer(false)}
+        onExit={() => { setShowDungeonExitOffer(false); handleDungeonExit(false); }}
+      />
+      <DungeonDeathModal
+        visible={showDungeonDeath}
+        dungeonLevel={char.dungeonLevel ?? 0}
+        goldKept={dungeonDeathGoldKept}
+        goldLost={dungeonDeathGoldLost}
+        survivingMaterials={char.dungeonMaterials ?? []}
+        survivingItems={char.dungeonItemBag ?? []}
+        survivingChests={char.dungeonChestBag ?? []}
+        survivingPotions={char.dungeonPotionBag ?? []}
+        onClose={() => setShowDungeonDeath(false)}
+      />
+      {dungeonExitSummaryData && (
+        <DungeonExitSummaryModal
+          visible={showDungeonExitSummary}
+          dungeonLevel={dungeonExitSummaryData.level}
+          dungeonGold={dungeonExitSummaryData.gold}
+          materials={dungeonExitSummaryData.materials}
+          items={dungeonExitSummaryData.items}
+          chests={dungeonExitSummaryData.chests}
+          potions={dungeonExitSummaryData.potions}
+          onClose={() => { setShowDungeonExitSummary(false); setDungeonExitSummaryData(null); }}
+        />
+      )}
       <BattleDropModal
         visible={showBattleDrops}
         npcName={battleDropNpcName}

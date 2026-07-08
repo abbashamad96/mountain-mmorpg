@@ -1,0 +1,172 @@
+import React from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import Colors from "@/constants/colors";
+
+interface DungeonHUDProps {
+  currentHp: number;
+  maxHp: number;
+  dungeonLevel: number;
+  dungeonGold: number;
+  exploreCount: number;
+  onExitPress: () => void;
+}
+
+export function DungeonHUD({
+  currentHp,
+  maxHp,
+  dungeonLevel,
+  dungeonGold,
+  exploreCount,
+  onExitPress,
+}: DungeonHUDProps) {
+  const pct = maxHp > 0 ? Math.max(0, Math.min(1, currentHp / maxHp)) : 0;
+  const hpColor =
+    pct > 0.5 ? "#22C55E" : pct > 0.25 ? "#F59E0B" : "#EF4444";
+
+  const exploresLeft = 10 - (exploreCount % 10);
+
+  return (
+    <View style={ss.container}>
+      <LinearGradient
+        colors={["#1a0a2e", "#0d0617"]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0, y: 1 }}
+        style={ss.card}
+      >
+        {/* Dungeon Level + explores to next level */}
+        <View style={ss.topRow}>
+          <View style={ss.levelBadge}>
+            <Text style={ss.levelText}>DUNGEON LV {dungeonLevel}</Text>
+          </View>
+          <Text style={ss.nextLvl}>Next in {exploresLeft} explores</Text>
+          <Pressable style={ss.exitBtn} onPress={onExitPress} hitSlop={6}>
+            <Text style={ss.exitText}>EXIT ↩</Text>
+          </Pressable>
+        </View>
+
+        {/* HP Bar */}
+        <View style={ss.hpRow}>
+          <Text style={ss.hpLabel}>HP</Text>
+          <View style={ss.barTrack}>
+            <View
+              style={[
+                ss.barFill,
+                { width: `${pct * 100}%` as any, backgroundColor: hpColor },
+              ]}
+            />
+          </View>
+          <Text style={[ss.hpText, { color: hpColor }]}>
+            {currentHp}/{maxHp}
+          </Text>
+        </View>
+
+        {/* Dungeon Gold */}
+        <View style={ss.goldRow}>
+          <Text style={ss.goldIcon}>🪙</Text>
+          <Text style={ss.goldText}>{dungeonGold.toLocaleString()}</Text>
+          <Text style={ss.goldLabel}> dungeon gold</Text>
+        </View>
+      </LinearGradient>
+    </View>
+  );
+}
+
+const ss = StyleSheet.create({
+  container: {
+    paddingHorizontal: 14,
+    paddingTop: 4,
+    paddingBottom: 2,
+  },
+  card: {
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#6D28D9" + "88",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 6,
+  },
+  topRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  levelBadge: {
+    backgroundColor: "#6D28D9" + "33",
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: "#6D28D9" + "88",
+  },
+  levelText: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    color: "#A78BFA",
+    letterSpacing: 0.5,
+  },
+  nextLvl: {
+    flex: 1,
+    fontSize: 10,
+    fontFamily: "Inter_400Regular",
+    color: Colors.game.textDim,
+  },
+  exitBtn: {
+    backgroundColor: "#EF4444" + "22",
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: "#EF4444" + "88",
+  },
+  exitText: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    color: "#EF4444",
+    letterSpacing: 0.3,
+  },
+  hpRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  hpLabel: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    color: Colors.game.textDim,
+    width: 18,
+  },
+  barTrack: {
+    flex: 1,
+    height: 8,
+    backgroundColor: Colors.game.surface,
+    borderRadius: 4,
+    overflow: "hidden",
+  },
+  barFill: {
+    height: "100%",
+    borderRadius: 4,
+  },
+  hpText: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    minWidth: 60,
+    textAlign: "right",
+  },
+  goldRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  goldIcon: { fontSize: 12 },
+  goldText: {
+    fontSize: 12,
+    fontFamily: "Inter_700Bold",
+    color: Colors.game.gold,
+    marginLeft: 3,
+  },
+  goldLabel: {
+    fontSize: 10,
+    fontFamily: "Inter_400Regular",
+    color: Colors.game.textDim,
+  },
+});

@@ -121,7 +121,9 @@ interface BattleModalProps {
   playerLevel: number;
   healingPotions: { rarity: string; tier: number; effectPercent: number; id: string }[];
   onHeal: (potionId: string) => number; // returns HP restored
-  onComplete: (victory: boolean, goldReward: number, xpReward: number) => void;
+  onComplete: (victory: boolean, goldReward: number, xpReward: number, remainingHp: number) => void;
+  /** If set, the player starts at this HP instead of full max HP (used in dungeon mode). */
+  startingHp?: number;
 }
 
 type BattlePhase = "intro" | "fighting" | "player_turn" | "heal_picker" | "victory" | "defeat" | "fled";
@@ -132,7 +134,7 @@ function calcBlock(def: number) { return def / (def + 15000) * 100; }
 function rolled(base: number)   { return Math.max(1, Math.round(base * (0.9 + Math.random() * 0.2))); }
 
 // ─── Component ────────────────────────────────────────────────────────────────
-export function BattleModal({ visible, npc, playerStats, playerLevel, healingPotions, onHeal, onComplete }: BattleModalProps) {
+export function BattleModal({ visible, npc, playerStats, playerLevel, healingPotions, onHeal, onComplete, startingHp }: BattleModalProps) {
   const [phase, setPhase]       = useState<BattlePhase>("intro");
   const [playerHp, setPlayerHp] = useState(0);
   const [npcHp, setNpcHp]       = useState(0);
@@ -289,7 +291,7 @@ export function BattleModal({ visible, npc, playerStats, playerLevel, healingPot
       Animated.timing(scaleAnim, { toValue: 0.88, duration: 220, useNativeDriver: true }),
     ]).start(() => {
       const n = npcRef.current;
-      onComplete(victory, victory && n ? n.goldReward : 0, victory && n ? n.xpReward : 0);
+      onComplete(victory, victory && n ? n.goldReward : 0, victory && n ? n.xpReward : 0, playerHpRef.current);
     });
   }
 
@@ -299,14 +301,15 @@ export function BattleModal({ visible, npc, playerStats, playerLevel, healingPot
       clearPending();
       stopPulse();
       const maxHp = Math.max(1, Math.floor(playerStatsRef.current.health * 10));
-      playerHpRef.current = maxHp;
+      const initHp = startingHp !== undefined ? Math.max(1, Math.min(startingHp, maxHp)) : maxHp;
+      playerHpRef.current = initHp;
       npcHpRef.current    = npc.hp;
       // Both start with their first action cost — whoever is lower goes first
       playerTimeline.current = actionCost(playerStatsRef.current.speed);
       npcTimeline.current    = actionCost(npc.spd);
       phaseRef.current = "intro";
       setPhase("intro");
-      setPlayerHp(maxHp);
+      setPlayerHp(initHp);
       setNpcHp(npc.hp);
       setLog([]);
       setBarPct(0);

@@ -160,6 +160,17 @@ export interface Character {
   energyLimitExtender: number;
   sweepCharges: number;
   sweepChargesLastRegen: number;
+  // ── Infinite Dungeon ──
+  inDungeon: boolean;
+  lastMapBeforeEntry: MapId;
+  dungeonLevel: number;
+  dungeonExploreCount: number;
+  dungeonCurrentHp: number;
+  dungeonGold: number;
+  dungeonMaterials: MaterialEntry[];
+  dungeonItemBag: GameItem[];
+  dungeonChestBag: ItemChest[];
+  dungeonPotionBag: Potion[];
 }
 
 export function getEffectiveStats(char: Character): CharacterStats {
@@ -705,6 +716,16 @@ const defaultCharacter: Character = {
   energyLimitExtender: 0,
   sweepCharges: SWEEP_MAX_CHARGES,
   sweepChargesLastRegen: 0,
+  inDungeon: false,
+  lastMapBeforeEntry: "m1" as MapId,
+  dungeonLevel: 0,
+  dungeonExploreCount: 0,
+  dungeonCurrentHp: 0,
+  dungeonGold: 0,
+  dungeonMaterials: [],
+  dungeonItemBag: [],
+  dungeonChestBag: [],
+  dungeonPotionBag: [],
 };
 
 const defaultGameState: GameState = {
@@ -759,6 +780,18 @@ interface GameContextType {
   purchaseEnergyWithRubies: () => boolean;
   purchaseEnergyLimitExtender: () => boolean;
   convertRubyShards: () => { success: boolean; rubiesGained: number; shardsConsumed: number };
+  // ── Infinite Dungeon ──
+  enterDungeon: () => { ok: boolean; reason?: string };
+  exitDungeon: (died: boolean) => void;
+  setDungeonHp: (hp: number) => void;
+  addDungeonGold: (amount: number) => void;
+  applyDungeonXp: (xp: number) => { actualXp: number; xpBonus: number };
+  addDungeonMaterial: (material: Material, count: number) => void;
+  addDungeonItem: (item: GameItem) => void;
+  addDungeonChest: (chest: ItemChest) => void;
+  addDungeonPotion: (potion: Potion) => void;
+  consumeDungeonPotion: (potion: Potion) => void;
+  incrementDungeonExplore: () => { leveledUp: boolean; newLevel: number };
 }
 
 const GameContext = createContext<GameContextType | null>(null);
@@ -800,6 +833,16 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           energyLimitExtender: saved.character?.energyLimitExtender ?? 0,
           sweepCharges: saved.character?.sweepCharges ?? SWEEP_MAX_CHARGES,
           sweepChargesLastRegen: saved.character?.sweepChargesLastRegen ?? 0,
+          inDungeon: saved.character?.inDungeon ?? false,
+          lastMapBeforeEntry: saved.character?.lastMapBeforeEntry ?? "m1",
+          dungeonLevel: saved.character?.dungeonLevel ?? 0,
+          dungeonExploreCount: saved.character?.dungeonExploreCount ?? 0,
+          dungeonCurrentHp: saved.character?.dungeonCurrentHp ?? 0,
+          dungeonGold: saved.character?.dungeonGold ?? 0,
+          dungeonMaterials: saved.character?.dungeonMaterials ?? [],
+          dungeonItemBag: saved.character?.dungeonItemBag ?? [],
+          dungeonChestBag: saved.character?.dungeonChestBag ?? [],
+          dungeonPotionBag: saved.character?.dungeonPotionBag ?? [],
         };
         // Apply offline energy regen
         const now = Date.now();
@@ -1358,6 +1401,229 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     return { success: true, rubiesGained, shardsConsumed };
   }, []);
 
+  // ── Infinite Dungeon Actions ──────────────────────────────────────────────
+
+  const enterDungeon = useCallback((): { ok: boolean; reason?: string } => {
+    const char = stateRef.current.character;
+    if (char.inDungeon) return { ok: false, reason: "Already in dungeon" };
+    if (char.gold < 50000) return { ok: false, reason: "Need 50,000 gold to enter" };
+    const maxHp = Math.max(1, Math.floor(getEffectiveStats(char).health * 10));
+    setGameState((prev) => {
+      const next = {
+        ...prev,
+        character: {
+          ...prev.character,
+          gold: prev.character.gold - 50000,
+          inDungeon: true,
+          lastMapBeforeEntry: prev.currentMap as MapId,
+          dungeonLevel: 0,
+          dungeonExploreCount: 0,
+          dungeonCurrentHp: maxHp,
+          dungeonGold: 0,
+          dungeonMaterials: [],
+          dungeonItemBag: [],
+          dungeonChestBag: [],
+          dungeonPotionBag: [],
+        },
+      };
+      stateRef.current = next;
+      return next;
+    });
+    return { ok: true };
+  }, []);
+
+  const exitDungeon = useCallback((died: boolean): void => {
+    setGameState((prev) => {
+      const char = prev.character;
+      let newGold = char.gold;
+      let newMaterials = [...char.materials];
+      let newItemBag = [...char.itemBag];
+      let newChestBag = [...char.chestBag];
+      let newPotionBag = [...char.potionBag];
+
+      if (died) {
+        // Death penalty: add dungeon gold * 0.5 back to main
+        newGold += Math.floor((char.dungeonGold ?? 0) * 0.5);
+        // Materials: floor(count/2) + optional extra if odd
+        for (const entry of (char.dungeonMaterials ?? [])) {
+          const loseBase = Math.floor(entry.count / 2);
+          const oddUnit = entry.count % 2;
+          const loseExtra = oddUnit > 0 && Math.random() < 0.5 ? 1 : 0;
+          const survived = entry.count - loseBase - loseExtra;
+          if (survived > 0) {
+            const key = entry.key;
+            const idx = newMaterials.findIndex(e => e.key === key);
+            if (idx >= 0) {
+              newMaterials[idx] = { ...newMaterials[idx], count: newMaterials[idx].count + survived };
+            } else {
+              newMaterials.push({ ...entry, count: survived });
+            }
+          }
+        }
+        // Items: each 50% chance to survive
+        for (const item of (char.dungeonItemBag ?? [])) {
+          if (Math.random() >= 0.5) newItemBag.push(item);
+        }
+        // Chests: each 50% chance to survive
+        for (const chest of (char.dungeonChestBag ?? [])) {
+          if (Math.random() >= 0.5) newChestBag.push(chest);
+        }
+        // Potions: each 50% chance to survive
+        for (const potion of (char.dungeonPotionBag ?? [])) {
+          if (Math.random() >= 0.5) newPotionBag.push(potion);
+        }
+      } else {
+        // Normal exit: transfer all dungeon items to main
+        newGold += char.dungeonGold ?? 0;
+        for (const entry of (char.dungeonMaterials ?? [])) {
+          const key = entry.key;
+          const idx = newMaterials.findIndex(e => e.key === key);
+          if (idx >= 0) {
+            newMaterials[idx] = { ...newMaterials[idx], count: newMaterials[idx].count + entry.count };
+          } else {
+            newMaterials.push(entry);
+          }
+        }
+        newItemBag = [...newItemBag, ...(char.dungeonItemBag ?? [])];
+        newChestBag = [...newChestBag, ...(char.dungeonChestBag ?? [])];
+        newPotionBag = [...newPotionBag, ...(char.dungeonPotionBag ?? [])];
+      }
+
+      const next = {
+        ...prev,
+        currentMap: char.lastMapBeforeEntry ?? prev.currentMap,
+        character: {
+          ...char,
+          gold: newGold,
+          materials: newMaterials,
+          itemBag: newItemBag,
+          chestBag: newChestBag,
+          potionBag: newPotionBag,
+          inDungeon: false,
+          dungeonLevel: 0,
+          dungeonExploreCount: 0,
+          dungeonCurrentHp: 0,
+          dungeonGold: 0,
+          dungeonMaterials: [],
+          dungeonItemBag: [],
+          dungeonChestBag: [],
+          dungeonPotionBag: [],
+        },
+      };
+      stateRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const setDungeonHp = useCallback((hp: number): void => {
+    setGameState((prev) => {
+      const next = {
+        ...prev,
+        character: { ...prev.character, dungeonCurrentHp: Math.max(0, hp) },
+      };
+      stateRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const addDungeonGold = useCallback((amount: number): void => {
+    if (amount <= 0) return;
+    setGameState((prev) => {
+      const next = {
+        ...prev,
+        character: { ...prev.character, dungeonGold: (prev.character.dungeonGold ?? 0) + amount },
+      };
+      stateRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const applyDungeonXp = useCallback((xp: number): { actualXp: number; xpBonus: number } => {
+    const result = applyXpGold(stateRef.current.character, xp, 0);
+    setGameState((prev) => {
+      const next = { ...prev, character: result.updatedChar };
+      stateRef.current = next;
+      return next;
+    });
+    return { actualXp: result.actualXp, xpBonus: result.xpBonus };
+  }, []);
+
+  const addDungeonMaterial = useCallback((material: Material, count: number): void => {
+    if (count <= 0) return;
+    setGameState((prev) => {
+      const key = `${material.type}|${material.rarity}|${material.version}`;
+      const existing = [...(prev.character.dungeonMaterials ?? [])];
+      const idx = existing.findIndex(e => e.key === key);
+      if (idx >= 0) {
+        existing[idx] = { ...existing[idx], count: existing[idx].count + count };
+      } else {
+        existing.push({ key, material, count });
+      }
+      return { ...prev, character: { ...prev.character, dungeonMaterials: existing } };
+    });
+  }, []);
+
+  const addDungeonItem = useCallback((item: GameItem): void => {
+    setGameState((prev) => ({
+      ...prev,
+      character: { ...prev.character, dungeonItemBag: [...(prev.character.dungeonItemBag ?? []), item] },
+    }));
+  }, []);
+
+  const addDungeonChest = useCallback((chest: ItemChest): void => {
+    setGameState((prev) => ({
+      ...prev,
+      character: { ...prev.character, dungeonChestBag: [...(prev.character.dungeonChestBag ?? []), chest] },
+    }));
+  }, []);
+
+  const addDungeonPotion = useCallback((potion: Potion): void => {
+    setGameState((prev) => ({
+      ...prev,
+      character: { ...prev.character, dungeonPotionBag: [...(prev.character.dungeonPotionBag ?? []), potion] },
+    }));
+  }, []);
+
+  const consumeDungeonPotion = useCallback((potion: Potion): void => {
+    setGameState((prev) => ({
+      ...prev,
+      character: {
+        ...prev.character,
+        dungeonPotionBag: (prev.character.dungeonPotionBag ?? []).filter(p => p.id !== potion.id),
+      },
+    }));
+  }, []);
+
+  const incrementDungeonExplore = useCallback((): { leveledUp: boolean; newLevel: number } => {
+    let leveledUp = false;
+    let newLevel = 0;
+    setGameState((prev) => {
+      const char = prev.character;
+      const newCount = (char.dungeonExploreCount ?? 0) + 1;
+      const curLevel = char.dungeonLevel ?? 0;
+      const didLevel = newCount % 10 === 0 && newCount > 0;
+      const nextLevel = didLevel ? curLevel + 1 : curLevel;
+      leveledUp = didLevel;
+      newLevel = nextLevel;
+      // HP regen: +0.5% of maxHp per explore
+      const maxHp = Math.max(1, Math.floor(getEffectiveStats(char).health * 10));
+      const regenAmt = Math.max(1, Math.round(maxHp * 0.005));
+      const newHp = Math.min(maxHp, (char.dungeonCurrentHp ?? 0) + regenAmt);
+      const next = {
+        ...prev,
+        character: {
+          ...char,
+          dungeonExploreCount: newCount,
+          dungeonLevel: nextLevel,
+          dungeonCurrentHp: newHp,
+        },
+      };
+      stateRef.current = next;
+      return next;
+    });
+    return { leveledUp, newLevel };
+  }, []);
+
   const loadState = useCallback((state: Partial<GameState>) => {
     if (!state) return;
     const saved = state as GameState;
@@ -1381,6 +1647,16 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       energyLimitExtender: saved.character?.energyLimitExtender ?? 0,
       sweepCharges: saved.character?.sweepCharges ?? SWEEP_MAX_CHARGES,
       sweepChargesLastRegen: saved.character?.sweepChargesLastRegen ?? 0,
+      inDungeon: saved.character?.inDungeon ?? false,
+      lastMapBeforeEntry: saved.character?.lastMapBeforeEntry ?? "m1",
+      dungeonLevel: saved.character?.dungeonLevel ?? 0,
+      dungeonExploreCount: saved.character?.dungeonExploreCount ?? 0,
+      dungeonCurrentHp: saved.character?.dungeonCurrentHp ?? 0,
+      dungeonGold: saved.character?.dungeonGold ?? 0,
+      dungeonMaterials: saved.character?.dungeonMaterials ?? [],
+      dungeonItemBag: saved.character?.dungeonItemBag ?? [],
+      dungeonChestBag: saved.character?.dungeonChestBag ?? [],
+      dungeonPotionBag: saved.character?.dungeonPotionBag ?? [],
     };
     didLoadRef.current = true;
     setGameState({ ...defaultGameState, ...saved, character: char });
@@ -1394,7 +1670,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <GameContext.Provider
-      value={{ gameState, setScene, setCurrentMap, applyGoldXp, addMaterials, addMaterialCount, removeMaterial, allocateStat, addLogEntry, incrementEvents, incrementEnemiesDefeated, loadState, resetGameState, equipItem, unequipItem, addItemToBag, removeItemFromBag, addChestToBag, removeChestFromBag, addPotionToBag, removePotionFromBag, consumePotion, getActiveBuffMultiplier, addToolToBag, removeToolFromBag, equipGatheringTool, unequipGatheringTool, craftItem, salvageItem, sellItemToNpc, startCraftingJob, collectCraftBatch, regenCraftingEnergy, checkCraftingJobs, useSweepCharge, purchaseEnergyWithRubies, purchaseEnergyLimitExtender, convertRubyShards }}
+      value={{ gameState, setScene, setCurrentMap, applyGoldXp, addMaterials, addMaterialCount, removeMaterial, allocateStat, addLogEntry, incrementEvents, incrementEnemiesDefeated, loadState, resetGameState, equipItem, unequipItem, addItemToBag, removeItemFromBag, addChestToBag, removeChestFromBag, addPotionToBag, removePotionFromBag, consumePotion, getActiveBuffMultiplier, addToolToBag, removeToolFromBag, equipGatheringTool, unequipGatheringTool, craftItem, salvageItem, sellItemToNpc, startCraftingJob, collectCraftBatch, regenCraftingEnergy, checkCraftingJobs, useSweepCharge, purchaseEnergyWithRubies, purchaseEnergyLimitExtender, convertRubyShards, enterDungeon, exitDungeon, setDungeonHp, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonItem, addDungeonChest, addDungeonPotion, consumeDungeonPotion, incrementDungeonExplore }}
     >
       {children}
     </GameContext.Provider>
