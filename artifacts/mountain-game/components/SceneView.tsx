@@ -163,13 +163,23 @@ const MAP_LOCATION: Record<MapId, { label: string; subtitle: string }> = {
   },
 };
 
+const DUNGEON_SUBTITLES = [
+  "Twisting corridors echo with the screams of those who came before.",
+  "Ancient runes pulse with malevolent energy in the suffocating dark.",
+  "Something breathes in the shadows — it knows you are here.",
+  "The deeper you go, the heavier the silence becomes.",
+  "Bones litter the floor. Wealth beyond measure lies just ahead.",
+];
+
 interface SceneViewProps {
   scene: SceneType;
   artIndex: number;
   mapId: MapId;
+  isDungeon?: boolean;
+  dungeonLevel?: number;
 }
 
-export function SceneView({ scene, artIndex, mapId }: SceneViewProps) {
+export function SceneView({ scene, artIndex, mapId, isDungeon = false, dungeonLevel = 0 }: SceneViewProps) {
   const fadeAnim = useRef(new RNAnimated.Value(1)).current;
   const prevArtIndex = useRef(artIndex);
 
@@ -188,11 +198,16 @@ export function SceneView({ scene, artIndex, mapId }: SceneViewProps) {
   const bgImage = bgPool[artIndex % bgPool.length];
   const location = MAP_LOCATION[mapId];
 
+  const dungeonSubtitle = DUNGEON_SUBTITLES[dungeonLevel % DUNGEON_SUBTITLES.length];
+
+  const frameColors: [string, string] = isDungeon
+    ? ["#5a0080", "#1a0030"]
+    : [Colors.game.gold, Colors.game.goldDeep];
+
   return (
-    <View style={styles.wrapper}>
-      {/* Gold frame */}
+    <View style={[styles.wrapper, isDungeon && styles.wrapperDungeon]}>
       <LinearGradient
-        colors={[Colors.game.gold, Colors.game.goldDeep]}
+        colors={frameColors}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.frame}
@@ -206,6 +221,11 @@ export function SceneView({ scene, artIndex, mapId }: SceneViewProps) {
               <View style={[StyleSheet.absoluteFill, { backgroundColor: SCENE_TINT[scene] }]} />
             )}
 
+            {/* Extra dungeon darkness overlay */}
+            {isDungeon && (
+              <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(20,0,40,0.35)" }]} />
+            )}
+
             {/* Cinematic vignette */}
             <LinearGradient
               colors={["rgba(8,4,12,0.55)", "rgba(8,4,12,0)", "rgba(8,4,12,0.85)"]}
@@ -216,11 +236,25 @@ export function SceneView({ scene, artIndex, mapId }: SceneViewProps) {
 
             {/* Scene label — top-left banner */}
             <View style={styles.labelArea} pointerEvents="none">
-              <View style={styles.labelBadge}>
-                <Ionicons name="location" size={11} color={Colors.game.goldLight} />
-                <Text style={styles.labelText}>{location.label}</Text>
-              </View>
-              <Text style={styles.subtitleText}>{location.subtitle}</Text>
+              {isDungeon ? (
+                <>
+                  <View style={[styles.labelBadge, styles.labelBadgeDungeon]}>
+                    <Ionicons name="skull" size={11} color="#d080ff" />
+                    <Text style={[styles.labelText, styles.labelTextDungeon]}>
+                      Infinite Dungeon — Depth {dungeonLevel}
+                    </Text>
+                  </View>
+                  <Text style={styles.subtitleText}>{dungeonSubtitle}</Text>
+                </>
+              ) : (
+                <>
+                  <View style={styles.labelBadge}>
+                    <Ionicons name="location" size={11} color={Colors.game.goldLight} />
+                    <Text style={styles.labelText}>{location.label}</Text>
+                  </View>
+                  <Text style={styles.subtitleText}>{location.subtitle}</Text>
+                </>
+              )}
             </View>
           </View>
         </RNAnimated.View>
@@ -238,6 +272,11 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     width: "100%",
     height: 200,
+  },
+  wrapperDungeon: {
+    shadowColor: "#9000cc",
+    shadowOpacity: 0.5,
+    shadowRadius: 18,
   },
   frame: {
     borderRadius: 20,
@@ -275,9 +314,16 @@ const styles = StyleSheet.create({
     borderColor: Colors.game.gold,
     marginBottom: 5,
   },
+  labelBadgeDungeon: {
+    borderColor: "#9000cc",
+    backgroundColor: "rgba(20,0,40,0.85)",
+  },
   labelText: {
     fontSize: 11, fontFamily: "Inter_700Bold",
     color: Colors.game.goldLight, letterSpacing: 1.2, textTransform: "uppercase",
+  },
+  labelTextDungeon: {
+    color: "#d080ff",
   },
   subtitleText: {
     fontSize: 12, fontFamily: "Inter_400Regular",

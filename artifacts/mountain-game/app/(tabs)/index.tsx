@@ -1890,13 +1890,18 @@ export default function GameScreen() {
     >
       {/* ── Character header card ─────────────────────────────────────────── */}
       <LinearGradient
-        colors={[
-          Colors.game.surfaceHi,
-          Colors.game.backgroundDeep ?? Colors.game.background,
-        ]}
+        colors={
+          char.inDungeon
+            ? (["rgba(45,0,65,0.98)", "rgba(15,0,35,0.99)"] as [string, string])
+            : ([Colors.game.surfaceHi, Colors.game.backgroundDeep ?? Colors.game.background] as [string, string])
+        }
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
-        style={[styles.characterCard, { paddingTop: topPad }]}
+        style={[
+          styles.characterCard,
+          { paddingTop: topPad },
+          char.inDungeon && styles.characterCardDungeon,
+        ]}
       >
         <View style={styles.charRow}>
           {/* Avatar circle — tap to open profile */}
@@ -2091,7 +2096,13 @@ export default function GameScreen() {
       {/* ── Fixed scene art + explore + potion picker ─────────────────────── */}
       <View style={styles.bottomFixed}>
         <View style={styles.sceneWrapFixed}>
-          <SceneView scene={gameState.currentScene} artIndex={artIndex} mapId={gameState.currentMap} />
+          <SceneView
+            scene={char.inDungeon ? "dungeon" : gameState.currentScene}
+            artIndex={artIndex}
+            mapId={gameState.currentMap}
+            isDungeon={char.inDungeon}
+            dungeonLevel={char.dungeonLevel ?? 0}
+          />
         </View>
         <View
           style={[
@@ -2703,6 +2714,9 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: Colors.game.gold + "55",
+  },
+  characterCardDungeon: {
+    borderBottomColor: "#9000cc88",
   },
   charRow: { flexDirection: "row", alignItems: "center", gap: 12 },
 
