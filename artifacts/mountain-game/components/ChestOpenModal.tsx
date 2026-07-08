@@ -30,6 +30,8 @@ import {
   TOOL_MATERIAL_MAP,
   TOOL_RARITY_COLORS,
 } from "@/lib/tools";
+import { BuyOrder } from "@/context/MultiplayerContext";
+import { QuickSellControl } from "./QuickSellControl";
 import { ChestImage } from "./ChestImage";
 import { DropCard } from "./DropCard";
 import { ItemImage } from "./ItemImage";
@@ -51,6 +53,9 @@ interface ChestOpenModalProps {
   onSalvageItem?: (item: GameItem) => void;
   onSellItemToNpc?: (item: GameItem) => void;
   onConsumePotion?: (potion: Potion) => void;
+  /** Quick-sell the chest itself to the best matching buy order. Only safe when the
+   * chest is already confirmed in the player's chestBag (i.e. not an unclaimed drop). */
+  onQuickSellChest?: (order: BuyOrder) => void;
 }
 
 const OPEN_MESSAGES: Record<string, string> = {
@@ -66,7 +71,7 @@ const OPEN_MESSAGES: Record<string, string> = {
 
 // ─── Component ──────────────────────────────────────────────────────────────
 
-export function ChestOpenModal({ chest, onClaim, onClose, onSellOnAh, onSellRevealedOnAh, playerLevel = 1, onEquipItem, onSalvageItem, onSellItemToNpc, onConsumePotion }: ChestOpenModalProps) {
+export function ChestOpenModal({ chest, onClaim, onClose, onSellOnAh, onSellRevealedOnAh, playerLevel = 1, onEquipItem, onSalvageItem, onSellItemToNpc, onConsumePotion, onQuickSellChest }: ChestOpenModalProps) {
   const [phase, setPhase] = useState<"idle" | "opening" | "revealed">("idle");
   const [revealedDrop, setRevealedDrop] = useState<FullChestDrop | null>(null);
   const [salvagePreview, setSalvagePreview] = useState<{ result: ReturnType<typeof rollSalvageYield>; xp: number } | null>(null);
@@ -179,6 +184,13 @@ export function ChestOpenModal({ chest, onClaim, onClose, onSellOnAh, onSellReve
                       <Pressable style={styles.ahCardBtn} onPress={onSellOnAh}>
                         <Text style={styles.ahCardBtnTxt}>🛒  SELL ON AH</Text>
                       </Pressable>
+                    )}
+                    {onQuickSellChest && chest.tradable && (
+                      <QuickSellControl
+                        criteria={{ type: "Chest", rarity: chest.rarity, version: chest.tier }}
+                        maxQty={1}
+                        onSell={(_qty, order) => onQuickSellChest(order)}
+                      />
                     )}
                   </>
                 )}

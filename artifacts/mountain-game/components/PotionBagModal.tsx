@@ -9,18 +9,26 @@ import {
 import Colors from "@/constants/colors";
 import { Potion, useGame } from "@/context/GameContext";
 import { formatPotionName, ITEM_RARITY_COLORS } from "@/lib/items";
+import { BuyOrder } from "@/context/MultiplayerContext";
 import { PotionImage } from "./PotionImage";
+import { QuickSellControl } from "./QuickSellControl";
 
 interface PotionBagModalProps {
   potion: Potion;
   onClose: () => void;
   onConsume?: () => void;
   onSellOnAh?: () => void;
+  onQuickSell?: (qty: number, order: BuyOrder) => void;
 }
 
-export function PotionBagModal({ potion, onClose, onConsume, onSellOnAh }: PotionBagModalProps) {
-  const { getActiveBuffMultiplier } = useGame();
+export function PotionBagModal({ potion, onClose, onConsume, onSellOnAh, onQuickSell }: PotionBagModalProps) {
+  const { getActiveBuffMultiplier, gameState } = useGame();
   const rc = ITEM_RARITY_COLORS[potion.rarity];
+  const stackCount = onQuickSell
+    ? (gameState.character.potionBag ?? []).filter(
+        (p) => p.type === potion.type && p.rarity === potion.rarity && p.tier === potion.tier
+      ).length
+    : 1;
 
   const typeLabel =
     potion.type === "Gold" ? "Gold Boost" :
@@ -93,6 +101,19 @@ export function PotionBagModal({ potion, onClose, onConsume, onSellOnAh }: Potio
               </Pressable>
             )}
           </View>
+
+          {onQuickSell && potion.tradable && (
+            <QuickSellControl
+              criteria={{
+                type: "Potion",
+                rarity: potion.rarity,
+                version: potion.tier,
+                potionType: potion.type,
+              }}
+              maxQty={stackCount}
+              onSell={(qty, order) => { onQuickSell(qty, order); onClose(); }}
+            />
+          )}
 
           <Pressable style={styles.closeBtn} onPress={onClose}>
             <Text style={styles.closeBtnTxt}>CLOSE</Text>

@@ -16,8 +16,11 @@ import {
   ITEM_SLOT_ICONS,
 } from "@/lib/items";
 import { SALVAGE_NPC_PRICES, SALVAGE_XP_REWARDS, SalvageResult } from "@/lib/salvaging";
+import { highestStatKey } from "@/lib/quicksell";
+import { BuyOrder } from "@/context/MultiplayerContext";
 import { ItemImage } from "./ItemImage";
 import { MaterialImage } from "./MaterialImage";
+import { QuickSellControl } from "./QuickSellControl";
 import { RARITY_COLORS, RarityName, VersionNum } from "@/context/GameContext";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -50,9 +53,10 @@ interface ItemBagModalProps {
   onSellOnAh?: () => void;
   onSalvage?: () => void;
   onSellToNpc?: () => void;
+  onQuickSell?: (order: BuyOrder) => void;
 }
 
-export function ItemBagModal({ item, onClose, onEquip, onSellOnAh, onSalvage, onSellToNpc }: ItemBagModalProps) {
+export function ItemBagModal({ item, onClose, onEquip, onSellOnAh, onSalvage, onSellToNpc, onQuickSell }: ItemBagModalProps) {
   const { gameState, salvageItem } = useGame();
   const level = gameState.character.level;
   const rc = ITEM_RARITY_COLORS[item.rarity];
@@ -173,6 +177,21 @@ export function ItemBagModal({ item, onClose, onEquip, onSellOnAh, onSalvage, on
               </Pressable>
             )}
           </View>
+          )}
+
+          {!salvageResult && onQuickSell && item.tradable && (
+            <QuickSellControl
+              criteria={{
+                type: "Equipment",
+                rarity: item.rarity,
+                version: null,
+                slot: item.slot,
+                quality: item.quality,
+                statPref: highestStatKey(item.stats),
+              }}
+              maxQty={1}
+              onSell={(_qty, order) => onQuickSell(order)}
+            />
           )}
 
           {/* ── Salvage result ───────────────────────────────────────── */}

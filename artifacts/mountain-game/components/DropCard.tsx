@@ -20,6 +20,8 @@ import {
   TOOL_RARITY_COLORS,
 } from "@/lib/tools";
 import { Material, RARITY_COLORS } from "@/context/GameContext";
+import { BuyOrder } from "@/context/MultiplayerContext";
+import { QuickSellControl } from "./QuickSellControl";
 import { ChestImage } from "./ChestImage";
 import { ItemImage } from "./ItemImage";
 import { MaterialImage } from "./MaterialImage";
@@ -40,9 +42,11 @@ interface DropCardProps {
   onOpenChest?: () => void;
   claimed?: boolean;
   hideHint?: boolean;
+  /** Materials only — they're granted to the bag immediately, so quick sell is always safe here. */
+  onQuickSellMaterial?: (qty: number, order: BuyOrder) => void;
 }
 
-export function DropCard({ drop, onListOnAh, onPress, onOpenChest, claimed, hideHint }: DropCardProps) {
+export function DropCard({ drop, onListOnAh, onPress, onOpenChest, claimed, hideHint, onQuickSellMaterial }: DropCardProps) {
   if (drop.type === "material") {
     const rc = RARITY_COLORS[drop.material.rarity];
     return (
@@ -73,6 +77,13 @@ export function DropCard({ drop, onListOnAh, onPress, onOpenChest, claimed, hide
           <Pressable style={styles.ahCardBtn} onPress={onListOnAh}>
             <Text style={styles.ahCardBtnTxt}>🛒  LIST ON AH</Text>
           </Pressable>
+        )}
+        {onQuickSellMaterial && (
+          <QuickSellControl
+            criteria={{ type: drop.material.type, rarity: drop.material.rarity, version: drop.material.version }}
+            maxQty={drop.count}
+            onSell={onQuickSellMaterial}
+          />
         )}
       </View>
     );

@@ -31,12 +31,14 @@ import {
   TOOL_MATERIAL_MAP,
   TOOL_RARITY_COLORS,
 } from "@/lib/tools";
+import { BuyOrder } from "@/context/MultiplayerContext";
 import { ChestImage } from "./ChestImage";
 import { ItemBagModal } from "./ItemBagModal";
 import { ItemImage } from "./ItemImage";
 import { MaterialImage } from "./MaterialImage";
 import { PotionBagModal } from "./PotionBagModal";
 import { PotionImage } from "./PotionImage";
+import { QuickSellControl } from "./QuickSellControl";
 import { ToolImage } from "./ToolImage";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -59,6 +61,9 @@ interface BattleDropModalProps {
   onListPotionOnAh?: (potion: Potion) => void;
   onListToolOnAh?: (tool: GatheringTool) => void;
   onOpenChest?: (chest: ItemChest) => void;
+  /** Materials aren't validated against synced server state on sell, so quick-selling
+   * straight from the drop reveal (before claiming) is safe. */
+  onQuickSellMaterial?: (qty: number, order: BuyOrder, material: Material) => void;
 }
 
 // ─── Component ──────────────────────────────────────────────────────────────
@@ -74,6 +79,7 @@ export function BattleDropModal({
   onListPotionOnAh,
   onListToolOnAh,
   onOpenChest,
+  onQuickSellMaterial,
 }: BattleDropModalProps) {
   const {
     addItemToBag,
@@ -164,6 +170,12 @@ export function BattleDropModal({
                     onListOnAh={onListOnAh ? () => {
                       onCollectAll(handledRef.current);
                       onListOnAh(drop);
+                    } : undefined}
+                    onQuickSell={onQuickSellMaterial ? (qty, order) => {
+                      if (!handledRef.current.has(idx)) {
+                        markHandled(idx);
+                      }
+                      onQuickSellMaterial(qty, order, drop.material);
                     } : undefined}
                   />
                 );
@@ -372,11 +384,13 @@ function DropCard({
   onListOnAh,
   onPress,
   claimed,
+  onQuickSell,
 }: {
   drop: BattleDrop;
   onListOnAh?: () => void;
   onPress?: () => void;
   claimed?: boolean;
+  onQuickSell?: (qty: number, order: BuyOrder) => void;
 }) {
   if (drop.type === "material") {
     const rc = RARITY_COLORS[drop.material.rarity];
@@ -408,6 +422,13 @@ function DropCard({
           <Pressable style={styles.ahCardBtn} onPress={onListOnAh}>
             <Text style={styles.ahCardBtnTxt}>🛒  LIST ON AH</Text>
           </Pressable>
+        )}
+        {onQuickSell && (
+          <QuickSellControl
+            criteria={{ type: drop.material.type, rarity: drop.material.rarity, version: drop.material.version }}
+            maxQty={drop.count}
+            onSell={onQuickSell}
+          />
         )}
       </View>
     );

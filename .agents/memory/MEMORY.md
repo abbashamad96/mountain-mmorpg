@@ -2,3 +2,4 @@
 - [AH event item handling](ah-event-item-handling.md) — for Equipment listings, MultiplayerContext calls `game.addItemToBag` directly on `ah_bought`/`ah_cancelled`; index.tsx skips `addMaterials` for those.
 - [Mountain-game ornate UI quirks](mountain-game-ui-quirks.md) — Expo-web Image sizing (avoid aspectRatio+100% width; use onLayout/explicit height), screenshot races large PNGs, verifying screens behind mandatory auth, RivetFrame slot rationale.
 - [WS handler mutate-before-validate bug pattern](ws-mutate-before-validate.md) — buy-order fill crash was caused by mutating shared state before per-item-type validation guards ran; always commit state changes only after all guards pass.
+- [Player profile + bo_sold idempotency](player-profile-and-bo-sold.md) — get_player_profile/player_profile WS pair (online-first, DB fallback); bo_sold bag removal is id-based and safe to call optimistically.

@@ -1102,6 +1102,42 @@ async function handleMessage(player: Player, raw: string) {
       logger.error({ err, orderId: order.id, playerId: player.id }, "Error filling buy order");
       send(player.ws, { type: "bo_fill_fail", reason: "Something went wrong filling this order. Please try again." });
     }
+
+  // ── get_player_profile ─────────────────────────────────────────────────────
+  } else if (msg.type === "get_player_profile") {
+    const requestedUsername = String(msg.username || "").trim();
+    if (!requestedUsername) return;
+    const uname = requestedUsername.toLowerCase();
+
+    const onlinePlayer = getPlayerByStableId(uname);
+    const isOnline = !!onlinePlayer;
+    let state: Record<string, unknown> | null = null;
+    let displayName = requestedUsername;
+
+    if (onlinePlayer?.cachedGameState && typeof onlinePlayer.cachedGameState === "object") {
+      state = onlinePlayer.cachedGameState as Record<string, unknown>;
+      displayName = onlinePlayer.username ?? onlinePlayer.name ?? requestedUsername;
+    } else {
+      const user = await dbGetUser(uname);
+      if (!user) { send(player.ws, { type: "player_profile_fail", username: requestedUsername, reason: "Player not found." }); return; }
+      state = (user.gameState ?? null) as Record<string, unknown> | null;
+      displayName = user.username ?? requestedUsername;
+    }
+
+    const char = (state?.character ?? {}) as Record<string, unknown>;
+    const equippedItems = (char.equippedItems && typeof char.equippedItems === "object") ? char.equippedItems : {};
+    const craftingSkill = (char.craftingSkill && typeof char.craftingSkill === "object") ? char.craftingSkill : {};
+    const salvagingSkill = (char.salvagingSkill && typeof char.salvagingSkill === "object") ? char.salvagingSkill : {};
+
+    send(player.ws, {
+      type: "player_profile",
+      username: displayName,
+      online: isOnline,
+      level: Number(char.level ?? 0),
+      equippedItems,
+      craftingSkillLevel: Number((craftingSkill as any).level ?? 0),
+      salvagingSkillLevel: Number((salvagingSkill as any).level ?? 0),
+    });
   }
 }
 

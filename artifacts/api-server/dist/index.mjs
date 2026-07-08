@@ -70227,6 +70227,39 @@ async function handleMessage(player, raw) {
       logger.error({ err, orderId: order.id, playerId: player.id }, "Error filling buy order");
       send(player.ws, { type: "bo_fill_fail", reason: "Something went wrong filling this order. Please try again." });
     }
+  } else if (msg.type === "get_player_profile") {
+    const requestedUsername = String(msg.username || "").trim();
+    if (!requestedUsername) return;
+    const uname = requestedUsername.toLowerCase();
+    const onlinePlayer = getPlayerByStableId(uname);
+    const isOnline = !!onlinePlayer;
+    let state = null;
+    let displayName = requestedUsername;
+    if (onlinePlayer?.cachedGameState && typeof onlinePlayer.cachedGameState === "object") {
+      state = onlinePlayer.cachedGameState;
+      displayName = onlinePlayer.username ?? onlinePlayer.name ?? requestedUsername;
+    } else {
+      const user = await dbGetUser(uname);
+      if (!user) {
+        send(player.ws, { type: "player_profile_fail", username: requestedUsername, reason: "Player not found." });
+        return;
+      }
+      state = user.gameState ?? null;
+      displayName = user.username ?? requestedUsername;
+    }
+    const char2 = state?.character ?? {};
+    const equippedItems = char2.equippedItems && typeof char2.equippedItems === "object" ? char2.equippedItems : {};
+    const craftingSkill = char2.craftingSkill && typeof char2.craftingSkill === "object" ? char2.craftingSkill : {};
+    const salvagingSkill = char2.salvagingSkill && typeof char2.salvagingSkill === "object" ? char2.salvagingSkill : {};
+    send(player.ws, {
+      type: "player_profile",
+      username: displayName,
+      online: isOnline,
+      level: Number(char2.level ?? 0),
+      equippedItems,
+      craftingSkillLevel: Number(craftingSkill.level ?? 0),
+      salvagingSkillLevel: Number(salvagingSkill.level ?? 0)
+    });
   }
 }
 function handleClose(player) {

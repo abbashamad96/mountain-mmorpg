@@ -1,11 +1,12 @@
 import { Feather, Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import React, { useCallback, useRef } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import {
   FlatList,
   KeyboardAvoidingView,
   Modal,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -15,21 +16,29 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Colors from "@/constants/colors";
 import { BannerLabel, FantasyButton } from "@/components/ui";
 import { ChatMessage, useMultiplayer } from "@/context/MultiplayerContext";
+import { PlayerProfileModal } from "@/components/PlayerProfileModal";
 
-function MessageBubble({ msg, isOwn }: { msg: ChatMessage; isOwn: boolean }) {
+function MessageBubble({ msg, isOwn, onPressPlayer }: { msg: ChatMessage; isOwn: boolean; onPressPlayer: (username: string) => void }) {
   const time = new Date(msg.ts).toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
   });
 
+  const isSystem = msg.type === "system";
+  const canOpenProfile = !isSystem && !!msg.senderName;
+
   return (
     <View style={[styles.bubbleRow, isOwn && styles.bubbleRowOwn]}>
       {!isOwn && (
-        <View style={styles.avatar}>
+        <Pressable
+          style={styles.avatar}
+          disabled={!canOpenProfile}
+          onPress={() => canOpenProfile && onPressPlayer(msg.senderName)}
+        >
           <Text style={styles.avatarText}>
             {msg.senderName.charAt(0).toUpperCase()}
           </Text>
-        </View>
+        </Pressable>
       )}
       {isOwn ? (
         <LinearGradient
@@ -43,7 +52,9 @@ function MessageBubble({ msg, isOwn }: { msg: ChatMessage; isOwn: boolean }) {
         </LinearGradient>
       ) : (
         <View style={[styles.bubble, styles.bubbleOther]}>
-          <Text style={styles.senderName}>{msg.senderName}</Text>
+          <Pressable disabled={!canOpenProfile} onPress={() => canOpenProfile && onPressPlayer(msg.senderName)}>
+            <Text style={styles.senderName}>{msg.senderName}</Text>
+          </Pressable>
           <Text style={styles.bubbleText}>{msg.text}</Text>
           <Text style={styles.timeText}>{time}</Text>
         </View>
@@ -64,6 +75,7 @@ export function ChatModal({ visible, onClose }: ChatModalProps) {
 
   const [draft, setDraft] = React.useState("");
   const inputRef = useRef<TextInput>(null);
+  const [profileUsername, setProfileUsername] = useState<string | null>(null);
 
   const chatMessages = messages.filter((m) => m.type === "chat").slice(-40);
 
@@ -127,7 +139,7 @@ export function ChatModal({ visible, onClose }: ChatModalProps) {
             inverted
             keyExtractor={(item) => item.id}
             renderItem={({ item }) => (
-              <MessageBubble msg={item} isOwn={item.senderId === yourId} />
+              <MessageBubble msg={item} isOwn={item.senderId === yourId} onPressPlayer={setProfileUsername} />
             )}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
@@ -170,6 +182,12 @@ export function ChatModal({ visible, onClose }: ChatModalProps) {
           </View>
         </KeyboardAvoidingView>
       </LinearGradient>
+
+      <PlayerProfileModal
+        visible={!!profileUsername}
+        username={profileUsername}
+        onClose={() => setProfileUsername(null)}
+      />
     </Modal>
   );
 }

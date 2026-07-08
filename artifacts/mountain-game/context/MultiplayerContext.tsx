@@ -65,6 +65,15 @@ export interface NotificationEntry {
   read: boolean;
 }
 
+export interface PlayerProfile {
+  username: string;
+  online: boolean;
+  level: number;
+  equippedItems: Record<string, unknown>;
+  craftingSkillLevel: number;
+  salvagingSkillLevel: number;
+}
+
 interface MultiplayerContextType {
   status: ConnectionStatus;
   isOnline: boolean;
@@ -111,6 +120,11 @@ interface MultiplayerContextType {
   saveGameState: (state: unknown) => void;
   forgotPassword: (email: string) => Promise<void>;
   clearForgotState: () => void;
+  playerProfile: PlayerProfile | null;
+  playerProfileLoading: boolean;
+  playerProfileError: string | null;
+  requestPlayerProfile: (username: string) => void;
+  clearPlayerProfile: () => void;
 }
 
 const MultiplayerContext = createContext<MultiplayerContextType | null>(null);
@@ -143,6 +157,9 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   const [forgotPasswordError, setForgotPasswordError] = useState<string | null>(null);
 
   const [notifications, setNotifications] = useState<NotificationEntry[]>([]);
+  const [playerProfile, setPlayerProfile] = useState<PlayerProfile | null>(null);
+  const [playerProfileLoading, setPlayerProfileLoading] = useState(false);
+  const [playerProfileError, setPlayerProfileError] = useState<string | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
   const nameRef = useRef(playerName);
@@ -459,6 +476,21 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         AsyncStorage.removeItem(AUTH_TOKEN_KEY);
         AsyncStorage.removeItem("@mountain_auth_user_v1");
         setKicked(true);
+      } else if (msg.type === "player_profile") {
+        setPlayerProfile({
+          username: msg.username,
+          online: !!msg.online,
+          level: Number(msg.level ?? 0),
+          equippedItems: msg.equippedItems ?? {},
+          craftingSkillLevel: Number(msg.craftingSkillLevel ?? 0),
+          salvagingSkillLevel: Number(msg.salvagingSkillLevel ?? 0),
+        });
+        setPlayerProfileLoading(false);
+        setPlayerProfileError(null);
+      } else if (msg.type === "player_profile_fail") {
+        setPlayerProfile(null);
+        setPlayerProfileLoading(false);
+        setPlayerProfileError(msg.reason ?? "Could not load profile.");
       }
     };
 
@@ -543,6 +575,19 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
 
   const consumeAhEvent = useCallback((id: string) => {
     setAhEvents((prev) => prev.filter((e) => e.id !== id));
+  }, []);
+
+  const requestPlayerProfile = useCallback((username: string) => {
+    setPlayerProfileLoading(true);
+    setPlayerProfileError(null);
+    setPlayerProfile(null);
+    sendWs({ type: "get_player_profile", username });
+  }, [sendWs]);
+
+  const clearPlayerProfile = useCallback(() => {
+    setPlayerProfile(null);
+    setPlayerProfileLoading(false);
+    setPlayerProfileError(null);
   }, []);
 
   const markNotificationsRead = useCallback(() => {
@@ -641,6 +686,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
       forgotPasswordSent, forgotPasswordError,
       register, login, logout, saveGameState,
       forgotPassword, clearForgotState,
+      playerProfile, playerProfileLoading, playerProfileError, requestPlayerProfile, clearPlayerProfile,
     }}>
       {children}
     </MultiplayerContext.Provider>

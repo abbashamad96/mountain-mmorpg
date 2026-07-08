@@ -68,7 +68,7 @@ import {
 } from "@/lib/items";
 import { GatheringTool, MATERIAL_TO_TOOL, formatToolName } from "@/lib/tools";
 import { FullChestDrop } from "@/components/ChestOpenModal";
-import { useMultiplayer } from "@/context/MultiplayerContext";
+import { useMultiplayer, BuyOrder } from "@/context/MultiplayerContext";
 import { CRAFTING_MAX_ENERGY, CRAFTING_ENERGY_REGEN_MS } from "@/lib/crafting";
 import { SALVAGE_XP_REWARDS } from "@/lib/salvaging";
 
@@ -1032,6 +1032,10 @@ export default function GameScreen() {
     isOnline,
     unreadCount,
     logout,
+    fillBuyOrder,
+    buyOrders,
+    yourId,
+    markNotificationsRead,
   } = useMultiplayer();
 
   const hasEverConnectedRef = useRef(false);
@@ -1638,6 +1642,14 @@ export default function GameScreen() {
     setShowAuction(true);
   }, []);
 
+  const handleQuickSellBattleDropMaterial = useCallback(
+    (qty: number, order: BuyOrder, material: Material) => {
+      if (qty <= 0) return;
+      fillBuyOrder(order.id, qty, material.version);
+    },
+    [fillBuyOrder]
+  );
+
   const handleChestDropCollect = useCallback(
     (chest: ItemChest) => {
       addChestToBag(chest);
@@ -1742,10 +1754,13 @@ export default function GameScreen() {
 
           {/* Gold + activity badge + notification bell */}
           <View style={styles.charRight}>
-            <View style={styles.charRightTop}>
+            <View style={styles.goldRow}>
               <Pressable
                 style={styles.notifBtn}
-                onPress={() => setShowNotifications(true)}
+                onPress={() => {
+                  setShowNotifications(true);
+                  markNotificationsRead();
+                }}
                 hitSlop={4}
               >
                 <Feather
@@ -1761,8 +1776,6 @@ export default function GameScreen() {
                   </View>
                 )}
               </Pressable>
-            </View>
-            <View style={styles.goldRow}>
               <Text style={styles.goldIcon}>🪙</Text>
               <Text style={styles.goldValue}>{char.gold.toLocaleString()}</Text>
             </View>
@@ -2373,6 +2386,7 @@ export default function GameScreen() {
           setBattleDrops([]);
           setAutoOpenChest(chest);
         }}
+        onQuickSellMaterial={handleQuickSellBattleDropMaterial}
       />
 
       {/* Offline / disconnected overlay — Modal so it renders above all RN modals.
@@ -2469,7 +2483,6 @@ const styles = StyleSheet.create({
   },
 
   charRight: { alignItems: "flex-end", gap: 5 },
-  charRightTop: { flexDirection: "row", justifyContent: "flex-end" },
   notifBtn: { position: "relative", padding: 2 },
   notifBadge: {
     position: "absolute",

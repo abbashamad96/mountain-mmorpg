@@ -356,6 +356,7 @@ const brm = StyleSheet.create({
 
 export function StatsModal({ visible, onClose, defaultTab = "inventory", onListOnAh, onListItemOnAh, onListChestOnAh, onListPotionOnAh, onListToolOnAh }: StatsModalProps) {
   const { gameState, addItemToBag, addPotionToBag, removeChestFromBag, equipItem, removeItemFromBag, consumePotion, removePotionFromBag, addToolToBag, salvageItem, sellItemToNpc } = useGame();
+  const { fillBuyOrder } = useMultiplayer();
   const char = gameState.character;
   const [selectedEntry, setSelectedEntry] = useState<MaterialEntry | null>(null);
   const [selectedChest, setSelectedChest] = useState<ItemChest | null>(null);
@@ -891,6 +892,11 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
             removeChestFromBag(selectedChest!.id);
             setSelectedChest(null);
           }}
+          onQuickSellChest={(order) => {
+            fillBuyOrder(order.id, 1, selectedChest!.tier, undefined, selectedChest!.id);
+            removeChestFromBag(selectedChest!.id);
+            setSelectedChest(null);
+          }}
         />
       )}
 
@@ -915,6 +921,11 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
             sellItemToNpc(selectedBagItem.id);
             setSelectedBagItem(null);
           }}
+          onQuickSell={(order) => {
+            fillBuyOrder(order.id, 1, selectedBagItem.tier, selectedBagItem.id);
+            removeItemFromBag(selectedBagItem.id);
+            setSelectedBagItem(null);
+          }}
         />
       )}
 
@@ -931,6 +942,16 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
             setSelectedPotion(null);
             onListPotionOnAh(p);
           } : undefined}
+          onQuickSell={(qty, order) => {
+            const matching = char.potionBag.filter(
+              (p) => p.type === selectedPotion.type && p.rarity === selectedPotion.rarity && p.tier === selectedPotion.tier
+            );
+            matching.slice(0, qty).forEach((p) => {
+              removePotionFromBag(p.id);
+              fillBuyOrder(order.id, 1, selectedPotion.tier, undefined, undefined, p.id);
+            });
+            setSelectedPotion(null);
+          }}
         />
       )}
     </Modal>
