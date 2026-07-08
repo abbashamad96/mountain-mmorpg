@@ -222,6 +222,44 @@ export function rollDungeonNpcDrop(
   return { type: "chest", chest, collectible };
 }
 
+// ─── Dungeon Explore Drop (chest/material event, no NPC required) ─────────────
+// Same 65/35 split + 1% upgrade + 10% collectible as NPC drops, but uses
+// dungeon-level rarity roll instead of an NPC's rarity/version.
+
+export function rollDungeonExploreDrop(dungeonLevel: number): DungeonDropResult {
+  const r = Math.random() * 100;
+
+  if (r < 65) {
+    const matType = DUNGEON_MATERIAL_TYPES[Math.floor(Math.random() * DUNGEON_MATERIAL_TYPES.length)];
+    const rarity = rollDungeonRarity(dungeonLevel);
+    const version = rollVersion();
+    return { type: "material", material: { type: matType, rarity, version }, count: 1 };
+  }
+
+  // 35% chest
+  let rarity = rollDungeonRarity(dungeonLevel);
+  let tier = rollVersion() as ItemTier;
+
+  // 1% upgrade
+  if (Math.random() < 0.01) {
+    const idx = ITEM_RARITIES.indexOf(rarity as any);
+    if (idx >= 0 && idx < ITEM_RARITIES.length - 1) {
+      rarity = ITEM_RARITIES[idx + 1] as any;
+      if (tier === 3) tier = 0;
+    }
+  }
+
+  const chest: ItemChest = {
+    id: `d-explore-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    rarity: rarity as any,
+    tier,
+    tradable: true,
+  };
+
+  const collectible = Math.random() < 0.1;
+  return { type: "chest", chest, collectible };
+}
+
 // ─── Player Max HP ────────────────────────────────────────────────────────────
 
 export function getDungeonMaxHp(char: Character): number {

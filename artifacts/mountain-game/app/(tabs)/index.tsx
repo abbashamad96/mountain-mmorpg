@@ -74,6 +74,7 @@ import { SALVAGE_XP_REWARDS } from "@/lib/salvaging";
 import {
   buildDungeonNpc,
   rollDungeonNpcDrop,
+  rollDungeonExploreDrop,
   rollDungeonGoldXp,
   rollDungeonGatherMaterial,
   getDungeonMaxHp,
@@ -1451,25 +1452,33 @@ export default function GameScreen() {
         setShowGather(true);
         // regen + level tracked when gather completes (handleDungeonGatherComplete)
       } else {
-        // Gather event 2 (10%) — same GatherModal flow
-        const mat = rollDungeonGatherMaterial(char.dungeonLevel ?? 0);
-        gatherXpRef.current = 0;
-        gatherXpBonusRef.current = 0;
-        setGatherMaterial(mat);
-        const matchedTool = char.equippedTools[MATERIAL_TO_TOOL[mat.type]];
-        let computedAttempts: number;
-        if (matchedTool) {
-          const base =
-            matchedTool.effectMinBonus +
-            Math.floor(Math.random() * (matchedTool.effectMaxBonus - matchedTool.effectMinBonus + 1));
-          const bonus = Math.random() * 100 < matchedTool.effectChance ? 1 : 0;
-          computedAttempts = base + bonus;
-        } else {
-          computedAttempts = 1 + Math.floor(Math.random() * 3);
+        // Chest/material drop event (10%) — same rolls as NPC drops, shown in BattleDropModal
+        const drop = rollDungeonExploreDrop(char.dungeonLevel ?? 0);
+        const exploreDrop: BattleDrop[] = [];
+        if (drop) {
+          if (drop.type === "material") {
+            exploreDrop.push({ type: "material", material: drop.material, count: drop.count });
+          } else if (drop.type === "chest") {
+            exploreDrop.push({ type: "chest", chest: drop.chest });
+          }
         }
-        setGatherAttempts(computedAttempts);
-        setShowGather(true);
-        // regen + level tracked when gather completes (handleDungeonGatherComplete)
+        let dropLabel = "[Dungeon] Found ";
+        if (exploreDrop[0]?.type === "material") dropLabel += `${exploreDrop[0].material.rarity} ${exploreDrop[0].material.type}`;
+        else if (exploreDrop[0]?.type === "chest") dropLabel += `📦 ${exploreDrop[0].chest.rarity} Chest`;
+        else dropLabel += "nothing";
+        addLogEntry({
+          id: `dd-${Date.now()}`, timestamp: Date.now(), type: "gather",
+          summary: dropLabel, goldGained: 0, xpGained: 0, material: null,
+        });
+        dungeonRegenAndLevel();
+        if (exploreDrop.length > 0) {
+          setBattleDrops(exploreDrop);
+          setBattleDropNpcName("Dungeon Explore");
+          setShowBattleDrops(true);
+        } else {
+          if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
+          cooldownTimer.current = setTimeout(() => setIsInteracting(false), duration);
+        }
       }
       return;
     }
@@ -2256,26 +2265,6 @@ export default function GameScreen() {
         }
       />
 
-      {/* ── Dungeon Entry Button (shown when not in dungeon, above tab bar) ── */}
-      {!char.inDungeon && (
-        <Pressable
-          style={({pressed}) => [{
-            marginHorizontal: 14, marginBottom: 4, marginTop: 2,
-            paddingVertical: 10, borderRadius: 12, alignItems: "center",
-            backgroundColor: pressed ? "#3B0764" : "#1E0A3C",
-            borderWidth: 1, borderColor: "#6D28D9" + "88",
-          }]}
-          onPress={() => setShowDungeonEntry(true)}
-          hitSlop={4}
-        >
-          <Text style={{ fontSize: 13, fontFamily: "Inter_700Bold", color: "#A78BFA", letterSpacing: 0.5 }}>
-            ⚔ Enter Infinite Dungeon
-          </Text>
-          <Text style={{ fontSize: 10, fontFamily: "Inter_400Regular", color: "#7C3AED" + "CC", marginTop: 1 }}>
-            {char.gold >= DUNGEON_ENTRY_COST ? `50,000 🪙 entry fee` : `Need ${(DUNGEON_ENTRY_COST - char.gold).toLocaleString()} more gold`}
-          </Text>
-        </Pressable>
-      )}
 
       {/* ── Bottom tab bar ───────────────────────────────────────────────── */}
       <BottomTabBar
@@ -2617,11 +2606,36 @@ export default function GameScreen() {
                 </Pressable>
               );
             })}
+            {/* ── Dungeon entry row ─────────────────────────────────────── */}
+            <View style={{ height: 1, backgroundColor: "#6D28D9" + "33", marginVertical: 4 }} />
+            <Pressable
+              onPress={() => {
+                setShowMapPicker(false);
+                setShowDungeonEntry(true);
+              }}
+              style={({ pressed }) => ({
+                flexDirection: "row", alignItems: "center", gap: 10,
+                padding: 10, borderRadius: 10,
+                backgroundColor: pressed ? "#3B0764" : "#1E0A3C",
+                borderWidth: 1, borderColor: "#6D28D9" + "55",
+              })}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 13, fontFamily: "Inter_700Bold", color: "#A78BFA" }}>
+                  ⚔ Infinite Dungeon
+                </Text>
+                <Text style={{ fontSize: 10, fontFamily: "Inter_400Regular", color: "#7C3AED" + "CC", marginTop: 1 }}>
+                  {char.gold >= DUNGEON_ENTRY_COST
+                    ? "50,000 🪙 entry fee"
+                    : `Need ${(DUNGEON_ENTRY_COST - char.gold).toLocaleString()} more gold`}
+                </Text>
+              </View>
+              <Feather name="chevron-right" size={14} color="#7C3AED" />
+            </Pressable>
+
             <Pressable
               onPress={() => setShowMapPicker(false)}
-              style={{
-                marginTop: 4, padding: 10, alignItems: "center",
-              }}
+              style={{ marginTop: 4, padding: 10, alignItems: "center" }}
             >
               <Text style={{ fontSize: 12, color: Colors.game.textMuted, fontFamily: "Inter_500Medium" }}>
                 Close
