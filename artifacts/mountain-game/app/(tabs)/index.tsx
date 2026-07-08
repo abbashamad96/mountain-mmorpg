@@ -81,6 +81,7 @@ import {
 } from "@/lib/dungeon";
 import { DungeonEntryModal } from "@/components/DungeonEntryModal";
 import { DungeonHUD } from "@/components/DungeonHUD";
+import { DungeonBagModal } from "@/components/DungeonBagModal";
 import {
   DungeonExitOfferModal,
   DungeonDeathModal,
@@ -1119,6 +1120,7 @@ export default function GameScreen() {
 
   // ── Dungeon state ─────────────────────────────────────────────────────────
   const [showDungeonEntry, setShowDungeonEntry] = useState(false);
+  const [showDungeonBag, setShowDungeonBag] = useState(false);
   const [showDungeonExitOffer, setShowDungeonExitOffer] = useState(false);
   const [showDungeonDeath, setShowDungeonDeath] = useState(false);
   const [dungeonDeathGoldKept, setDungeonDeathGoldKept] = useState(0);
@@ -2075,7 +2077,14 @@ export default function GameScreen() {
           dungeonLevel={char.dungeonLevel ?? 0}
           dungeonGold={char.dungeonGold ?? 0}
           exploreCount={char.dungeonExploreCount ?? 0}
+          lootCount={
+            (char.dungeonMaterials ?? []).reduce((s, e) => s + e.count, 0) +
+            (char.dungeonItemBag ?? []).length +
+            (char.dungeonChestBag ?? []).length +
+            (char.dungeonPotionBag ?? []).length
+          }
           onExitPress={() => handleDungeonExit(false)}
+          onBagPress={() => setShowDungeonBag(true)}
         />
       )}
 
@@ -2612,6 +2621,9 @@ export default function GameScreen() {
       />
 
       {/* ── Dungeon modals ────────────────────────────────────────────────── */}
+      {showDungeonBag && (
+        <DungeonBagModal onClose={() => setShowDungeonBag(false)} />
+      )}
       <DungeonEntryModal
         visible={showDungeonEntry}
         gold={char.gold}

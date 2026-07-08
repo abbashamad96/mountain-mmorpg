@@ -9,7 +9,9 @@ interface DungeonHUDProps {
   dungeonLevel: number;
   dungeonGold: number;
   exploreCount: number;
+  lootCount: number;
   onExitPress: () => void;
+  onBagPress: () => void;
 }
 
 export function DungeonHUD({
@@ -18,7 +20,9 @@ export function DungeonHUD({
   dungeonLevel,
   dungeonGold,
   exploreCount,
+  lootCount,
   onExitPress,
+  onBagPress,
 }: DungeonHUDProps) {
   const pct = maxHp > 0 ? Math.max(0, Math.min(1, currentHp / maxHp)) : 0;
   const hpColor =
@@ -61,11 +65,19 @@ export function DungeonHUD({
           </Text>
         </View>
 
-        {/* Dungeon Gold */}
+        {/* Dungeon Gold + Bag button */}
         <View style={ss.goldRow}>
           <Text style={ss.goldIcon}>🪙</Text>
           <Text style={ss.goldText}>{dungeonGold.toLocaleString()}</Text>
           <Text style={ss.goldLabel}> dungeon gold</Text>
+          <Pressable style={ss.bagBtn} onPress={onBagPress} hitSlop={6}>
+            <Text style={ss.bagIcon}>🎒</Text>
+            {lootCount > 0 && (
+              <View style={ss.bagBadge}>
+                <Text style={ss.bagBadgeText}>{lootCount > 99 ? "99+" : lootCount}</Text>
+              </View>
+            )}
+          </Pressable>
         </View>
       </LinearGradient>
     </View>
@@ -165,8 +177,40 @@ const ss = StyleSheet.create({
     marginLeft: 3,
   },
   goldLabel: {
+    flex: 1,
     fontSize: 10,
     fontFamily: "Inter_400Regular",
     color: Colors.game.textDim,
+  },
+  bagBtn: {
+    position: "relative",
+    backgroundColor: "#6D28D9" + "33",
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#6D28D9" + "88",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  bagIcon: {
+    fontSize: 14,
+  },
+  bagBadge: {
+    position: "absolute",
+    top: -5,
+    right: -5,
+    backgroundColor: "#EF4444",
+    borderRadius: 8,
+    minWidth: 16,
+    height: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 3,
+  },
+  bagBadgeText: {
+    fontSize: 8,
+    fontFamily: "Inter_700Bold",
+    color: "#fff",
   },
 });
