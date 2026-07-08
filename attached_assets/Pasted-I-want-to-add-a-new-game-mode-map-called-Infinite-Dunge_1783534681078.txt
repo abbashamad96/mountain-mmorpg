@@ -1,0 +1,46 @@
+I want to add a new game mode/map called "Infinite Dungeon" to my turn-based web game. Please implement the following as a self-contained feature, and ask me to clarify anything ambiguous before writing code:
+Entry & Exit
+Entrance fee: 50,000 gold deducted from the player's main gold wallet, with a confirmation popup ("Enter for 50,000 gold?" Yes/No) before transporting the player to the Infinite Dungeon map.
+While in the dungeon, all other maps are locked/inaccessible until the player leaves.
+Exit paths: (a) death, (b) accepting the random "exit offer" during a gold/exp event.
+The dungeon level counter resets to 0 every time the player enters the dungeon.
+"Last map before entering" always refers to the map the player was on immediately before their most recent dungeon entry (i.e., if they die/exit, then re-enter and die again, they return to the map they were on before that latest entry — not the original very first entry).
+Separate Economy
+Dungeon has its own inventory, completely separate from the main inventory. Main inventory is not accessible while in the dungeon.
+Dungeon has its own gold wallet, separate from main gold. Auction house buy-order transactions must never deposit into the dungeon gold wallet.
+Items in dungeon inventory cannot be sold to NPCs or listed on the auction house while inside the dungeon.
+Restricted Access Inside Dungeon
+No access to main inventory, no access to market/auction house. The Inventory entry in the navigation menu should be either removed or locked/disabled while in the dungeon — the only way to use items is via a dedicated Potion button on the main screen.
+Only potions can be used, and only via that Potion button. Healing potions specifically can draw from either the main inventory or dungeon inventory; all other potions only from dungeon inventory.
+Crafting is accessible, but crafting materials are only drawn from the main inventory (never dungeon inventory). Crafted output goes into the main inventory, not the dungeon inventory.
+Players cannot equip/unequip items while inside the dungeon.
+HP System
+Add a visible HP bar on the main game screen showing current/max HP.
+Every "Explore" button press regenerates 0.5% of max HP.
+HP does not reset to full after an NPC fight — it carries over as whatever remains.
+Level System
+Add a dungeon level counter on the main screen. Every 10 Explore button presses = +1 level. Resets to 0 on each new dungeon entry.
+Each level increases exp and gold gained from events by 1% (cumulative per level).
+Each level increases the encounter chance of high-rarity events by 1% relative/multiplicative scaling (e.g., level 0 cosmic encounter = 0.02%, level 1 = 0.0202%, etc.).
+Each level increases NPC total stat points by 0.5%, OR by a flat +3 points (levels 0–10) / +5 points (level 11+) — whichever is greater. Use standard/regular rounding (round to nearest whole number, 0.5 rounds up) when calculating the 0.5% value.
+Explore Event Table (rolled on each Explore press)
+70% Gold/EXP event
+10% NPC mob encounter
+10% Chest event
+10% Gathering event
+Gold/EXP Event Special Behavior
+Every single time a Gold/EXP event triggers, there is a 5% chance it instead surfaces an "Exit Dungeon?" prompt.
+If Yes: player exits, all dungeon inventory items and dungeon gold are transferred to main inventory/main gold, a summary popup shows total items/gold gained, and the player is returned to the last map they were on before their most recent dungeon entry.
+If No: proceed with the gold/exp event as normal.
+NPC Combat Drops
+65% chance to drop crafting materials.
+35% chance to drop an auto-open chest.
+Within that 35% chest-drop branch: 10% chance the chest is a collectible (non-auto-open) chest instead, matching the monster's rarity/tier.
+Within that same 35% chest-drop branch: separately, 1% chance to upgrade the chest. Upgrade logic: increase tier by 1 (e.g., T2 → T3). If the chest is already at the max tier (T3), instead increase rarity by 1 level and reset tier back to T0. Tier and rarity never both upgrade in the same trigger.
+Death Penalty
+On death, player respawns on the last map they were on before their most recent dungeon entry.
+Equipped items are never lost.
+For all other dungeon inventory contents (materials, potions, chests, unequipped gear) and dungeon gold: each stack/item has an independent 50% chance to be lost.
+For stackable items: half the stack is automatically lost, and if the stack count is odd, the one leftover unit has a separate 50/50 chance to also be lost.
+Gold: 50% of current dungeon gold is lost.
+Please build this in reviewable chunks (e.g., data model/economy separation first, then UI/navigation restrictions, then event/combat logic, then death/exit logic) rather than all at once, and confirm your understanding of the death-penalty math, level-scaling math, and chest upgrade logic before implementing.
