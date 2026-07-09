@@ -47,7 +47,7 @@ export type BattleDrop =
   | { type: "material"; material: Material; count: number }
   | { type: "item"; item: GameItem }
   | { type: "potion"; potion: Potion }
-  | { type: "chest"; chest: ItemChest }
+  | { type: "chest"; chest: ItemChest; collectable?: boolean }
   | { type: "tool"; tool: GatheringTool };
 
 interface BattleDropModalProps {

@@ -268,51 +268,21 @@ export type NpcDropResult =
   | { type: "material"; material: Material; count: number }
   | { type: "item";    item: GameItem }
   | { type: "potion"; potion: Potion }
-  | { type: "chest";  chest: ItemChest }
+  | { type: "chest";  chest: ItemChest; collectable: boolean }
   | { type: "tool";   tool: GatheringTool };
 
 export function rollNpcDrop(npc: NpcBattleStats): NpcDropResult {
   const r = Math.random() * 100;
-  const materialChance = npc.version === 3 ? 45 : 40;
 
-  if (r < 10) {
-    // 10% rare drop
-    const isSuperiorCosmic = npc.rarity === "Superior" || npc.rarity === "Cosmic";
-    const roll = Math.random() * 100;
-    if (isSuperiorCosmic) {
-      // Superior/Cosmic: 99% equipment, 1% tool (no potions)
-      if (roll < 1) {
-        const tool = rollToolDrop(npc.rarity, npc.version as ItemTier);
-        return { type: "tool", tool };
-      } else {
-        const item = rollItemDropFromMonster(npc.rarity, npc.version as ItemTier);
-        return { type: "item", item };
-      }
-    }
-    // Common–Legendary: 5% potion, 5% energy stone, 1% tool, 89% equipment
-    if (roll < 5) {
-      const potion = rollPotionDrop(npc.rarity, npc.version as ItemTier);
-      return { type: "potion", potion };
-    } else if (roll < 10) {
-      const potion = rollEnergyStoneDrop(npc.rarity, npc.version as ItemTier);
-      return { type: "potion", potion };
-    } else if (roll < 11) {
-      const tool = rollToolDrop(npc.rarity, npc.version as ItemTier);
-      return { type: "tool", tool };
-    } else {
-      const item = rollItemDropFromMonster(npc.rarity, npc.version as ItemTier);
-      return { type: "item", item };
-    }
-  }
-
-  if (r < 11) {
-    // 1% chest drop — goes to bag via ChestDropModal
+  if (r < 20) {
+    // 20% chest drop — same rarity as NPC, inherits tier with 1% upgrade chance
     const chest = rollChestFromMonster(npc.rarity, npc.version as ItemTier);
-    return { type: "chest", chest };
+    const collectable = Math.random() < 0.10; // 10% pickable, 90% auto-open
+    return { type: "chest", chest, collectable };
   }
 
-  if (r < 11 + materialChance) {
-    // material drop
+  if (r < 60) {
+    // 40% material drop
     const matType = MATERIAL_TYPES_DROP[Math.floor(Math.random() * MATERIAL_TYPES_DROP.length)];
     const rarity = npc.rarity;
     let version = npc.version as VersionNum;
@@ -322,6 +292,7 @@ export function rollNpcDrop(npc: NpcBattleStats): NpcDropResult {
     return { type: "material", material: { type: matType, rarity, version }, count };
   }
 
+  // 40% no drop
   return null;
 }
 

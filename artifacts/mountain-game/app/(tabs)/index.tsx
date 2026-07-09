@@ -1758,7 +1758,7 @@ export default function GameScreen() {
             drops.push({ type: "potion", potion: drop.potion });
           } else if (drop?.type === "chest") {
             droppedChest = drop.chest;
-            drops.push({ type: "chest", chest: drop.chest });
+            drops.push({ type: "chest", chest: drop.chest, collectable: drop.collectable });
           } else if (drop?.type === "tool") {
             drops.push({ type: "tool", tool: drop.tool });
           }
@@ -1845,7 +1845,11 @@ export default function GameScreen() {
           } else if (drop.type === "potion") {
             addPotionToBag(drop.potion);
           } else if (drop.type === "chest") {
-            setPendingDropChest(drop.chest);
+            if (drop.collectable) {
+              setPendingDropChest(drop.chest);
+            } else {
+              setAutoOpenChest(drop.chest);
+            }
             pendingDropCooldownRef.current = 400;
           } else if (drop.type === "tool") {
             addToolToBag(drop.tool);
