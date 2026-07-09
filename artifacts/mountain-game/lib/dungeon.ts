@@ -19,7 +19,7 @@ export const DUNGEON_HP_REGEN_PCT = 0.005; // 0.5% per explore
 // Common stays fixed; all higher rarities scale up by (1 + 0.01*level)
 // making rarer encounters proportionally more common deeper in.
 
-const BASE_RARITY_WEIGHTS = [60, 25, 10, 5.9, 2.9, 0.98, 0.2, 0.02];
+const BASE_RARITY_WEIGHTS = [55, 25, 10, 5.9, 2.9, 0.98, 0.2, 0.02];
 
 export function rollDungeonRarity(dungeonLevel: number): RarityName {
   const weights = BASE_RARITY_WEIGHTS.map((w, i) =>
