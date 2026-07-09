@@ -1671,24 +1671,21 @@ export default function GameScreen() {
           return;
         }
         incrementEnemiesDefeated();
-        // Apply gold+xp first, then atomically save post-battle HP + regen in one state update.
-        // Using setDungeonHpAndRegen avoids the race where separate setDungeonHp +
-        // incrementDungeonExplore calls could clobber each other when batched.
         const npc = battleNpcRef.current;
         if (npc) {
+          // Set HP FIRST so stateRef immediately reflects the post-battle value.
+          // Gold and XP updates that follow will chain from this correct base via
+          // React's functional-update batching, so they preserve dungeonCurrentHp.
+          const { leveledUp: dungeonLeveledUp, newLevel: dungeonNewLevel } = setDungeonHpAndRegen(remainingHp);
           addDungeonGold(npc.goldReward);
           applyDungeonXp(npc.xpReward);
-          // Atomic HP set + regen + level-tick in one state update
-          const { leveledUp: dungeonLeveledUp, newLevel: dungeonNewLevel } = setDungeonHpAndRegen(remainingHp);
-          // Roll drop — show in BattleDropModal (goes to dungeon bag on collect)
+          // Roll drop — rollDungeonNpcDrop always returns either material or chest (never null)
           const drop = rollDungeonNpcDrop(npc, char.dungeonLevel ?? 0);
           const dungeonDrops: BattleDrop[] = [];
-          if (drop) {
-            if (drop.type === "material") {
-              dungeonDrops.push({ type: "material", material: drop.material, count: drop.count });
-            } else if (drop.type === "chest") {
-              dungeonDrops.push({ type: "chest", chest: drop.chest });
-            }
+          if (drop.type === "material") {
+            dungeonDrops.push({ type: "material", material: drop.material, count: drop.count });
+          } else if (drop.type === "chest") {
+            dungeonDrops.push({ type: "chest", chest: drop.chest });
           }
           let dropSuffix = "";
           if (dungeonDrops[0]?.type === "material") dropSuffix = ` · ${dungeonDrops[0].material.rarity} ${dungeonDrops[0].material.type}`;

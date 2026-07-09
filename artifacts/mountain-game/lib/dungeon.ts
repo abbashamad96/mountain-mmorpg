@@ -175,12 +175,12 @@ export function rollDungeonGoldXp(
 }
 
 // ─── Dungeon NPC Drop ─────────────────────────────────────────────────────────
-// 65% material, 35% chest (with 1% upgrade, 10% collectible flag)
+// Every NPC always drops something: 65% material, 35% chest.
+// (1% chance to upgrade chest rarity, 10% chance chest is collectible)
 
 export type DungeonDropResult =
   | { type: "material"; material: Material; count: number }
-  | { type: "chest"; chest: ItemChest; collectible: boolean }
-  | null;
+  | { type: "chest"; chest: ItemChest; collectible: boolean };
 
 export function rollDungeonNpcDrop(
   npc: NpcBattleStats,
@@ -189,7 +189,7 @@ export function rollDungeonNpcDrop(
   const r = Math.random() * 100;
 
   if (r < 65) {
-    // Material drop
+    // 65% — material drop
     const matType = DUNGEON_MATERIAL_TYPES[Math.floor(Math.random() * DUNGEON_MATERIAL_TYPES.length)];
     const rarity = rollDungeonRarity(dungeonLevel);
     let version = npc.version as VersionNum;
@@ -197,11 +197,11 @@ export function rollDungeonNpcDrop(
     return { type: "material", material: { type: matType, rarity, version }, count: 1 };
   }
 
-  // 35% chest drop
+  // 35% — chest drop
   let rarity = npc.rarity;
   let tier   = npc.version as ItemTier;
 
-  // 1% chance: upgrade chest
+  // 1% chance: upgrade chest rarity by one tier
   if (Math.random() < 0.01) {
     const idx = ITEM_RARITIES.indexOf(rarity as any);
     if (idx >= 0 && idx < ITEM_RARITIES.length - 1) {
@@ -217,7 +217,7 @@ export function rollDungeonNpcDrop(
     tradable: true,
   };
 
-  // 10% of time: collectible (don't auto-open)
+  // 10% chance: collectible (stays in dungeon bag, not auto-opened)
   const collectible = Math.random() < 0.1;
   return { type: "chest", chest, collectible };
 }
