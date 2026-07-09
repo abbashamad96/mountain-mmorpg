@@ -210,7 +210,7 @@ export function calcXpToNext(level: number): number {
 
 // ─── Rarity Rolls ────────────────────────────────────────────────────────────
 
-const RARITY_WEIGHTS = [60, 25, 10, 5.9, 2.9, 0.98, 0.2, 0.02];
+const RARITY_WEIGHTS = [55, 25, 10, 5.9, 2.9, 0.98, 0.2, 0.02];
 const RARITY_TOTAL = RARITY_WEIGHTS.reduce((a, b) => a + b, 0);
 
 export function rollRarity(): RarityName {

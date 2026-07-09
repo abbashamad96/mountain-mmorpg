@@ -1409,8 +1409,8 @@ export default function GameScreen() {
       };
 
       const eventRoll = Math.random();
-      if (eventRoll < 0.65) {
-        // Gold + XP event (65%)
+      if (eventRoll < 0.70) {
+        // Gold + XP event (70%)
         const result = rollDungeonGoldXp(char, char.dungeonLevel ?? 0);
         applyDungeonXp(result.xp);
         addDungeonGold(result.gold);
@@ -1426,14 +1426,14 @@ export default function GameScreen() {
         dungeonRegenAndLevel();
         if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
         cooldownTimer.current = setTimeout(() => setIsInteracting(false), duration);
-      } else if (eventRoll < 0.75) {
+      } else if (eventRoll < 0.80) {
         // Battle (10%) — use real NPC formula + dungeon level amplification
         const npc = buildDungeonNpc(char, char.dungeonLevel ?? 0);
         battleNpcRef.current = npc;
         setBattleNpc(npc);
         // regen happens when battle resolves (in handleBattleComplete via incrementDungeonExplore)
         setShowBattle(true);
-      } else if (eventRoll < 0.85) {
+      } else if (eventRoll < 0.90) {
         // Gather event (10%) — open GatherModal, materials → dungeon bag
         const mat = rollDungeonGatherMaterial(char.dungeonLevel ?? 0);
         gatherXpRef.current = 0;
