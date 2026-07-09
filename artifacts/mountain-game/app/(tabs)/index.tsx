@@ -1741,7 +1741,7 @@ export default function GameScreen() {
 
         if (victory) {
           const drop: NpcDropResult = rollNpcDrop(npc);
-          if (drop?.type === "material") {
+          if (drop.type === "material") {
             droppedMat = drop.material;
             dropCount = drop.count;
             drops.push({
@@ -1749,17 +1749,9 @@ export default function GameScreen() {
               material: drop.material,
               count: drop.count,
             });
-          } else if (drop?.type === "item") {
-            droppedItem = drop.item;
-            drops.push({ type: "item", item: drop.item });
-          } else if (drop?.type === "potion") {
-            droppedPotion = drop.potion;
-            drops.push({ type: "potion", potion: drop.potion });
-          } else if (drop?.type === "chest") {
+          } else if (drop.type === "chest") {
             droppedChest = drop.chest;
             drops.push({ type: "chest", chest: drop.chest });
-          } else if (drop?.type === "tool") {
-            drops.push({ type: "tool", tool: drop.tool });
           }
         }
 
