@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Colors from "@/constants/colors";
 import { OrnatePanel, FantasyButton } from "@/components/ui";
 import { MaterialEntry, GameItem, ItemChest, Potion, RARITY_COLORS } from "@/context/GameContext";
@@ -220,6 +220,10 @@ interface DungeonDeathModalProps {
   survivingItems: GameItem[];
   survivingChests: ItemChest[];
   survivingPotions: Potion[];
+  lostMaterials: MaterialEntry[];
+  lostItems: GameItem[];
+  lostChests: ItemChest[];
+  lostPotions: Potion[];
   onClose: () => void;
 }
 
@@ -232,10 +236,17 @@ export function DungeonDeathModal({
   survivingItems,
   survivingChests,
   survivingPotions,
+  lostMaterials,
+  lostItems,
+  lostChests,
+  lostPotions,
   onClose,
 }: DungeonDeathModalProps) {
-  const totalSurvivedItems =
-    survivingItems.length + survivingChests.length + survivingPotions.length + survivingMaterials.length;
+  const [tab, setTab] = React.useState<"kept" | "lost">("kept");
+
+  const totalKept = survivingItems.length + survivingChests.length + survivingPotions.length + survivingMaterials.length;
+  const totalLost = lostItems.length + lostChests.length + lostPotions.length + lostMaterials.length;
+  const hasAnyLoot = totalKept > 0 || totalLost > 0;
 
   return (
     <Modal transparent visible={visible} animationType="fade">
@@ -256,18 +267,59 @@ export function DungeonDeathModal({
               <Text style={[ss.statVal, { color: "#EF4444" }]}>−{goldLost.toLocaleString()} 🪙</Text>
             </View>
 
-            {totalSurvivedItems > 0 ? (
-              <ScrollView style={{ maxHeight: 260 }} showsVerticalScrollIndicator={false}>
-                <LootGrid
-                  materials={survivingMaterials}
-                  items={survivingItems}
-                  chests={survivingChests}
-                  potions={survivingPotions}
-                  label="ITEMS RECOVERED"
-                />
-              </ScrollView>
-            ) : (
-              <Text style={ss.hint}>Nothing was recovered from the dungeon.</Text>
+            {hasAnyLoot && (
+              <>
+                <View style={ss.tabRow}>
+                  <Pressable
+                    style={[ss.tabBtn, tab === "kept" && ss.tabBtnActive]}
+                    onPress={() => setTab("kept")}
+                  >
+                    <Text style={[ss.tabBtnTxt, tab === "kept" && { color: Colors.game.green }]}>
+                      ✅ Kept ({totalKept})
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    style={[ss.tabBtn, tab === "lost" && ss.tabBtnActiveLost]}
+                    onPress={() => setTab("lost")}
+                  >
+                    <Text style={[ss.tabBtnTxt, tab === "lost" && { color: "#EF4444" }]}>
+                      💀 Lost ({totalLost})
+                    </Text>
+                  </Pressable>
+                </View>
+
+                <ScrollView style={{ maxHeight: 220 }} showsVerticalScrollIndicator={false}>
+                  {tab === "kept" ? (
+                    totalKept > 0 ? (
+                      <LootGrid
+                        materials={survivingMaterials}
+                        items={survivingItems}
+                        chests={survivingChests}
+                        potions={survivingPotions}
+                        label="RECOVERED"
+                      />
+                    ) : (
+                      <Text style={ss.hint}>Nothing was recovered.</Text>
+                    )
+                  ) : (
+                    totalLost > 0 ? (
+                      <LootGrid
+                        materials={lostMaterials}
+                        items={lostItems}
+                        chests={lostChests}
+                        potions={lostPotions}
+                        label="LOST"
+                      />
+                    ) : (
+                      <Text style={ss.hint}>Nothing was lost from your bag.</Text>
+                    )
+                  )}
+                </ScrollView>
+              </>
+            )}
+
+            {!hasAnyLoot && (
+              <Text style={ss.hint}>You had no loot in your dungeon bag.</Text>
             )}
 
             <FantasyButton label="Return to World" variant="ruby" size="md" onPress={onClose} />
@@ -420,6 +472,33 @@ const ss = StyleSheet.create({
     flexDirection: "row",
     gap: 10,
     justifyContent: "center",
+  },
+  tabRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  tabBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: Colors.game.border,
+    alignItems: "center",
+    backgroundColor: Colors.game.surface,
+  },
+  tabBtnActive: {
+    borderColor: Colors.game.green,
+    backgroundColor: Colors.game.green + "18",
+  },
+  tabBtnActiveLost: {
+    borderColor: "#EF4444",
+    backgroundColor: "#EF444418",
+  },
+  tabBtnTxt: {
+    fontSize: 11,
+    fontFamily: "Inter_700Bold",
+    color: Colors.game.textDim,
+    letterSpacing: 0.5,
   },
 });
 

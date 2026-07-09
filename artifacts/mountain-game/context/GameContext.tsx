@@ -277,7 +277,7 @@ export function rollNpcDrop(npc: NpcBattleStats): NpcDropResult {
   if (r < 20) {
     // 20% chest drop — same rarity as NPC, inherits tier with 1% upgrade chance
     const chest = rollChestFromMonster(npc.rarity, npc.version as ItemTier);
-    const collectable = Math.random() < 0.10; // 10% pickable, 90% auto-open
+    const collectable = Math.random() < 0.05; // 5% pickable, 95% auto-open
     return { type: "chest", chest, collectable };
   }
 
@@ -753,7 +753,7 @@ interface GameContextType {
   convertRubyShards: () => { success: boolean; rubiesGained: number; shardsConsumed: number };
   // ── Infinite Dungeon ──
   enterDungeon: () => { ok: boolean; reason?: string };
-  exitDungeon: (died: boolean) => void;
+  exitDungeon: (died: boolean, pre?: { goldKept: number; survivingMaterials: MaterialEntry[]; survivingItems: GameItem[]; survivingChests: ItemChest[]; survivingPotions: Potion[] }) => void;
   setDungeonHp: (hp: number) => void;
   addDungeonGold: (amount: number) => void;
   applyDungeonXp: (xp: number) => { actualXp: number; xpBonus: number };
@@ -1406,7 +1406,13 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     return { ok: true };
   }, []);
 
-  const exitDungeon = useCallback((died: boolean): void => {
+  const exitDungeon = useCallback((died: boolean, pre?: {
+    goldKept: number;
+    survivingMaterials: MaterialEntry[];
+    survivingItems: GameItem[];
+    survivingChests: ItemChest[];
+    survivingPotions: Potion[];
+  }): void => {
     setGameState((prev) => {
       const char = prev.character;
       let newGold = char.gold;
@@ -1416,35 +1422,48 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       let newPotionBag = [...char.potionBag];
 
       if (died) {
-        // Death penalty: add dungeon gold * 0.5 back to main
-        newGold += Math.floor((char.dungeonGold ?? 0) * 0.5);
-        // Materials: floor(count/2) + optional extra if odd
-        for (const entry of (char.dungeonMaterials ?? [])) {
-          const loseBase = Math.floor(entry.count / 2);
-          const oddUnit = entry.count % 2;
-          const loseExtra = oddUnit > 0 && Math.random() < 0.5 ? 1 : 0;
-          const survived = entry.count - loseBase - loseExtra;
-          if (survived > 0) {
+        if (pre) {
+          // Use pre-computed survival results from handleDungeonExit
+          newGold += pre.goldKept;
+          for (const entry of pre.survivingMaterials) {
             const key = entry.key;
             const idx = newMaterials.findIndex(e => e.key === key);
             if (idx >= 0) {
-              newMaterials[idx] = { ...newMaterials[idx], count: newMaterials[idx].count + survived };
+              newMaterials[idx] = { ...newMaterials[idx], count: newMaterials[idx].count + entry.count };
             } else {
-              newMaterials.push({ ...entry, count: survived });
+              newMaterials.push({ ...entry });
             }
           }
-        }
-        // Items: each 50% chance to survive
-        for (const item of (char.dungeonItemBag ?? [])) {
-          if (Math.random() >= 0.5) newItemBag.push(item);
-        }
-        // Chests: each 50% chance to survive
-        for (const chest of (char.dungeonChestBag ?? [])) {
-          if (Math.random() >= 0.5) newChestBag.push(chest);
-        }
-        // Potions: each 50% chance to survive
-        for (const potion of (char.dungeonPotionBag ?? [])) {
-          if (Math.random() >= 0.5) newPotionBag.push(potion);
+          newItemBag = [...newItemBag, ...pre.survivingItems];
+          newChestBag = [...newChestBag, ...pre.survivingChests];
+          newPotionBag = [...newPotionBag, ...pre.survivingPotions];
+        } else {
+          // Fallback: compute internally (crash-recovery path)
+          newGold += Math.floor((char.dungeonGold ?? 0) * 0.5);
+          for (const entry of (char.dungeonMaterials ?? [])) {
+            const loseBase = Math.floor(entry.count / 2);
+            const oddUnit = entry.count % 2;
+            const loseExtra = oddUnit > 0 && Math.random() < 0.5 ? 1 : 0;
+            const survived = entry.count - loseBase - loseExtra;
+            if (survived > 0) {
+              const key = entry.key;
+              const idx = newMaterials.findIndex(e => e.key === key);
+              if (idx >= 0) {
+                newMaterials[idx] = { ...newMaterials[idx], count: newMaterials[idx].count + survived };
+              } else {
+                newMaterials.push({ ...entry, count: survived });
+              }
+            }
+          }
+          for (const item of (char.dungeonItemBag ?? [])) {
+            if (Math.random() >= 0.5) newItemBag.push(item);
+          }
+          for (const chest of (char.dungeonChestBag ?? [])) {
+            if (Math.random() >= 0.5) newChestBag.push(chest);
+          }
+          for (const potion of (char.dungeonPotionBag ?? [])) {
+            if (Math.random() >= 0.5) newPotionBag.push(potion);
+          }
         }
       } else {
         // Normal exit: transfer all dungeon items to main

@@ -1128,6 +1128,12 @@ export default function GameScreen() {
   const [showDungeonDeath, setShowDungeonDeath] = useState(false);
   const [dungeonDeathGoldKept, setDungeonDeathGoldKept] = useState(0);
   const [dungeonDeathGoldLost, setDungeonDeathGoldLost] = useState(0);
+  const [dungeonDeathSurvived, setDungeonDeathSurvived] = useState<{
+    materials: MaterialEntry[]; items: GameItem[]; chests: ItemChest[]; potions: Potion[];
+  }>({ materials: [], items: [], chests: [], potions: [] });
+  const [dungeonDeathLost, setDungeonDeathLost] = useState<{
+    materials: MaterialEntry[]; items: GameItem[]; chests: ItemChest[]; potions: Potion[];
+  }>({ materials: [], items: [], chests: [], potions: [] });
   const [pendingDeathRecovery, setPendingDeathRecovery] = useState(false);
   const [showDungeonExitSummary, setShowDungeonExitSummary] = useState(false);
   const [dungeonExitSummaryData, setDungeonExitSummaryData] = useState<{
@@ -1358,10 +1364,43 @@ export default function GameScreen() {
     if (died) {
       const kept = Math.floor(totalDungeonGold * 0.5);
       const lost = totalDungeonGold - kept;
+
+      // Compute survival rolls here so we can show lost vs kept in the modal
+      const survivingMaterials: MaterialEntry[] = [];
+      const lostMaterials: MaterialEntry[] = [];
+      for (const entry of snapshotMaterials) {
+        const loseBase = Math.floor(entry.count / 2);
+        const oddUnit = entry.count % 2;
+        const loseExtra = oddUnit > 0 && Math.random() < 0.5 ? 1 : 0;
+        const survived = entry.count - loseBase - loseExtra;
+        const lostCount = entry.count - survived;
+        if (survived > 0) survivingMaterials.push({ ...entry, count: survived });
+        if (lostCount > 0) lostMaterials.push({ ...entry, count: lostCount });
+      }
+      const survivingItems: GameItem[] = [];
+      const lostItems: GameItem[] = [];
+      for (const item of snapshotItems) {
+        if (Math.random() >= 0.5) survivingItems.push(item);
+        else lostItems.push(item);
+      }
+      const survivingChests: ItemChest[] = [];
+      const lostChests: ItemChest[] = [];
+      for (const chest of snapshotChests) {
+        if (Math.random() >= 0.5) survivingChests.push(chest);
+        else lostChests.push(chest);
+      }
+      const survivingPotions: Potion[] = [];
+      const lostPotions: Potion[] = [];
+      for (const potion of snapshotPotions) {
+        if (Math.random() >= 0.5) survivingPotions.push(potion);
+        else lostPotions.push(potion);
+      }
+
       setDungeonDeathGoldKept(kept);
       setDungeonDeathGoldLost(lost);
-      exitDungeon(true);
-      // exitDungeon applies 50% survival to each item — snapshot for display
+      setDungeonDeathSurvived({ materials: survivingMaterials, items: survivingItems, chests: survivingChests, potions: survivingPotions });
+      setDungeonDeathLost({ materials: lostMaterials, items: lostItems, chests: lostChests, potions: lostPotions });
+      exitDungeon(true, { goldKept: kept, survivingMaterials, survivingItems, survivingChests, survivingPotions });
       setShowDungeonDeath(true);
     } else {
       setDungeonExitSummaryData({
@@ -1561,13 +1600,13 @@ export default function GameScreen() {
       setBattleNpc(roll.npc);
       setShowBattle(true);
     } else if (roll.type === "item_chest" && roll.chest) {
-      const autoOpen = Math.random() < 0.9;
+      const autoOpen = Math.random() < 0.95;
       if (autoOpen) {
-        // 90%: auto-open chest — goes straight to ChestOpenModal
+        // 95%: auto-open chest — goes straight to ChestOpenModal
         pendingDropCooldownRef.current = duration;
         setAutoOpenChest(roll.chest);
       } else {
-        // 10%: collectable chest — shown in ChestDropModal
+        // 5%: collectable chest — shown in ChestDropModal
         pendingDropCooldownRef.current = duration;
         setPendingDropChest(roll.chest);
         addLogEntry({
@@ -2292,16 +2331,6 @@ export default function GameScreen() {
       <CraftingModal
         visible={showCrafting}
         onClose={() => setShowCrafting(false)}
-        onListItemOnAh={(item) => {
-          setPreSelectItemForAh(item);
-          setShowAuction(true);
-          setShowCrafting(false);
-        }}
-        onListPotionOnAh={(potion) => {
-          setPreSelectPotionForAh(potion);
-          setShowAuction(true);
-          setShowCrafting(false);
-        }}
       />
       <AuctionHouseModal
         visible={showAuction}
@@ -2703,11 +2732,18 @@ export default function GameScreen() {
         dungeonLevel={char.dungeonLevel ?? 0}
         goldKept={dungeonDeathGoldKept}
         goldLost={dungeonDeathGoldLost}
-        survivingMaterials={char.dungeonMaterials ?? []}
-        survivingItems={char.dungeonItemBag ?? []}
-        survivingChests={char.dungeonChestBag ?? []}
-        survivingPotions={char.dungeonPotionBag ?? []}
-        onClose={() => setShowDungeonDeath(false)}
+        survivingMaterials={dungeonDeathSurvived.materials}
+        survivingItems={dungeonDeathSurvived.items}
+        survivingChests={dungeonDeathSurvived.chests}
+        survivingPotions={dungeonDeathSurvived.potions}
+        lostMaterials={dungeonDeathLost.materials}
+        lostItems={dungeonDeathLost.items}
+        lostChests={dungeonDeathLost.chests}
+        lostPotions={dungeonDeathLost.potions}
+        onClose={() => {
+          setShowDungeonDeath(false);
+          setIsInteracting(false);
+        }}
       />
       {dungeonExitSummaryData && (
         <DungeonExitSummaryModal

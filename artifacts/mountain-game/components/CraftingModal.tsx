@@ -109,13 +109,11 @@ const eS = StyleSheet.create({
 interface Props {
   visible: boolean;
   onClose: () => void;
-  onListItemOnAh?: (item: GameItem) => void;
-  onListPotionOnAh?: (potion: Potion) => void;
 }
 
 const INITIAL_ALLOCATION: Record<MaterialType, number> = { Wood: 0, Ore: 0, Herb: 0, Leather: 0 };
 
-export function CraftingModal({ visible, onClose, onListItemOnAh, onListPotionOnAh }: Props) {
+export function CraftingModal({ visible, onClose }: Props) {
   const { gameState, startCraftingJob, collectCraftBatch, regenCraftingEnergy, checkCraftingJobs, equipItem, removeItemFromBag, salvageItem, sellItemToNpc, consumePotion } = useGame();
   const char = gameState.character;
   const skill = char.craftingSkill;
@@ -562,15 +560,7 @@ export function CraftingModal({ visible, onClose, onListItemOnAh, onListPotionOn
       }}
       onSalvageItem={(item) => salvageItem(item.id)}
       onSellItemToNpc={(item) => sellItemToNpc(item.id)}
-      onSellOnAh={onListItemOnAh ? (item) => {
-        setShowReveal(false);
-        onListItemOnAh(item);
-      } : undefined}
       onUsePotion={(potion) => consumePotion(potion)}
-      onSellPotionOnAh={onListPotionOnAh ? (potion) => {
-        setShowReveal(false);
-        onListPotionOnAh(potion);
-      } : undefined}
     />
     </>
   );

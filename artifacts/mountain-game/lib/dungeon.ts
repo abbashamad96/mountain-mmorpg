@@ -217,15 +217,15 @@ export function rollDungeonNpcDrop(
     tradable: true,
   };
 
-  // 10% chance: collectible (stays in dungeon bag, not auto-opened)
-  const collectible = Math.random() < 0.1;
+  // 5% chance: collectible (stays in dungeon bag, not auto-opened)
+  const collectible = Math.random() < 0.05;
   return { type: "chest", chest, collectible };
 }
 
 // ─── Dungeon Chest Event (pure chest, 10% encounter slot) ────────────────────
 // Always produces a chest. Rarity and tier use the same dungeon-level-scaled
-// rolls as NPC drops. 10% of chests are "collectible" (kept in dungeon bag);
-// the remaining 90% auto-open immediately when the event fires.
+// rolls as NPC drops. 5% of chests are "collectible" (kept in dungeon bag);
+// the remaining 95% auto-open immediately when the event fires.
 
 export function rollDungeonChestEvent(dungeonLevel: number): { chest: ItemChest; collectible: boolean } {
   let rarity = rollDungeonRarity(dungeonLevel);
@@ -247,8 +247,8 @@ export function rollDungeonChestEvent(dungeonLevel: number): { chest: ItemChest;
     tradable: true,
   };
 
-  // 10% collectible → stays in dungeon bag; 90% → auto-opens
-  const collectible = Math.random() < 0.1;
+  // 5% collectible → stays in dungeon bag; 95% → auto-opens
+  const collectible = Math.random() < 0.05;
   return { chest, collectible };
 }
 

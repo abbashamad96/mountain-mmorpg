@@ -30,15 +30,13 @@ interface CraftRevealModalProps {
   onEquipItem?: (item: GameItem) => void;
   onSalvageItem?: (item: GameItem) => void;
   onSellItemToNpc?: (item: GameItem) => void;
-  onSellOnAh?: (item: GameItem) => void;
   onUsePotion?: (potion: Potion) => void;
-  onSellPotionOnAh?: (potion: Potion) => void;
 }
 
 export function CraftRevealModal({
   visible, results, onClose, playerLevel = 1,
-  onEquipItem, onSalvageItem, onSellItemToNpc, onSellOnAh,
-  onUsePotion, onSellPotionOnAh,
+  onEquipItem, onSalvageItem, onSellItemToNpc,
+  onUsePotion,
 }: CraftRevealModalProps) {
   const [index, setIndex] = useState(0);
   const [salvagePreview, setSalvagePreview] = useState<{ item: GameItem; result: ReturnType<typeof rollSalvageYield>; xp: number } | null>(null);
@@ -239,14 +237,6 @@ export function CraftRevealModal({
                             );
                           })()
                         )}
-                        {onSellOnAh && item.tradable && (
-                          <Pressable
-                            style={[ss.actionBtn, { borderColor: Colors.game.gold, backgroundColor: Colors.game.gold + "22", flex: 1 }]}
-                            onPress={() => doAction(() => onSellOnAh(item))}
-                          >
-                            <Text style={[ss.actionBtnTxt, { color: Colors.game.gold }]}>SELL ON AH</Text>
-                          </Pressable>
-                        )}
                       </View>
                       <View style={ss.actionRow}>
                         {onSalvageItem && (
@@ -281,14 +271,6 @@ export function CraftRevealModal({
                       onPress={() => doAction(() => onUsePotion(potion))}
                     >
                       <Text style={[ss.actionBtnTxt, { color: rc }]}>USE NOW</Text>
-                    </Pressable>
-                  )}
-                  {onSellPotionOnAh && potion.tradable && (
-                    <Pressable
-                      style={[ss.actionBtn, { borderColor: Colors.game.gold, backgroundColor: Colors.game.gold + "22", flex: 1 }]}
-                      onPress={() => doAction(() => onSellPotionOnAh(potion))}
-                    >
-                      <Text style={[ss.actionBtnTxt, { color: Colors.game.gold }]}>LIST ON AH</Text>
                     </Pressable>
                   )}
                 </View>
