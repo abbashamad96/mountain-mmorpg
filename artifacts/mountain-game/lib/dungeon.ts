@@ -76,8 +76,8 @@ export function buildDungeonNpc(
   const playerLevel = char.level;
   const level = Math.max(1, playerLevel + 1);
 
-  const baseMultiplier = 1.5 + idx * 0.1;
-  const tierMultiplier = [1.0, 1.1, 1.2, 1.35][version];
+  const baseMultiplier = 0.7 + idx * 0.1;
+  const tierMultiplier = [1.0, 1.1, 1.2, 1.25][version];
   const basePool = Math.max(3, baseMultiplier * tierMultiplier * level);
 
   // Dungeon level scaling: each level adds max(round(basePool * 0.5%), flat) per level
