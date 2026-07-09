@@ -1043,6 +1043,7 @@ export default function GameScreen() {
     consumeDungeonPotion,
     incrementDungeonExplore,
     setDungeonHpAndRegen,
+    getDungeonHp,
   } = useGame();
   const {
     ahEvents,
@@ -1094,9 +1095,6 @@ export default function GameScreen() {
   const [battleNpc, setBattleNpc] = useState<NpcBattleStats | null>(null);
   const battleNpcRef = useRef<NpcBattleStats | null>(null);
   const [showBattle, setShowBattle] = useState(false);
-  // Synchronous dungeon HP ref — bypasses React batching so BattleModal always
-  // reads the latest HP value even when state updates haven't flushed yet.
-  const dungeonHpRef = useRef<number>(char.dungeonCurrentHp ?? 0);
   const [preSelectForAh, setPreSelectForAh] = useState<MaterialEntry | null>(
     null,
   );
@@ -2646,7 +2644,7 @@ export default function GameScreen() {
         npc={battleNpc}
         playerStats={getEffectiveStats(char)}
         playerLevel={char.level}
-        startingHp={char.inDungeon ? (char.dungeonCurrentHp ?? undefined) : undefined}
+        startingHp={char.inDungeon ? getDungeonHp() : undefined}
         healingPotions={[
           ...char.potionBag.filter((p) => p.type === "Heal"),
           ...(char.inDungeon ? (char.dungeonPotionBag ?? []).filter((p) => p.type === "Heal") : []),

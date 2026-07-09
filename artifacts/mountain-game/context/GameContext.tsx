@@ -793,6 +793,8 @@ interface GameContextType {
   consumeDungeonPotion: (potion: Potion) => void;
   incrementDungeonExplore: () => { leveledUp: boolean; newLevel: number };
   setDungeonHpAndRegen: (hp: number) => { leveledUp: boolean; newLevel: number };
+  /** Synchronous HP read — bypasses React batching by reading stateRef directly. */
+  getDungeonHp: () => number;
 }
 
 const GameContext = createContext<GameContextType | null>(null);
@@ -1559,6 +1561,10 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     return { leveledUp, newLevel };
   }, []);
 
+  const getDungeonHp = useCallback((): number => {
+    return stateRef.current.character.dungeonCurrentHp ?? 0;
+  }, []);
+
   const addDungeonGold = useCallback((amount: number): void => {
     if (amount <= 0) return;
     setGameState((prev) => {
@@ -1708,7 +1714,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <GameContext.Provider
-      value={{ gameState, setScene, setCurrentMap, applyGoldXp, addMaterials, addMaterialCount, removeMaterial, allocateStat, addLogEntry, incrementEvents, incrementEnemiesDefeated, loadState, resetGameState, equipItem, unequipItem, addItemToBag, removeItemFromBag, addChestToBag, removeChestFromBag, addPotionToBag, removePotionFromBag, consumePotion, getActiveBuffMultiplier, addToolToBag, removeToolFromBag, equipGatheringTool, unequipGatheringTool, craftItem, salvageItem, sellItemToNpc, startCraftingJob, collectCraftBatch, regenCraftingEnergy, checkCraftingJobs, useSweepCharge, purchaseEnergyWithRubies, purchaseEnergyLimitExtender, convertRubyShards, enterDungeon, exitDungeon, setDungeonHp, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonItem, addDungeonChest, addDungeonPotion, consumeDungeonPotion, incrementDungeonExplore, setDungeonHpAndRegen }}
+      value={{ gameState, setScene, setCurrentMap, applyGoldXp, addMaterials, addMaterialCount, removeMaterial, allocateStat, addLogEntry, incrementEvents, incrementEnemiesDefeated, loadState, resetGameState, equipItem, unequipItem, addItemToBag, removeItemFromBag, addChestToBag, removeChestFromBag, addPotionToBag, removePotionFromBag, consumePotion, getActiveBuffMultiplier, addToolToBag, removeToolFromBag, equipGatheringTool, unequipGatheringTool, craftItem, salvageItem, sellItemToNpc, startCraftingJob, collectCraftBatch, regenCraftingEnergy, checkCraftingJobs, useSweepCharge, purchaseEnergyWithRubies, purchaseEnergyLimitExtender, convertRubyShards, enterDungeon, exitDungeon, setDungeonHp, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonItem, addDungeonChest, addDungeonPotion, consumeDungeonPotion, incrementDungeonExplore, setDungeonHpAndRegen, getDungeonHp }}
     >
       {children}
     </GameContext.Provider>
