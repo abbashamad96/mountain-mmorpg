@@ -146,6 +146,11 @@ export function BattleModal({ visible, npc, playerStats, playerLevel, healingPot
   const healingPotionsRef = useRef(healingPotions);
   healingPotionsRef.current = healingPotions;
 
+  // Always call the latest onComplete — handleAttack/handleFlee have empty deps
+  // and would otherwise capture a stale closure from the initial render.
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+
   const [healUsed, setHealUsed] = useState(false);
   const healUsedRef = useRef(false);
 
@@ -291,7 +296,7 @@ export function BattleModal({ visible, npc, playerStats, playerLevel, healingPot
       Animated.timing(scaleAnim, { toValue: 0.88, duration: 220, useNativeDriver: true }),
     ]).start(() => {
       const n = npcRef.current;
-      onComplete(victory, victory && n ? n.goldReward : 0, victory && n ? n.xpReward : 0, playerHpRef.current);
+      onCompleteRef.current(victory, victory && n ? n.goldReward : 0, victory && n ? n.xpReward : 0, playerHpRef.current);
     });
   }
 
