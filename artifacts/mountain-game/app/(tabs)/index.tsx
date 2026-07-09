@@ -1094,6 +1094,9 @@ export default function GameScreen() {
   const [battleNpc, setBattleNpc] = useState<NpcBattleStats | null>(null);
   const battleNpcRef = useRef<NpcBattleStats | null>(null);
   const [showBattle, setShowBattle] = useState(false);
+  // Synchronous dungeon HP ref — bypasses React batching so BattleModal always
+  // reads the latest HP value even when state updates haven't flushed yet.
+  const dungeonHpRef = useRef<number>(char.dungeonCurrentHp ?? 0);
   const [preSelectForAh, setPreSelectForAh] = useState<MaterialEntry | null>(
     null,
   );
