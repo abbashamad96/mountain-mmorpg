@@ -264,15 +264,55 @@ const DROP_COUNT_RANGE: Record<RarityName, [number, number]> = {
 };
 
 export type NpcDropResult =
+  | null
   | { type: "material"; material: Material; count: number }
-  | { type: "chest";  chest: ItemChest };
+  | { type: "item";    item: GameItem }
+  | { type: "potion"; potion: Potion }
+  | { type: "chest";  chest: ItemChest }
+  | { type: "tool";   tool: GatheringTool };
 
-/** Every NPC now guarantees a drop: 65% material, 35% chest (no empty drops). */
 export function rollNpcDrop(npc: NpcBattleStats): NpcDropResult {
   const r = Math.random() * 100;
+  const materialChance = npc.version === 3 ? 45 : 40;
 
-  if (r < 65) {
-    // 65% — material drop
+  if (r < 10) {
+    // 10% rare drop
+    const isSuperiorCosmic = npc.rarity === "Superior" || npc.rarity === "Cosmic";
+    const roll = Math.random() * 100;
+    if (isSuperiorCosmic) {
+      // Superior/Cosmic: 99% equipment, 1% tool (no potions)
+      if (roll < 1) {
+        const tool = rollToolDrop(npc.rarity, npc.version as ItemTier);
+        return { type: "tool", tool };
+      } else {
+        const item = rollItemDropFromMonster(npc.rarity, npc.version as ItemTier);
+        return { type: "item", item };
+      }
+    }
+    // Common–Legendary: 5% potion, 5% energy stone, 1% tool, 89% equipment
+    if (roll < 5) {
+      const potion = rollPotionDrop(npc.rarity, npc.version as ItemTier);
+      return { type: "potion", potion };
+    } else if (roll < 10) {
+      const potion = rollEnergyStoneDrop(npc.rarity, npc.version as ItemTier);
+      return { type: "potion", potion };
+    } else if (roll < 11) {
+      const tool = rollToolDrop(npc.rarity, npc.version as ItemTier);
+      return { type: "tool", tool };
+    } else {
+      const item = rollItemDropFromMonster(npc.rarity, npc.version as ItemTier);
+      return { type: "item", item };
+    }
+  }
+
+  if (r < 11) {
+    // 1% chest drop — goes to bag via ChestDropModal
+    const chest = rollChestFromMonster(npc.rarity, npc.version as ItemTier);
+    return { type: "chest", chest };
+  }
+
+  if (r < 11 + materialChance) {
+    // material drop
     const matType = MATERIAL_TYPES_DROP[Math.floor(Math.random() * MATERIAL_TYPES_DROP.length)];
     const rarity = npc.rarity;
     let version = npc.version as VersionNum;
@@ -282,9 +322,7 @@ export function rollNpcDrop(npc: NpcBattleStats): NpcDropResult {
     return { type: "material", material: { type: matType, rarity, version }, count };
   }
 
-  // 35% — chest drop
-  const chest = rollChestFromMonster(npc.rarity, npc.version as ItemTier);
-  return { type: "chest", chest };
+  return null;
 }
 
 // ─── Material Helpers ────────────────────────────────────────────────────────
