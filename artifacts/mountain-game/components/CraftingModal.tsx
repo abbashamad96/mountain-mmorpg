@@ -394,7 +394,8 @@ export function CraftingModal({ visible, onClose }: Props) {
                 <View style={s.qtyRow}>
                   {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((q) => {
                     const maxForEnergy = Math.floor(char.craftingEnergy / baseEnergyCost);
-                    const disabled = q > maxForEnergy;
+                    const totalSlotsForQ = MATERIAL_TYPES.reduce((sum, t) => sum + Math.floor((matByType[t] ?? 0) / q), 0);
+                    const disabled = q > maxForEnergy || totalSlotsForQ < needed;
                     return (
                       <Pressable
                         key={q}
@@ -460,7 +461,7 @@ export function CraftingModal({ visible, onClose }: Props) {
                           <Text style={s.allocAvail}>
                             {avail > 0
                               ? quantity > 1
-                                ? `${effectiveAvail} usable (${avail} total ÷${quantity})`
+                                ? `${avail} available (${effectiveAvail} slots for ×${quantity})`
                                 : `${avail} available`
                               : "none available"}
                           </Text>
@@ -530,6 +531,7 @@ export function CraftingModal({ visible, onClose }: Props) {
                 variant="gold"
                 icon="hammer"
                 glow={canCraft}
+                disabled={!canCraft}
                 onPress={handleCraft}
                 style={s.craftBtn}
                 label={
@@ -539,7 +541,7 @@ export function CraftingModal({ visible, onClose }: Props) {
                       ? `Need ⚡${energyCost} energy (have ${char.craftingEnergy})`
                       : totalAllocated < needed
                         ? `Allocate ${needed} materials (${totalAllocated}/${needed})`
-                        : "Insufficient materials for ×" + quantity
+                        : "Insufficient materials"
                 }
               />
             )}

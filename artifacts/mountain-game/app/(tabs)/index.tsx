@@ -2266,13 +2266,9 @@ export default function GameScreen() {
         >
           <View style={{ position: "relative", width: 52, height: 52 }}>
             <QuickPotionPicker
-              potionBag={char.inDungeon ? (char.dungeonPotionBag ?? []) : char.potionBag}
+              potionBag={char.potionBag}
               onUse={(potion) => {
-                if (char.inDungeon) {
-                  consumeDungeonPotion(potion);
-                } else {
-                  consumePotion(potion);
-                }
+                consumePotion(potion);
                 pushToast(`Used ${formatPotionName(potion)}`, false);
               }}
             />
