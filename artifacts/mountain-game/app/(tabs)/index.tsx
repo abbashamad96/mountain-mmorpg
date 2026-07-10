@@ -2803,7 +2803,6 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: Colors.game.background,
-    justifyContent: "space-between",
   },
 
   // ── Character header ──────────────────────────────────────────────────────
@@ -2953,7 +2952,7 @@ const styles = StyleSheet.create({
     alignSelf: "stretch",
     marginTop: 0,
   },
-  scrollBody: { flexGrow: 0, flexShrink: 1, minHeight: 260, maxHeight: 700 },
+  scrollBody: { flex: 1 },
   scrollContent: { paddingBottom: 12 },
 
   // ── Explore button at bottom ─────────────────────────────────────────────
