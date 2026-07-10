@@ -15,6 +15,10 @@ export const DUNGEON_ENTRY_COST = 50_000;
 export const DUNGEON_EXPLORES_PER_LEVEL = 10;
 export const DUNGEON_HP_REGEN_PCT = 0.005; // 0.5% per explore
 
+// Tuning constant for dungeon mob difficulty — increase to make all mobs harder,
+// decrease to soften them. Touch only this value, not the formula itself.
+export const DUNGEON_K = 1.0;
+
 // ─── Rarity Rolling with dungeon-level scaling ────────────────────────────────
 // Common stays fixed; all higher rarities scale up by (1 + 0.01*level)
 // making rarer encounters proportionally more common deeper in.
@@ -73,23 +77,18 @@ export function buildDungeonNpc(
   const rarity = rollDungeonRarity(dungeonLevel);
   const version = rollVersion();
   const idx = RARITIES.indexOf(rarity);
-  const playerLevel = char.level;
-  const level = Math.max(1, playerLevel + 1);
 
-  const baseMultiplier = 0.7 + idx * 0.1;
-  const tierMultiplier = [1.0, 1.1, 1.2, 1.25][version];
-  const basePool = Math.max(3, baseMultiplier * tierMultiplier * level);
-
-  // Dungeon level scaling: each level adds max(round(basePool * 0.5%), flat) per level
-  let dungeonBonus = 0;
-  if (dungeonLevel > 0) {
-    const flatPerLevel = dungeonLevel <= 10 ? 3 : 5;
-    const pctPerLevel = Math.round(basePool * 0.005);
-    const perLevel = Math.max(pctPerLevel, flatPerLevel);
-    dungeonBonus = dungeonLevel * perLevel;
-  }
-
-  const totalPool = basePool + dungeonBonus;
+  const baseMultiplier = 0.7 + idx * 0.1;       // rarity = mob "specialness" multiplier
+  const tierMultiplier = [1.0, 1.1, 1.2, 1.25][version]; // tier = mob "specialness" multiplier
+  // k    = tunable difficulty dial (DUNGEON_K constant above)
+  // sqrt(playerStat) = ties mob power to actual gear+level power, not raw player level,
+  //   so equipping better gear or levelling always keeps mobs relevant
+  // 1.005^D = per-floor compounding difficulty within a single dungeon run
+  const eff = getEffectiveStats(char);
+  const playerTotalStat = eff.strength + eff.health + eff.defence + eff.speed;
+  const totalPool =
+    Math.max(3, baseMultiplier * tierMultiplier * DUNGEON_K * Math.sqrt(playerTotalStat))
+    * Math.pow(1.005, dungeonLevel);
 
   const minHP  = 5;
   const minStr = 5;
@@ -107,7 +106,7 @@ export function buildDungeonNpc(
   const goldReward = Math.floor(
     (NPC_GOLD_BASE[idx] + Math.random() * NPC_GOLD_RANGE[idx]) *
       vm *
-      Math.max(1, level * 0.1) *
+      Math.max(1, (char.level + 1) * 0.1) *
       (1 + 0.01 * dungeonLevel),
   );
   const xpPct = NPC_XP_PCT[idx] * (0.8 + Math.random() * 0.4) * vm;

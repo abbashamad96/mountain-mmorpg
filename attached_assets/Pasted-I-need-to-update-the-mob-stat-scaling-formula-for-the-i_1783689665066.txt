@@ -1,0 +1,54 @@
+I need to update the mob stat scaling formula for the infinite dungeon system.
+
+Find the file(s) where mob stats are calculated for dungeon encounters (likely 
+something like a combat/mob/dungeon service or utils file — search for 
+"rarityIndex", "tierMultiplier", or "totalStatPool" if they exist, otherwise 
+search for wherever mob stats are generated per dungeon level).
+
+Replace the mob stat pool calculation with this new formula:
+
+    totalStatPool(D) = max(3, baseMultiplier × tierMultiplier × k × sqrt(playerStat)) × 1.005^D
+
+Where each part is defined as:
+
+1. baseMultiplier = 0.7 + (rarityIndex × 0.1)
+   - rarityIndex: 0 (Common) to 7 (Mythic)
+
+2. tierMultiplier = lookup table [1.0, 1.1, 1.2, 1.35] indexed by tier (0–3)
+
+3. k = a tuning constant, start at 1.0, expose this as an easily adjustable 
+   config value (e.g. a named constant or config field) so it can be tuned 
+   later without touching the formula logic
+
+4. playerStat = the player's current total stat value, using the EXISTING 
+   player stat formula already in the codebase (do not change how player 
+   stats are calculated — just read the final computed player stat value 
+   and pass it into this formula)
+
+5. D = current dungeon depth/level, starting at 0, incrementing by 1 per 
+   floor the player descends. This is DIFFERENT from and independent of 
+   player level — do not conflate dungeon depth with player level anywhere 
+   in this calculation.
+
+6. The max(3, ...) wrapper ensures the mob stat pool never drops below 3, 
+   regardless of how the rest of the formula evaluates.
+
+Requirements:
+- Do NOT change the player stat formula or gear bonus calculation — only 
+  replace the mob stat pool formula.
+- Make sure `D` (dungeon depth) is tracked separately from player level in 
+  whatever state/model represents the current dungeon run.
+- rarityIndex and tier should continue to be assigned to mobs exactly as 
+  they currently are — only the formula that turns them into a stat pool 
+  changes.
+- Add a comment above the new formula explaining briefly what each factor 
+  does (rarity/tier = mob "specialness" multipliers, k = tunable difficulty 
+  dial, sqrt(playerStat) = ties mob power to player's actual total power 
+  instead of raw level so leveling/gear never hard-caps progression, 
+  1.005^D = per-floor compounding difficulty within a single dungeon run).
+- After implementing, show me the diff before applying it, and confirm 
+  where D (dungeon depth) is being incremented/reset in the existing code 
+  so I can verify it's wired correctly.
+
+Do this one file/change at a time — show me each change before moving to 
+the next.
