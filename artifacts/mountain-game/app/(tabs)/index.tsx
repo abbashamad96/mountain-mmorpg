@@ -1717,8 +1717,12 @@ export default function GameScreen() {
           // Gold and XP updates that follow will chain from this correct base via
           // React's functional-update batching, so they preserve dungeonCurrentHp.
           const { leveledUp: dungeonLeveledUp, newLevel: dungeonNewLevel } = setDungeonHpAndRegen(remainingHp);
-          addDungeonGold(npc.goldReward);
-          applyDungeonXp(npc.xpReward);
+          const goldMult = getActiveBuffMultiplier("Gold");
+          const rawGold = npc.goldReward;
+          const boostedGold = goldMult > 1 ? Math.floor(rawGold * goldMult) : rawGold;
+          const dungeonGoldBonus = boostedGold - rawGold;
+          addDungeonGold(boostedGold);
+          const { xpBonus: dungeonXpBonus } = applyDungeonXp(npc.xpReward);
           // Roll drop — rollDungeonNpcDrop always returns either material or chest (never null)
           const drop = rollDungeonNpcDrop(npc, char.dungeonLevel ?? 0);
           const dungeonDrops: BattleDrop[] = [];
@@ -1732,11 +1736,14 @@ export default function GameScreen() {
           else if (dungeonDrops[0]?.type === "chest") dropSuffix = ` · 📦 ${dungeonDrops[0].chest.rarity} Chest`;
           addLogEntry({
             id: `db-${Date.now()}`, timestamp: Date.now(), type: "battle",
-            summary: `[Dungeon] Defeated ${npc.name} +${npc.goldReward}g +${npc.xpReward}xp${dropSuffix}`,
-            goldGained: npc.goldReward, xpGained: npc.xpReward,
+            summary: `[Dungeon] Defeated ${npc.name} +${boostedGold}g${dungeonGoldBonus > 0 ? ` (+${dungeonGoldBonus} potion)` : ""} +${npc.xpReward}xp${dungeonXpBonus > 0 ? ` (+${dungeonXpBonus} potion)` : ""}${dropSuffix}`,
+            goldGained: boostedGold, xpGained: npc.xpReward,
+            goldBonus: dungeonGoldBonus > 0 ? dungeonGoldBonus : undefined,
+            xpBonus: dungeonXpBonus > 0 ? dungeonXpBonus : undefined,
             npcRarity: npc.rarity, npcVersion: npc.version, victory: true,
             material: null,
           });
+          pushToast(`⚔ ${npc.name} +${boostedGold}g +${npc.xpReward}xp`, true);
           if (dungeonLeveledUp) {
             addLogEntry({
               id: `dlvl-${Date.now()}`, timestamp: Date.now(), type: "system",
@@ -1844,6 +1851,7 @@ export default function GameScreen() {
           chest: droppedChest,
         });
 
+        if (victory) pushToast(`⚔ ${npc.name} defeated! ${goldStr}${xpStr}`, true);
         if (drops.length > 0 && victory) {
           setBattleDrops(drops);
           setBattleDropNpcName(npc.name);
@@ -1858,7 +1866,7 @@ export default function GameScreen() {
         cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
       }
     },
-    [applyGoldXp, addLogEntry, char, handleDungeonExit, incrementEnemiesDefeated, setDungeonHpAndRegen, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonChest, addDungeonPotion, rollDungeonNpcDrop],
+    [applyGoldXp, addLogEntry, char, handleDungeonExit, incrementEnemiesDefeated, setDungeonHpAndRegen, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonChest, addDungeonPotion, rollDungeonNpcDrop, pushToast, getActiveBuffMultiplier],
   );
 
   const handleCollectBattleDrops = useCallback(
@@ -2258,8 +2266,15 @@ export default function GameScreen() {
         >
           <View style={{ position: "relative", width: 52, height: 52 }}>
             <QuickPotionPicker
-              potionBag={char.potionBag}
-              onUse={consumePotion}
+              potionBag={char.inDungeon ? (char.dungeonPotionBag ?? []) : char.potionBag}
+              onUse={(potion) => {
+                if (char.inDungeon) {
+                  consumeDungeonPotion(potion);
+                } else {
+                  consumePotion(potion);
+                }
+                pushToast(`Used ${formatPotionName(potion)}`, false);
+              }}
             />
           </View>
           <View

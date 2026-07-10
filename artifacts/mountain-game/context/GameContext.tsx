@@ -1619,13 +1619,31 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const consumeDungeonPotion = useCallback((potion: Potion): void => {
-    setGameState((prev) => ({
-      ...prev,
-      character: {
-        ...prev.character,
-        dungeonPotionBag: (prev.character.dungeonPotionBag ?? []).filter(p => p.id !== potion.id),
-      },
-    }));
+    setGameState((prev) => {
+      const char = prev.character;
+      const newDungeonPotionBag = (char.dungeonPotionBag ?? []).filter(p => p.id !== potion.id);
+      if (potion.type === "Heal") {
+        return { ...prev, character: { ...char, dungeonPotionBag: newDungeonPotionBag } };
+      }
+      if (potion.type === "Energy") {
+        const maxEnergy = CRAFTING_MAX_ENERGY + char.energyLimitExtender;
+        const newEnergy = Math.min(maxEnergy, char.craftingEnergy + potion.effectPercent);
+        return { ...prev, character: { ...char, dungeonPotionBag: newDungeonPotionBag, craftingEnergy: newEnergy } };
+      }
+      // Gold, XP, Exploration — timed buff
+      const buffType = potion.type as "Gold" | "XP" | "Exploration";
+      const now = Date.now();
+      const expiresAt = now + potion.durationSeconds * 1000;
+      const multiplier = 1 + potion.effectPercent / 100;
+      const existing = char.activeBuffs.find((b) => b.type === buffType);
+      let buffs = char.activeBuffs.filter((b) => b.type !== buffType);
+      if (existing && existing.expiresAt > now) {
+        buffs = [...buffs, { ...existing, expiresAt: Math.max(existing.expiresAt, expiresAt) }];
+      } else {
+        buffs = [...buffs, { type: buffType, multiplier, expiresAt }];
+      }
+      return { ...prev, character: { ...char, dungeonPotionBag: newDungeonPotionBag, activeBuffs: buffs } };
+    });
   }, []);
 
   const incrementDungeonExplore = useCallback((): { leveledUp: boolean; newLevel: number } => {
