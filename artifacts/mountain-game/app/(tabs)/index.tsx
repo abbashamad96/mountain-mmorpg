@@ -37,6 +37,7 @@ import { ToolShopModal } from "@/components/ToolShopModal";
 import { RubyShopModal } from "@/components/RubyShopModal";
 import { QuickPotionPicker } from "@/components/QuickPotionPicker";
 import { CraftingModal } from "@/components/CraftingModal";
+import { TradeModal } from "@/components/TradeModal";
 import { MapDetailsModal } from "@/components/MapDetailsModal";
 import { TimerBar } from "@/components/TimerBar";
 import Colors from "@/constants/colors";
@@ -1066,6 +1067,8 @@ export default function GameScreen() {
     buyOrders,
     yourId,
     markNotificationsRead,
+    incomingTradeRequest,
+    activeTrades,
   } = useMultiplayer();
 
   const hasEverConnectedRef = useRef(false);
@@ -1087,6 +1090,7 @@ export default function GameScreen() {
   const [showProfile, setShowProfile] = useState(false);
   const [showChat, setShowChat] = useState(false);
   const [showAuction, setShowAuction] = useState(false);
+  const [showTradeModal, setShowTradeModal] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [gatherMaterial, setGatherMaterial] = useState<Material | null>(null);
@@ -2109,6 +2113,20 @@ export default function GameScreen() {
           {/* Gold + activity badge + notification bell */}
           <View style={styles.charRight}>
             <View style={styles.goldRow}>
+              {(incomingTradeRequest !== null || activeTrades.length > 0) && (
+                <Pressable
+                  style={styles.notifBtn}
+                  onPress={() => setShowTradeModal(true)}
+                  hitSlop={4}
+                >
+                  <Text style={{ fontSize: 15 }}>🔁</Text>
+                  {incomingTradeRequest && (
+                    <View style={[styles.notifBadge, { backgroundColor: Colors.game.gold }]}>
+                      <Text style={styles.notifBadgeText}>!</Text>
+                    </View>
+                  )}
+                </Pressable>
+              )}
               <Pressable
                 style={styles.notifBtn}
                 onPress={() => {
@@ -2651,6 +2669,7 @@ export default function GameScreen() {
         }}
       />
       <ChatModal visible={showChat} onClose={() => setShowChat(false)} />
+      <TradeModal visible={showTradeModal} onClose={() => setShowTradeModal(false)} />
       <StatsModal
         visible={showStats}
         onClose={() => setShowStats(false)}

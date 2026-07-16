@@ -80,8 +80,33 @@ export interface PlayerProfile {
   online: boolean;
   level: number;
   equippedItems: Record<string, unknown>;
+  equippedTools: Record<string, unknown>;
+  bestDungeonDepth: number;
   craftingSkillLevel: number;
   salvagingSkillLevel: number;
+}
+
+export interface TradeOffer {
+  items: unknown[];
+  gold: number;
+}
+
+export interface Trade {
+  id: string;
+  initiator: string;
+  recipient: string;
+  status: "pending" | "active" | "completed" | "cancelled" | "rejected";
+  initiatorOffer: TradeOffer;
+  recipientOffer: TradeOffer;
+  initiatorConfirmed: boolean;
+  recipientConfirmed: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface IncomingTradeRequest {
+  trade: Trade;
+  fromUsername: string;
 }
 
 interface MultiplayerContextType {
@@ -137,6 +162,17 @@ interface MultiplayerContextType {
   clearPlayerProfile: () => void;
   dmMessages: Record<string, DmMessage[]>;
   sendDm: (toUsername: string, text: string) => void;
+  activeTrades: Trade[];
+  incomingTradeRequest: IncomingTradeRequest | null;
+  clearIncomingTradeRequest: () => void;
+  tradeError: string | null;
+  clearTradeError: () => void;
+  requestTrade: (toUsername: string) => void;
+  respondTrade: (tradeId: string, accept: boolean) => void;
+  updateTradeOffer: (tradeId: string, offer: TradeOffer) => void;
+  confirmTrade: (tradeId: string) => void;
+  cancelTrade: (tradeId: string) => void;
+  refreshTrades: () => void;
 }
 
 const MultiplayerContext = createContext<MultiplayerContextType | null>(null);
@@ -173,6 +209,9 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   const [playerProfileLoading, setPlayerProfileLoading] = useState(false);
   const [playerProfileError, setPlayerProfileError] = useState<string | null>(null);
   const [dmMessages, setDmMessages] = useState<Record<string, DmMessage[]>>({});
+  const [activeTrades, setActiveTrades] = useState<Trade[]>([]);
+  const [incomingTradeRequest, setIncomingTradeRequest] = useState<IncomingTradeRequest | null>(null);
+  const [tradeError, setTradeError] = useState<string | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
   const nameRef = useRef(playerName);
@@ -495,6 +534,8 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           online: !!msg.online,
           level: Number(msg.level ?? 0),
           equippedItems: msg.equippedItems ?? {},
+          equippedTools: msg.equippedTools ?? {},
+          bestDungeonDepth: Number(msg.bestDungeonDepth ?? 0),
           craftingSkillLevel: Number(msg.craftingSkillLevel ?? 0),
           salvagingSkillLevel: Number(msg.salvagingSkillLevel ?? 0),
         });
@@ -520,6 +561,48 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           const existing = prev[partnerKey] ?? [];
           return { ...prev, [partnerKey]: [...existing, dm].slice(-100) };
         });
+      } else if (msg.type === "trade_state") {
+        const trade = msg.trade as Trade;
+        setActiveTrades((prev) => {
+          const idx = prev.findIndex((t) => t.id === trade.id);
+          if (idx >= 0) {
+            const next = [...prev];
+            if (trade.status === "pending" || trade.status === "active") {
+              next[idx] = trade;
+            } else {
+              next.splice(idx, 1);
+            }
+            return next;
+          }
+          if (trade.status === "pending" || trade.status === "active") {
+            return [...prev, trade];
+          }
+          return prev;
+        });
+      } else if (msg.type === "trade_list") {
+        setActiveTrades(msg.trades ?? []);
+      } else if (msg.type === "trade_request_received") {
+        const incoming: IncomingTradeRequest = { trade: msg.trade as Trade, fromUsername: msg.fromUsername };
+        setIncomingTradeRequest(incoming);
+        setActiveTrades((prev) => {
+          if (prev.find((t) => t.id === (msg.trade as Trade).id)) return prev;
+          return [...prev, msg.trade as Trade];
+        });
+      } else if (msg.type === "trade_completed") {
+        const completedTrade = msg.trade as Trade;
+        setActiveTrades((prev) => prev.filter((t) => t.id !== completedTrade.id));
+        const removeOffer = msg.removeOffer as { items?: any[]; gold?: number } | undefined;
+        const receiveOffer = msg.receiveOffer as { items?: any[]; gold?: number } | undefined;
+        for (const item of (removeOffer?.items ?? [])) {
+          game.removeItemFromBag((item as any).id);
+        }
+        if ((removeOffer?.gold ?? 0) > 0) game.applyGoldXp(-(removeOffer!.gold!), 0);
+        for (const item of (receiveOffer?.items ?? [])) {
+          game.addItemToBag(item as any);
+        }
+        if ((receiveOffer?.gold ?? 0) > 0) game.applyGoldXp(receiveOffer!.gold!, 0);
+      } else if (msg.type === "trade_error") {
+        setTradeError(msg.reason ?? "Trade error.");
       }
     };
 
@@ -620,6 +703,15 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     setPlayerProfileError(null);
   }, []);
 
+  const clearIncomingTradeRequest = useCallback(() => setIncomingTradeRequest(null), []);
+  const clearTradeError = useCallback(() => setTradeError(null), []);
+  const requestTrade = useCallback((toUsername: string) => sendWs({ type: "trade_request", to: toUsername }), [sendWs]);
+  const respondTrade = useCallback((tradeId: string, accept: boolean) => sendWs({ type: "trade_respond", tradeId, accept }), [sendWs]);
+  const updateTradeOffer = useCallback((tradeId: string, offer: TradeOffer) => sendWs({ type: "trade_update_offer", tradeId, offer }), [sendWs]);
+  const confirmTrade = useCallback((tradeId: string) => sendWs({ type: "trade_confirm", tradeId }), [sendWs]);
+  const cancelTrade = useCallback((tradeId: string) => sendWs({ type: "trade_cancel", tradeId }), [sendWs]);
+  const refreshTrades = useCallback(() => sendWs({ type: "trade_list" }), [sendWs]);
+
   const markNotificationsRead = useCallback(() => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
   }, []);
@@ -718,6 +810,9 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
       forgotPassword, clearForgotState,
       playerProfile, playerProfileLoading, playerProfileError, requestPlayerProfile, clearPlayerProfile,
       dmMessages, sendDm,
+      activeTrades, incomingTradeRequest, clearIncomingTradeRequest,
+      tradeError, clearTradeError,
+      requestTrade, respondTrade, updateTradeOffer, confirmTrade, cancelTrade, refreshTrades,
     }}>
       {children}
     </MultiplayerContext.Provider>

@@ -4,3 +4,5 @@
 - [WS handler mutate-before-validate bug pattern](ws-mutate-before-validate.md) — buy-order fill crash was caused by mutating shared state before per-item-type validation guards ran; always commit state changes only after all guards pass.
 - [Player profile + bo_sold idempotency](player-profile-and-bo-sold.md) — get_player_profile/player_profile WS pair (online-first, DB fallback); bo_sold bag removal is id-based and safe to call optimistically.
 - [Image asset compression approach](image-asset-compression.md) — sharp palette PNG requantization + per-category resize caps to hit 5-50KB/file while keeping .png extension and require() paths intact.
+- [loadState stateRef sync](loadstate-stateref-sync.md) — loadState must set stateRef.current before setGameState; resetGameState must also sync stateRef. Missing this breaks functions reading stateRef.current immediately after load.
+- [Trade system architecture](trade-system-architecture.md) — DB-backed async trades; online-completion only; FantasyButton Variant only allows "gold"|"ruby"|"sapphire"|"emerald"|"amethyst"|"ember"|"dark" (no "primary").

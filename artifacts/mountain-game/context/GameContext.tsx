@@ -171,6 +171,7 @@ export interface Character {
   dungeonItemBag: GameItem[];
   dungeonChestBag: ItemChest[];
   dungeonPotionBag: Potion[];
+  bestDungeonDepth: number;
 }
 
 export function getEffectiveStats(char: Character): CharacterStats {
@@ -697,6 +698,7 @@ const defaultCharacter: Character = {
   dungeonItemBag: [],
   dungeonChestBag: [],
   dungeonPotionBag: [],
+  bestDungeonDepth: 0,
 };
 
 const defaultGameState: GameState = {
@@ -1543,6 +1545,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       newLevel = nextLevel;
       // HP is set exactly to post-battle value — no regen here
       const newHp = Math.max(0, hp);
+      const nextBestDepth = Math.max(char.bestDungeonDepth ?? 0, nextLevel);
       const next = {
         ...prev,
         character: {
@@ -1550,6 +1553,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           dungeonCurrentHp: newHp,
           dungeonExploreCount: newCount,
           dungeonLevel: nextLevel,
+          bestDungeonDepth: nextBestDepth,
         },
       };
       stateRef.current = next;
@@ -1716,13 +1720,17 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       dungeonItemBag: saved.character?.dungeonItemBag ?? [],
       dungeonChestBag: saved.character?.dungeonChestBag ?? [],
       dungeonPotionBag: saved.character?.dungeonPotionBag ?? [],
+      bestDungeonDepth: saved.character?.bestDungeonDepth ?? 0,
     };
     didLoadRef.current = true;
-    setGameState({ ...defaultGameState, ...saved, character: char });
+    const newState = { ...defaultGameState, ...saved, character: char };
+    stateRef.current = newState;
+    setGameState(newState);
   }, []);
 
   const resetGameState = useCallback(() => {
     didLoadRef.current = true;
+    stateRef.current = defaultGameState;
     setGameState(defaultGameState);
     AsyncStorage.removeItem(STORAGE_KEY);
   }, []);

@@ -62,3 +62,16 @@ export const pendingDeliveriesTable = pgTable("pending_deliveries", {
   payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+export const tradesTable = pgTable("trades", {
+  id: text("id").primaryKey(),
+  initiator: text("initiator").notNull(),
+  recipient: text("recipient").notNull(),
+  status: text("status").notNull().default("pending"),
+  initiatorOffer: jsonb("initiator_offer").$type<Record<string, unknown>>().notNull().default({}),
+  recipientOffer: jsonb("recipient_offer").$type<Record<string, unknown>>().notNull().default({}),
+  initiatorConfirmed: boolean("initiator_confirmed").notNull().default(false),
+  recipientConfirmed: boolean("recipient_confirmed").notNull().default(false),
+  createdAt: bigint("created_at", { mode: "number" }).notNull(),
+  updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
+});

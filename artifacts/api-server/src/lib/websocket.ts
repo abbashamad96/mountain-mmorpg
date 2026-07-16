@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { IncomingMessage, Server } from "http";
 import { WebSocket, WebSocketServer } from "ws";
-import { eq } from "drizzle-orm";
+import { eq, or, and } from "drizzle-orm";
 import {
   db,
   usersTable,
@@ -9,6 +9,7 @@ import {
   auctionListingsTable,
   buyOrdersTable,
   pendingDeliveriesTable,
+  tradesTable,
 } from "@workspace/db";
 import { logger } from "./logger";
 import { sendVerificationEmail } from "./email";
@@ -44,6 +45,19 @@ interface BuyOrder {
   filled: number;
   pricePerUnit: number;
   createdAt: number;
+}
+
+interface ServerTrade {
+  id: string;
+  initiator: string;
+  recipient: string;
+  status: string;
+  initiatorOffer: Record<string, unknown>;
+  recipientOffer: Record<string, unknown>;
+  initiatorConfirmed: boolean;
+  recipientConfirmed: boolean;
+  createdAt: number;
+  updatedAt: number;
 }
 
 // ─── Runtime state (connections + caches) ─────────────────────────────────────
@@ -473,6 +487,112 @@ async function loadFromDb() {
   logger.info(`Loaded ${auctionListings.size} AH listings and ${buyOrders.size} buy orders from DB`);
 }
 
+// ─── Trade DB helpers ─────────────────────────────────────────────────────────
+
+async function dbGetTrade(id: string): Promise<ServerTrade | null> {
+  const rows = await db.select().from(tradesTable).where(eq(tradesTable.id, id));
+  return rows[0] ? (rows[0] as unknown as ServerTrade) : null;
+}
+
+async function dbCreateTrade(trade: ServerTrade): Promise<void> {
+  await db.insert(tradesTable).values({
+    id: trade.id,
+    initiator: trade.initiator,
+    recipient: trade.recipient,
+    status: trade.status,
+    initiatorOffer: trade.initiatorOffer,
+    recipientOffer: trade.recipientOffer,
+    initiatorConfirmed: trade.initiatorConfirmed,
+    recipientConfirmed: trade.recipientConfirmed,
+    createdAt: trade.createdAt,
+    updatedAt: trade.updatedAt,
+  });
+}
+
+async function dbUpdateTrade(id: string, updates: Partial<Omit<ServerTrade, "id">>): Promise<void> {
+  await db.update(tradesTable).set(updates as any).where(eq(tradesTable.id, id));
+}
+
+async function dbGetActiveTradesForUser(username: string): Promise<ServerTrade[]> {
+  const rows = await db.select().from(tradesTable).where(
+    or(eq(tradesTable.initiator, username), eq(tradesTable.recipient, username))
+  );
+  return (rows as unknown as ServerTrade[]).filter(r => r.status === "pending" || r.status === "active");
+}
+
+async function dbGetActiveTradeBetween(user1: string, user2: string): Promise<ServerTrade | null> {
+  const rows = await db.select().from(tradesTable).where(
+    or(
+      and(eq(tradesTable.initiator, user1), eq(tradesTable.recipient, user2)),
+      and(eq(tradesTable.initiator, user2), eq(tradesTable.recipient, user1))
+    )
+  );
+  return (rows as unknown as ServerTrade[]).find(r => r.status === "pending" || r.status === "active") ?? null;
+}
+
+async function dbGetTradeHistory(user1: string, user2: string): Promise<ServerTrade[]> {
+  const rows = await db.select().from(tradesTable).where(
+    or(
+      and(eq(tradesTable.initiator, user1), eq(tradesTable.recipient, user2)),
+      and(eq(tradesTable.initiator, user2), eq(tradesTable.recipient, user1))
+    )
+  );
+  return (rows as unknown as ServerTrade[])
+    .filter(r => r.status === "completed" || r.status === "cancelled" || r.status === "rejected")
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, 20);
+}
+
+async function tryExecuteTrade(tradeId: string, trade: ServerTrade): Promise<boolean> {
+  const aPlayer = getPlayerByStableId(trade.initiator);
+  const bPlayer = getPlayerByStableId(trade.recipient);
+  if (!aPlayer || !bPlayer) return false;
+
+  const aState = aPlayer.cachedGameState as any;
+  const bState = bPlayer.cachedGameState as any;
+  const aOffer = trade.initiatorOffer as any;
+  const bOffer = trade.recipientOffer as any;
+
+  if ((aOffer.gold ?? 0) > 0 && (aState?.character?.gold ?? 0) < aOffer.gold) {
+    send(aPlayer.ws, { type: "trade_error", reason: "You don't have enough gold for your offer." });
+    return false;
+  }
+  if ((bOffer.gold ?? 0) > 0 && (bState?.character?.gold ?? 0) < bOffer.gold) {
+    send(bPlayer.ws, { type: "trade_error", reason: "The other player doesn't have enough gold." });
+    return false;
+  }
+
+  const aItemBag = Array.isArray(aState?.character?.itemBag) ? aState.character.itemBag : [];
+  const bItemBag = Array.isArray(bState?.character?.itemBag) ? bState.character.itemBag : [];
+  for (const item of (aOffer.items ?? [])) {
+    if (!aItemBag.find((i: any) => i.id === (item as any).id)) {
+      send(aPlayer.ws, { type: "trade_error", reason: `Item "${(item as any).name ?? "Unknown"}" is no longer in your bag.` });
+      return false;
+    }
+  }
+  for (const item of (bOffer.items ?? [])) {
+    if (!bItemBag.find((i: any) => i.id === (item as any).id)) {
+      send(bPlayer.ws, { type: "trade_error", reason: `Item "${(item as any).name ?? "Unknown"}" is no longer in the other player's bag.` });
+      return false;
+    }
+  }
+
+  const now = Date.now();
+  await dbUpdateTrade(tradeId, { status: "completed", updatedAt: now });
+  const completedTrade = { ...trade, status: "completed", updatedAt: now };
+
+  send(aPlayer.ws, { type: "trade_completed", trade: completedTrade, removeOffer: aOffer, receiveOffer: bOffer });
+  send(bPlayer.ws, { type: "trade_completed", trade: completedTrade, removeOffer: bOffer, receiveOffer: aOffer });
+
+  const aGoldDelta = (bOffer.gold ?? 0) - (aOffer.gold ?? 0);
+  const bGoldDelta = (aOffer.gold ?? 0) - (bOffer.gold ?? 0);
+  if (aGoldDelta !== 0) updateCachedGold(aPlayer, aGoldDelta);
+  if (bGoldDelta !== 0) updateCachedGold(bPlayer, bGoldDelta);
+
+  logger.info({ tradeId, initiator: trade.initiator, recipient: trade.recipient }, "Trade completed");
+  return true;
+}
+
 // ─── Message handler ──────────────────────────────────────────────────────────
 
 async function handleMessage(player: Player, raw: string) {
@@ -585,6 +705,8 @@ async function handleMessage(player: Player, raw: string) {
     for (const d of pending) {
       send(ws, { type: d.deliveryType, ...d.payload });
     }
+    const loginActiveTrades = await dbGetActiveTradesForUser(uname);
+    if (loginActiveTrades.length > 0) send(ws, { type: "trade_list", trades: loginActiveTrades });
 
   // ── auth (session restore) ──────────────────────────────────────────────────
   } else if (msg.type === "auth") {
@@ -625,6 +747,8 @@ async function handleMessage(player: Player, raw: string) {
     for (const d of pending) {
       send(ws, { type: d.deliveryType, ...d.payload });
     }
+    const authActiveTrades = await dbGetActiveTradesForUser(session.usernameLower);
+    if (authActiveTrades.length > 0) send(ws, { type: "trade_list", trades: authActiveTrades });
 
   // ── resend_verification ──────────────────────────────────────────────────────
   } else if (msg.type === "resend_verification") {
@@ -1143,6 +1267,7 @@ async function handleMessage(player: Player, raw: string) {
 
     const char = (state?.character ?? {}) as Record<string, unknown>;
     const equippedItems = (char.equippedItems && typeof char.equippedItems === "object") ? char.equippedItems : {};
+    const equippedTools = (char.equippedTools && typeof char.equippedTools === "object") ? char.equippedTools : {};
     const craftingSkill = (char.craftingSkill && typeof char.craftingSkill === "object") ? char.craftingSkill : {};
     const salvagingSkill = (char.salvagingSkill && typeof char.salvagingSkill === "object") ? char.salvagingSkill : {};
 
@@ -1152,9 +1277,172 @@ async function handleMessage(player: Player, raw: string) {
       online: isOnline,
       level: Number(char.level ?? 0),
       equippedItems,
+      equippedTools,
+      bestDungeonDepth: Number(char.bestDungeonDepth ?? 0),
       craftingSkillLevel: Number((craftingSkill as any).level ?? 0),
       salvagingSkillLevel: Number((salvagingSkill as any).level ?? 0),
     });
+
+  // ── trade_request ────────────────────────────────────────────────────────────
+  } else if (msg.type === "trade_request") {
+    if (!player.username) { send(player.ws, { type: "trade_error", reason: "Must be logged in." }); return; }
+    const toUser = String(msg.to || "").trim().toLowerCase();
+    if (!toUser || toUser === player.username.toLowerCase()) { send(player.ws, { type: "trade_error", reason: "Invalid target." }); return; }
+
+    const targetUser = await dbGetUser(toUser);
+    if (!targetUser) { send(player.ws, { type: "trade_error", reason: "Player not found." }); return; }
+
+    const existing = await dbGetActiveTradeBetween(player.username.toLowerCase(), toUser);
+    if (existing) { send(player.ws, { type: "trade_error", reason: "You already have an active trade with this player." }); return; }
+
+    const now = Date.now();
+    const tradeId = `tr-${now}-${Math.random().toString(36).slice(2, 6)}`;
+    const trade: ServerTrade = {
+      id: tradeId,
+      initiator: player.username.toLowerCase(),
+      recipient: toUser,
+      status: "pending",
+      initiatorOffer: { items: [], gold: 0 },
+      recipientOffer: { items: [], gold: 0 },
+      initiatorConfirmed: false,
+      recipientConfirmed: false,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await dbCreateTrade(trade);
+
+    send(player.ws, { type: "trade_state", trade });
+    const recipientOnline = getPlayerByStableId(toUser);
+    if (recipientOnline) send(recipientOnline.ws, { type: "trade_request_received", trade, fromUsername: player.username });
+
+  // ── trade_respond ────────────────────────────────────────────────────────────
+  } else if (msg.type === "trade_respond") {
+    if (!player.username) return;
+    const tradeId = String(msg.tradeId || "");
+    const accept = !!msg.accept;
+    const trade = await dbGetTrade(tradeId);
+    if (!trade || trade.recipient !== player.username.toLowerCase()) { send(player.ws, { type: "trade_error", reason: "Trade not found." }); return; }
+    if (trade.status !== "pending") { send(player.ws, { type: "trade_error", reason: "Trade is no longer pending." }); return; }
+
+    const now = Date.now();
+    const newStatus = accept ? "active" : "rejected";
+    await dbUpdateTrade(tradeId, { status: newStatus, updatedAt: now });
+    const updatedTrade = { ...trade, status: newStatus, updatedAt: now };
+
+    send(player.ws, { type: "trade_state", trade: updatedTrade });
+    const initiatorOnline = getPlayerByStableId(trade.initiator);
+    if (initiatorOnline) send(initiatorOnline.ws, { type: "trade_state", trade: updatedTrade });
+
+  // ── trade_update_offer ───────────────────────────────────────────────────────
+  } else if (msg.type === "trade_update_offer") {
+    if (!player.username) return;
+    const tradeId = String(msg.tradeId || "");
+    const trade = await dbGetTrade(tradeId);
+    if (!trade || trade.status !== "active") { send(player.ws, { type: "trade_error", reason: "Trade not found or not active." }); return; }
+    const uname = player.username.toLowerCase();
+    const isInitiator = trade.initiator === uname;
+    const isRecipient = trade.recipient === uname;
+    if (!isInitiator && !isRecipient) { send(player.ws, { type: "trade_error", reason: "Not your trade." }); return; }
+
+    const offer = msg.offer ?? { items: [], gold: 0 };
+    const now = Date.now();
+    const dbUpdates: Partial<ServerTrade> = {
+      initiatorConfirmed: false,
+      recipientConfirmed: false,
+      updatedAt: now,
+    };
+    if (isInitiator) dbUpdates.initiatorOffer = offer;
+    else dbUpdates.recipientOffer = offer;
+
+    await dbUpdateTrade(tradeId, dbUpdates);
+    const updatedTrade: ServerTrade = {
+      ...trade,
+      initiatorOffer: isInitiator ? offer : trade.initiatorOffer,
+      recipientOffer: isRecipient ? offer : trade.recipientOffer,
+      initiatorConfirmed: false,
+      recipientConfirmed: false,
+      updatedAt: now,
+    };
+
+    send(player.ws, { type: "trade_state", trade: updatedTrade });
+    const otherUsername = isInitiator ? trade.recipient : trade.initiator;
+    const otherOnline = getPlayerByStableId(otherUsername);
+    if (otherOnline) send(otherOnline.ws, { type: "trade_state", trade: updatedTrade });
+
+  // ── trade_confirm ────────────────────────────────────────────────────────────
+  } else if (msg.type === "trade_confirm") {
+    if (!player.username) return;
+    const tradeId = String(msg.tradeId || "");
+    const trade = await dbGetTrade(tradeId);
+    if (!trade || trade.status !== "active") { send(player.ws, { type: "trade_error", reason: "Trade not found or not active." }); return; }
+    const uname = player.username.toLowerCase();
+    const isInitiator = trade.initiator === uname;
+    const isRecipient = trade.recipient === uname;
+    if (!isInitiator && !isRecipient) { send(player.ws, { type: "trade_error", reason: "Not your trade." }); return; }
+
+    const now = Date.now();
+    const updatedTrade: ServerTrade = {
+      ...trade,
+      initiatorConfirmed: isInitiator ? true : trade.initiatorConfirmed,
+      recipientConfirmed: isRecipient ? true : trade.recipientConfirmed,
+      updatedAt: now,
+    };
+
+    if (updatedTrade.initiatorConfirmed && updatedTrade.recipientConfirmed) {
+      const executed = await tryExecuteTrade(tradeId, updatedTrade);
+      if (!executed) {
+        const dbUpdates: Partial<ServerTrade> = { updatedAt: now };
+        if (isInitiator) dbUpdates.initiatorConfirmed = true;
+        else dbUpdates.recipientConfirmed = true;
+        await dbUpdateTrade(tradeId, dbUpdates);
+        send(player.ws, { type: "trade_state", trade: updatedTrade });
+        const otherUsername = isInitiator ? trade.recipient : trade.initiator;
+        const otherOnline = getPlayerByStableId(otherUsername);
+        if (otherOnline) send(otherOnline.ws, { type: "trade_state", trade: updatedTrade });
+      }
+    } else {
+      const dbUpdates: Partial<ServerTrade> = { updatedAt: now };
+      if (isInitiator) dbUpdates.initiatorConfirmed = true;
+      else dbUpdates.recipientConfirmed = true;
+      await dbUpdateTrade(tradeId, dbUpdates);
+      send(player.ws, { type: "trade_state", trade: updatedTrade });
+      const otherUsername = isInitiator ? trade.recipient : trade.initiator;
+      const otherOnline = getPlayerByStableId(otherUsername);
+      if (otherOnline) send(otherOnline.ws, { type: "trade_state", trade: updatedTrade });
+    }
+
+  // ── trade_cancel ─────────────────────────────────────────────────────────────
+  } else if (msg.type === "trade_cancel") {
+    if (!player.username) return;
+    const tradeId = String(msg.tradeId || "");
+    const trade = await dbGetTrade(tradeId);
+    if (!trade) return;
+    const uname = player.username.toLowerCase();
+    if (trade.initiator !== uname && trade.recipient !== uname) return;
+    if (trade.status !== "pending" && trade.status !== "active") return;
+
+    const now = Date.now();
+    await dbUpdateTrade(tradeId, { status: "cancelled", updatedAt: now });
+    const cancelledTrade = { ...trade, status: "cancelled", updatedAt: now };
+
+    send(player.ws, { type: "trade_state", trade: cancelledTrade });
+    const otherUsername = trade.initiator === uname ? trade.recipient : trade.initiator;
+    const otherOnline = getPlayerByStableId(otherUsername);
+    if (otherOnline) send(otherOnline.ws, { type: "trade_state", trade: cancelledTrade });
+
+  // ── trade_list ───────────────────────────────────────────────────────────────
+  } else if (msg.type === "trade_list") {
+    if (!player.username) return;
+    const trades = await dbGetActiveTradesForUser(player.username.toLowerCase());
+    send(player.ws, { type: "trade_list", trades });
+
+  // ── trade_get_history ────────────────────────────────────────────────────────
+  } else if (msg.type === "trade_get_history") {
+    if (!player.username) return;
+    const withUser = String(msg.withUsername || "").trim().toLowerCase();
+    if (!withUser) return;
+    const history = await dbGetTradeHistory(player.username.toLowerCase(), withUser);
+    send(player.ws, { type: "trade_history", trades: history, withUsername: withUser });
   }
 }
 

@@ -6,6 +6,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -19,8 +20,9 @@ import { useMultiplayer, DmMessage } from "@/context/MultiplayerContext";
 import type { ItemSlot } from "@/context/GameContext";
 
 const SLOT_ORDER: ItemSlot[] = ["Weapon", "Armor", "Helmet", "Boots", "Amulet", "Ring"];
+const TOOL_SLOTS = ["Pickaxe", "Axe", "Fishing Rod", "Herbalism Kit"];
 
-type Tab = "profile" | "dm";
+type Tab = "profile" | "gear" | "trade" | "dm";
 
 interface PlayerProfileModalProps {
   visible: boolean;
@@ -32,24 +34,33 @@ export function PlayerProfileModal({ visible, username, onClose }: PlayerProfile
   const {
     playerProfile, playerProfileLoading, playerProfileError,
     requestPlayerProfile, clearPlayerProfile,
-    dmMessages, sendDm, authUsername,
+    dmMessages, sendDm, authUsername, isAuthenticated,
+    requestTrade, tradeError, clearTradeError, activeTrades,
   } = useMultiplayer();
 
   const [tab, setTab] = useState<Tab>("profile");
   const [draft, setDraft] = useState("");
   const flatListRef = useRef<FlatList<DmMessage>>(null);
+  const [tradeRequested, setTradeRequested] = useState(false);
 
   useEffect(() => {
     if (visible && username) {
       requestPlayerProfile(username);
       setTab("profile");
       setDraft("");
+      setTradeRequested(false);
     }
     if (!visible) {
       clearPlayerProfile();
+      clearTradeError();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, username]);
+
+  useEffect(() => {
+    if (!isAuthenticated && visible) {
+      onClose();
+    }
+  }, [isAuthenticated, visible]);
 
   const conversation: DmMessage[] = username
     ? (dmMessages[username.toLowerCase()] ?? [])
@@ -63,8 +74,37 @@ export function PlayerProfileModal({ visible, username, onClose }: PlayerProfile
     setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 80);
   }
 
-  const equipped = playerProfile?.equippedItems ?? {};
+  function handleRequestTrade() {
+    if (!username) return;
+    requestTrade(username.toLowerCase());
+    setTradeRequested(true);
+  }
+
+  const equipped = (playerProfile?.equippedItems ?? {}) as Record<string, any>;
+  const equippedTools = (playerProfile?.equippedTools ?? {}) as Record<string, any>;
   const equippedSlots = SLOT_ORDER.filter((s) => equipped[s]);
+  const equippedToolSlots = TOOL_SLOTS.filter((s) => equippedTools[s]);
+
+  const isOwnProfile = authUsername?.toLowerCase() === username?.toLowerCase();
+
+  const activeTrade = activeTrades.find(
+    (t) =>
+      (t.initiator === authUsername?.toLowerCase() && t.recipient === username?.toLowerCase()) ||
+      (t.recipient === authUsername?.toLowerCase() && t.initiator === username?.toLowerCase())
+  );
+
+  const rarityColor = (rarity: string) => {
+    const r = rarity?.toLowerCase();
+    if (r === "common") return "#aaa";
+    if (r === "uncommon") return "#4ade80";
+    if (r === "rare") return "#60a5fa";
+    if (r === "epic") return "#c084fc";
+    if (r === "legendary") return "#fb923c";
+    if (r === "mythic") return "#f472b6";
+    if (r === "artifact") return "#facc15";
+    if (r === "celestial") return "#e0f2fe";
+    return "#aaa";
+  };
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -83,31 +123,28 @@ export function PlayerProfileModal({ visible, username, onClose }: PlayerProfile
             <View style={styles.handle} />
 
             {/* ── Tab bar ───────────────────────────────────────────────── */}
-            <View style={styles.tabRow}>
-              <Pressable
-                style={[styles.tabBtn, tab === "profile" && styles.tabBtnActive]}
-                onPress={() => setTab("profile")}
-                hitSlop={6}
-              >
-                <Text style={[styles.tabLabel, tab === "profile" && styles.tabLabelActive]}>
-                  👤 PROFILE
-                </Text>
-              </Pressable>
-              <Pressable
-                style={[styles.tabBtn, tab === "dm" && styles.tabBtnActive]}
-                onPress={() => setTab("dm")}
-                hitSlop={6}
-              >
-                <Text style={[styles.tabLabel, tab === "dm" && styles.tabLabelActive]}>
-                  💬 MESSAGE
-                </Text>
-                {conversation.length > 0 && (
-                  <View style={styles.tabBadge}>
-                    <Text style={styles.tabBadgeText}>{conversation.length}</Text>
-                  </View>
-                )}
-              </Pressable>
-            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabScroll} contentContainerStyle={styles.tabRow}>
+              {(["profile", "gear", "trade", "dm"] as Tab[]).map((t) => {
+                const labels: Record<Tab, string> = { profile: "👤 INFO", gear: "⚔️ GEAR", trade: "🔁 TRADE", dm: "💬 MSG" };
+                return (
+                  <Pressable
+                    key={t}
+                    style={[styles.tabBtn, tab === t && styles.tabBtnActive]}
+                    onPress={() => setTab(t)}
+                    hitSlop={6}
+                  >
+                    <Text style={[styles.tabLabel, tab === t && styles.tabLabelActive]}>
+                      {labels[t]}
+                    </Text>
+                    {t === "dm" && conversation.length > 0 && (
+                      <View style={styles.tabBadge}>
+                        <Text style={styles.tabBadgeText}>{conversation.length}</Text>
+                      </View>
+                    )}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
 
             <View style={styles.divider} />
 
@@ -120,15 +157,13 @@ export function PlayerProfileModal({ visible, username, onClose }: PlayerProfile
                     <Text style={styles.loadingText}>Loading profile...</Text>
                   </View>
                 )}
-
                 {!playerProfileLoading && playerProfileError && (
                   <View style={styles.centerBlock}>
                     <Text style={styles.errorText}>{playerProfileError}</Text>
                   </View>
                 )}
-
                 {!playerProfileLoading && !playerProfileError && playerProfile && (
-                  <View style={styles.profileScroll}>
+                  <ScrollView style={styles.profileScroll} showsVerticalScrollIndicator={false}>
                     <View style={styles.headerRow}>
                       <Text style={styles.nameText}>{playerProfile.username}</Text>
                       <View style={[styles.onlineDot, { backgroundColor: playerProfile.online ? Colors.game.green : Colors.game.textMuted }]} />
@@ -140,43 +175,137 @@ export function PlayerProfileModal({ visible, username, onClose }: PlayerProfile
                       <Text style={styles.lvValue}>{playerProfile.level}</Text>
                     </View>
 
-                    <View style={styles.skillsRow}>
-                      <View style={styles.skillCard}>
-                        <Text style={styles.skillLabel}>Crafting</Text>
-                        <Text style={styles.skillValue}>Lv {playerProfile.craftingSkillLevel}</Text>
+                    <View style={styles.statsRow}>
+                      <View style={styles.statCard}>
+                        <Text style={styles.statLabel}>Crafting</Text>
+                        <Text style={styles.statValue}>Lv {playerProfile.craftingSkillLevel}</Text>
                       </View>
-                      <View style={styles.skillCard}>
-                        <Text style={styles.skillLabel}>Salvaging</Text>
-                        <Text style={styles.skillValue}>Lv {playerProfile.salvagingSkillLevel}</Text>
+                      <View style={styles.statCard}>
+                        <Text style={styles.statLabel}>Salvaging</Text>
+                        <Text style={styles.statValue}>Lv {playerProfile.salvagingSkillLevel}</Text>
+                      </View>
+                      <View style={styles.statCard}>
+                        <Text style={styles.statLabel}>Best Depth</Text>
+                        <Text style={styles.statValue}>{playerProfile.bestDungeonDepth > 0 ? `F${playerProfile.bestDungeonDepth}` : "—"}</Text>
                       </View>
                     </View>
+                  </ScrollView>
+                )}
+              </>
+            )}
 
+            {/* ── Gear tab ─────────────────────────────────────────────── */}
+            {tab === "gear" && (
+              <>
+                {playerProfileLoading && (
+                  <View style={styles.centerBlock}>
+                    <ActivityIndicator color={Colors.game.gold} />
+                    <Text style={styles.loadingText}>Loading profile...</Text>
+                  </View>
+                )}
+                {!playerProfileLoading && !playerProfileError && playerProfile && (
+                  <ScrollView style={styles.profileScroll} showsVerticalScrollIndicator={false}>
                     <Text style={styles.sectionLabel}>EQUIPMENT</Text>
                     {equippedSlots.length === 0 ? (
                       <Text style={styles.emptyText}>No equipment equipped.</Text>
                     ) : (
-                      <View style={styles.equipGrid}>
+                      <View style={styles.gearList}>
                         {equippedSlots.map((slot) => {
                           const item = equipped[slot] as any;
+                          const rc = rarityColor(item.rarity);
                           return (
-                            <View key={slot} style={styles.equipCell}>
-                              <ItemImage
-                                slot={slot}
-                                rarity={item.rarity}
-                                quality={item.quality}
-                                tier={item.tier}
-                                size={56}
-                                compact
-                              />
-                              <Text style={styles.equipSlotLabel} numberOfLines={1}>{slot}</Text>
+                            <View key={slot} style={[styles.gearRow, { borderLeftColor: rc }]}>
+                              <ItemImage slot={slot} rarity={item.rarity} quality={item.quality} tier={item.tier} size={44} compact />
+                              <View style={styles.gearInfo}>
+                                <Text style={styles.gearName} numberOfLines={1}>{item.name ?? slot}</Text>
+                                <Text style={[styles.gearRarity, { color: rc }]}>{item.rarity} · {slot}</Text>
+                                {item.quality && <Text style={styles.gearStat}>Quality: {item.quality}</Text>}
+                                {item.statPref && <Text style={styles.gearStat}>Stat: {item.statPref}</Text>}
+                              </View>
                             </View>
                           );
                         })}
                       </View>
                     )}
-                  </View>
+
+                    <Text style={[styles.sectionLabel, { marginTop: 16 }]}>GATHERING TOOLS</Text>
+                    {equippedToolSlots.length === 0 ? (
+                      <Text style={styles.emptyText}>No tools equipped.</Text>
+                    ) : (
+                      <View style={styles.gearList}>
+                        {equippedToolSlots.map((slot) => {
+                          const tool = equippedTools[slot] as any;
+                          const rc = rarityColor(tool.rarity);
+                          return (
+                            <View key={slot} style={[styles.gearRow, { borderLeftColor: rc }]}>
+                              <View style={styles.toolIcon}>
+                                <Text style={styles.toolIconText}>
+                                  {slot === "Pickaxe" ? "⛏️" : slot === "Axe" ? "🪓" : slot === "Fishing Rod" ? "🎣" : "🌿"}
+                                </Text>
+                              </View>
+                              <View style={styles.gearInfo}>
+                                <Text style={styles.gearName} numberOfLines={1}>{tool.name ?? slot}</Text>
+                                <Text style={[styles.gearRarity, { color: rc }]}>{tool.rarity} · {slot}</Text>
+                                {tool.quality && <Text style={styles.gearStat}>Quality: {tool.quality}</Text>}
+                              </View>
+                            </View>
+                          );
+                        })}
+                      </View>
+                    )}
+                  </ScrollView>
                 )}
               </>
+            )}
+
+            {/* ── Trade tab ─────────────────────────────────────────────── */}
+            {tab === "trade" && (
+              <View style={styles.tradeWrap}>
+                {!authUsername ? (
+                  <View style={styles.centerBlock}>
+                    <Text style={styles.emptyText}>Log in to trade with other players.</Text>
+                  </View>
+                ) : isOwnProfile ? (
+                  <View style={styles.centerBlock}>
+                    <Text style={styles.emptyText}>This is your own profile.</Text>
+                  </View>
+                ) : (
+                  <View style={styles.tradePadded}>
+                    <Text style={styles.tradeTitle}>Trade with {username}</Text>
+                    <Text style={styles.tradeDesc}>
+                      Send a trade request to {username}. They can accept or decline. Once accepted, both players set their offers and confirm.
+                    </Text>
+
+                    {tradeError && (
+                      <View style={styles.tradeErrorBox}>
+                        <Text style={styles.tradeErrorText}>{tradeError}</Text>
+                        <Pressable onPress={clearTradeError} hitSlop={8}>
+                          <Text style={styles.tradeErrorDismiss}>✕</Text>
+                        </Pressable>
+                      </View>
+                    )}
+
+                    {activeTrade ? (
+                      <View style={styles.tradeStatusBox}>
+                        <Text style={styles.tradeStatusLabel}>Active Trade</Text>
+                        <Text style={styles.tradeStatusText}>
+                          Status: <Text style={{ color: Colors.game.gold, fontFamily: "Inter_700Bold" }}>{activeTrade.status.toUpperCase()}</Text>
+                        </Text>
+                        <Text style={styles.tradeStatusSub}>Open the Trade window to manage this trade.</Text>
+                      </View>
+                    ) : (
+                      <FantasyButton
+                        size="md"
+                        fullWidth
+                        variant={tradeRequested ? "dark" : "gold"}
+                        label={tradeRequested ? "REQUEST SENT" : "SEND TRADE REQUEST"}
+                        onPress={handleRequestTrade}
+                        disabled={tradeRequested}
+                      />
+                    )}
+                  </View>
+                )}
+              </View>
             )}
 
             {/* ── DM tab ────────────────────────────────────────────────── */}
@@ -282,7 +411,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 20,
-    maxHeight: "85%",
+    maxHeight: "88%",
     minHeight: 280,
     borderWidth: 1,
     borderBottomWidth: 0,
@@ -297,17 +426,18 @@ const styles = StyleSheet.create({
   },
 
   // ── Tab bar ──────────────────────────────────────────────────────────────
+  tabScroll: { flexGrow: 0 },
   tabRow: {
     flexDirection: "row",
     gap: 8,
     marginBottom: 0,
   },
   tabBtn: {
-    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 8,
+    paddingHorizontal: 12,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: Colors.game.border,
@@ -346,110 +476,94 @@ const styles = StyleSheet.create({
     marginVertical: 12,
   },
 
-  // ── Profile content ──────────────────────────────────────────────────────
+  // ── Profile / shared content ──────────────────────────────────────────────
   centerBlock: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10, paddingVertical: 30 },
   loadingText: { fontSize: 13, fontFamily: "Inter_500Medium", color: Colors.game.textDim },
   errorText: { fontSize: 13, fontFamily: "Inter_600SemiBold", color: Colors.game.red, textAlign: "center" },
-  profileScroll: { flex: 1, gap: 14 },
-  headerRow: { flexDirection: "row", alignItems: "center", gap: 8, justifyContent: "center" },
+  profileScroll: { flex: 1 },
+  headerRow: { flexDirection: "row", alignItems: "center", gap: 8, justifyContent: "center", marginBottom: 4 },
   nameText: { fontSize: 18, fontFamily: "Inter_700Bold", color: Colors.game.text },
   onlineDot: { width: 8, height: 8, borderRadius: 4 },
   onlineLabel: { fontSize: 11, fontFamily: "Inter_500Medium", color: Colors.game.textMuted },
-  levelRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "center" },
+  levelRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "center", marginBottom: 14 },
   lvLabel: { fontSize: 14, fontFamily: "Inter_400Regular", color: Colors.game.textDim },
   lvValue: { fontSize: 30, fontFamily: "Inter_700Bold", color: Colors.game.gold, lineHeight: 34 },
-  skillsRow: { flexDirection: "row", gap: 10 },
-  skillCard: {
-    flex: 1, alignItems: "center", gap: 3, paddingVertical: 12,
+  statsRow: { flexDirection: "row", gap: 8, marginBottom: 8 },
+  statCard: {
+    flex: 1, alignItems: "center", gap: 3, paddingVertical: 10,
     borderRadius: 12, backgroundColor: Colors.game.surface,
     borderWidth: 1, borderColor: Colors.game.gold + "22",
   },
-  skillLabel: { fontSize: 10, fontFamily: "Inter_600SemiBold", color: Colors.game.textMuted, letterSpacing: 0.5 },
-  skillValue: { fontSize: 16, fontFamily: "Inter_700Bold", color: Colors.game.gold },
-  sectionLabel: { fontSize: 10, fontFamily: "Inter_600SemiBold", color: Colors.game.textMuted, letterSpacing: 2 },
-  emptyText: { fontSize: 12, fontFamily: "Inter_400Regular", color: Colors.game.textMuted },
-  equipGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
-  equipCell: { alignItems: "center", gap: 4, width: 64 },
-  equipSlotLabel: { fontSize: 9, fontFamily: "Inter_500Medium", color: Colors.game.textMuted },
-  closeBtn: { marginTop: 10 },
+  statLabel: { fontSize: 9, fontFamily: "Inter_600SemiBold", color: Colors.game.textMuted, letterSpacing: 0.5 },
+  statValue: { fontSize: 15, fontFamily: "Inter_700Bold", color: Colors.game.gold },
+
+  // ── Gear tab ─────────────────────────────────────────────────────────────
+  sectionLabel: { fontSize: 10, fontFamily: "Inter_600SemiBold", color: Colors.game.textMuted, letterSpacing: 2, marginBottom: 8 },
+  emptyText: { fontSize: 12, fontFamily: "Inter_400Regular", color: Colors.game.textMuted, marginBottom: 8 },
+  gearList: { gap: 8 },
+  gearRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: Colors.game.surface,
+    borderRadius: 10,
+    padding: 10,
+    borderLeftWidth: 3,
+  },
+  gearInfo: { flex: 1, gap: 2 },
+  gearName: { fontSize: 13, fontFamily: "Inter_600SemiBold", color: Colors.game.text },
+  gearRarity: { fontSize: 10, fontFamily: "Inter_500Medium" },
+  gearStat: { fontSize: 10, fontFamily: "Inter_400Regular", color: Colors.game.textMuted },
+  toolIcon: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  toolIconText: { fontSize: 26 },
+
+  // ── Trade tab ─────────────────────────────────────────────────────────────
+  tradeWrap: { flex: 1 },
+  tradePadded: { flex: 1, gap: 16 },
+  tradeTitle: { fontSize: 16, fontFamily: "Inter_700Bold", color: Colors.game.text, textAlign: "center" },
+  tradeDesc: { fontSize: 12, fontFamily: "Inter_400Regular", color: Colors.game.textDim, textAlign: "center", lineHeight: 18 },
+  tradeErrorBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.game.red + "22",
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: Colors.game.red + "55",
+    padding: 10,
+    gap: 8,
+  },
+  tradeErrorText: { flex: 1, fontSize: 12, fontFamily: "Inter_500Medium", color: Colors.game.red },
+  tradeErrorDismiss: { fontSize: 14, color: Colors.game.textMuted },
+  tradeStatusBox: {
+    gap: 6,
+    backgroundColor: Colors.game.surface,
+    borderRadius: 10,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: Colors.game.gold + "33",
+    alignItems: "center",
+  },
+  tradeStatusLabel: { fontSize: 10, fontFamily: "Inter_600SemiBold", color: Colors.game.textMuted, letterSpacing: 2 },
+  tradeStatusText: { fontSize: 14, fontFamily: "Inter_500Medium", color: Colors.game.textDim },
+  tradeStatusSub: { fontSize: 11, fontFamily: "Inter_400Regular", color: Colors.game.textMuted, textAlign: "center" },
 
   // ── DM tab ───────────────────────────────────────────────────────────────
-  dmWrap: {
-    flex: 1,
-    gap: 10,
-  },
-  dmList: {
-    flex: 1,
-  },
-  dmListContent: {
-    gap: 8,
-    paddingBottom: 4,
-  },
-  dmEmpty: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 32,
-  },
-  dmEmptyText: {
-    fontSize: 13,
-    fontFamily: "Inter_400Regular",
-    color: Colors.game.textMuted,
-    textAlign: "center",
-    lineHeight: 20,
-  },
-  dmBubbleRow: {
-    flexDirection: "row",
-    justifyContent: "flex-start",
-  },
-  dmBubbleRowOwn: {
-    justifyContent: "flex-end",
-  },
-  dmBubble: {
-    maxWidth: "78%",
-    borderRadius: 14,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    gap: 2,
-  },
-  dmBubbleOwn: {
-    borderBottomRightRadius: 4,
-  },
-  dmBubbleOther: {
-    backgroundColor: Colors.game.surface,
-    borderWidth: 1,
-    borderColor: Colors.game.border,
-    borderBottomLeftRadius: 4,
-  },
-  dmSender: {
-    fontSize: 10,
-    fontFamily: "Inter_600SemiBold",
-    color: Colors.game.gold,
-    marginBottom: 2,
-  },
-  dmText: {
-    fontSize: 13,
-    fontFamily: "Inter_400Regular",
-    color: Colors.game.textDim,
-  },
-  dmTextOwn: {
-    color: "#1a0a00",
-  },
-  dmTime: {
-    fontSize: 9,
-    fontFamily: "Inter_400Regular",
-    color: Colors.game.textMuted,
-    alignSelf: "flex-end",
-  },
-  dmTimeOwn: {
-    color: "#3a2000",
-  },
-  dmInputRow: {
-    flexDirection: "row",
-    gap: 8,
-    alignItems: "center",
-    marginBottom: 4,
-  },
+  dmWrap: { flex: 1, gap: 10 },
+  dmList: { flex: 1 },
+  dmListContent: { gap: 8, paddingBottom: 4 },
+  dmEmpty: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 32 },
+  dmEmptyText: { fontSize: 13, fontFamily: "Inter_400Regular", color: Colors.game.textMuted, textAlign: "center", lineHeight: 20 },
+  dmBubbleRow: { flexDirection: "row", justifyContent: "flex-start" },
+  dmBubbleRowOwn: { justifyContent: "flex-end" },
+  dmBubble: { maxWidth: "78%", borderRadius: 14, paddingVertical: 8, paddingHorizontal: 12, gap: 2 },
+  dmBubbleOwn: { borderBottomRightRadius: 4 },
+  dmBubbleOther: { backgroundColor: Colors.game.surface, borderWidth: 1, borderColor: Colors.game.border, borderBottomLeftRadius: 4 },
+  dmSender: { fontSize: 10, fontFamily: "Inter_600SemiBold", color: Colors.game.gold, marginBottom: 2 },
+  dmText: { fontSize: 13, fontFamily: "Inter_400Regular", color: Colors.game.textDim },
+  dmTextOwn: { color: "#1a0a00" },
+  dmTime: { fontSize: 9, fontFamily: "Inter_400Regular", color: Colors.game.textMuted, alignSelf: "flex-end" },
+  dmTimeOwn: { color: "#3a2000" },
+  dmInputRow: { flexDirection: "row", gap: 8, alignItems: "center", marginBottom: 4 },
   dmInput: {
     flex: 1,
     backgroundColor: Colors.game.surface,
@@ -462,18 +576,8 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     color: Colors.game.text,
   },
-  dmSendBtn: {
-    backgroundColor: Colors.game.gold,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  dmSendText: {
-    fontSize: 11,
-    fontFamily: "Inter_700Bold",
-    color: "#1a0a00",
-    letterSpacing: 1,
-  },
+  dmSendBtn: { backgroundColor: Colors.game.gold, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 11, alignItems: "center", justifyContent: "center" },
+  dmSendText: { fontSize: 11, fontFamily: "Inter_700Bold", color: "#1a0a00", letterSpacing: 1 },
+
+  closeBtn: { marginTop: 10 },
 });
