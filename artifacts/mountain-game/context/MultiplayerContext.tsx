@@ -17,6 +17,16 @@ export interface ChatMessage {
   type: "chat" | "system";
 }
 
+export interface DmMessage {
+  id: string;
+  fromName: string;
+  fromUsername: string;
+  toUsername: string;
+  text: string;
+  ts: number;
+  echo: boolean;
+}
+
 export interface AuctionMaterial {
   type: string;
   rarity: string;
@@ -125,6 +135,8 @@ interface MultiplayerContextType {
   playerProfileError: string | null;
   requestPlayerProfile: (username: string) => void;
   clearPlayerProfile: () => void;
+  dmMessages: Record<string, DmMessage[]>;
+  sendDm: (toUsername: string, text: string) => void;
 }
 
 const MultiplayerContext = createContext<MultiplayerContextType | null>(null);
@@ -160,6 +172,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   const [playerProfile, setPlayerProfile] = useState<PlayerProfile | null>(null);
   const [playerProfileLoading, setPlayerProfileLoading] = useState(false);
   const [playerProfileError, setPlayerProfileError] = useState<string | null>(null);
+  const [dmMessages, setDmMessages] = useState<Record<string, DmMessage[]>>({});
 
   const wsRef = useRef<WebSocket | null>(null);
   const nameRef = useRef(playerName);
@@ -491,6 +504,22 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         setPlayerProfile(null);
         setPlayerProfileLoading(false);
         setPlayerProfileError(msg.reason ?? "Could not load profile.");
+      } else if (msg.type === "dm") {
+        const dm: DmMessage = {
+          id: msg.id,
+          fromName: msg.fromName,
+          fromUsername: msg.fromUsername,
+          toUsername: msg.toUsername,
+          text: msg.text,
+          ts: msg.ts,
+          echo: !!msg.echo,
+        };
+        // Key the conversation by the other party
+        const partnerKey = dm.echo ? dm.toUsername : dm.fromUsername;
+        setDmMessages((prev) => {
+          const existing = prev[partnerKey] ?? [];
+          return { ...prev, [partnerKey]: [...existing, dm].slice(-100) };
+        });
       }
     };
 
@@ -533,6 +562,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   }, [sendWs]);
 
   const sendChat = useCallback((text: string) => { sendWs({ type: "chat", text }); }, [sendWs]);
+  const sendDm = useCallback((toUsername: string, text: string) => { sendWs({ type: "dm", to: toUsername, text }); }, [sendWs]);
 
   const listAhItem = useCallback((material: Material, count: number, price: number) => {
     sendWs({ type: "ah_list", material, count, price });
@@ -687,6 +717,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
       register, login, logout, saveGameState,
       forgotPassword, clearForgotState,
       playerProfile, playerProfileLoading, playerProfileError, requestPlayerProfile, clearPlayerProfile,
+      dmMessages, sendDm,
     }}>
       {children}
     </MultiplayerContext.Provider>

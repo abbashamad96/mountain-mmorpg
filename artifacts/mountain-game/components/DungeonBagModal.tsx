@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import Colors from "@/constants/colors";
-import { useGame, RARITY_COLORS, MaterialEntry, GameItem, Potion } from "@/context/GameContext";
+import { useGame, RARITY_COLORS, RARITIES, MaterialEntry, GameItem, Potion } from "@/context/GameContext";
 import { ItemChest } from "@/context/GameContext";
 import { getDungeonMaxHp } from "@/lib/dungeon";
 import {
@@ -214,10 +214,23 @@ export function DungeonBagModal({ onClose }: DungeonBagModalProps) {
 
   const [tab, setTab] = useState<Tab>("materials");
 
-  const materials = char.dungeonMaterials ?? [];
-  const items     = char.dungeonItemBag ?? [];
-  const chests    = char.dungeonChestBag ?? [];
-  const potions   = char.dungeonPotionBag ?? [];
+  const rarityRank = (r: string) => RARITIES.indexOf(r as (typeof RARITIES)[number]);
+
+  const materials = [...(char.dungeonMaterials ?? [])].sort(
+    (a, b) => rarityRank(b.material.rarity) - rarityRank(a.material.rarity)
+  );
+  const items = [...(char.dungeonItemBag ?? [])].sort((a, b) => {
+    const rd = rarityRank(b.rarity) - rarityRank(a.rarity);
+    return rd !== 0 ? rd : b.tier - a.tier;
+  });
+  const chests = [...(char.dungeonChestBag ?? [])].sort((a, b) => {
+    const rd = rarityRank(b.rarity) - rarityRank(a.rarity);
+    return rd !== 0 ? rd : b.tier - a.tier;
+  });
+  const potions = [...(char.dungeonPotionBag ?? [])].sort((a, b) => {
+    const rd = rarityRank(b.rarity) - rarityRank(a.rarity);
+    return rd !== 0 ? rd : b.tier - a.tier;
+  });
 
   const maxHp     = getDungeonMaxHp(char);
   const currentHp = char.dungeonCurrentHp ?? 0;

@@ -692,6 +692,23 @@ async function handleMessage(player: Player, raw: string) {
       ts: Date.now(),
     });
 
+  // ── dm ───────────────────────────────────────────────────────────────────────
+  } else if (msg.type === "dm") {
+    const text = String(msg.text || "").trim().slice(0, 300);
+    const toUsername = String(msg.to || "").trim().toLowerCase();
+    if (!text || !player.name || !toUsername) return;
+    const ts = Date.now();
+    const fromName = player.name;
+    const fromUsername = (player.username ?? "").toLowerCase();
+    const dmId = `dm-${ts}-${player.id}`;
+    const dmPayload = { type: "dm", id: dmId, fromName, fromUsername, toUsername, text, ts };
+    // Deliver to target if they are online
+    const targetId = userIdMap.get(toUsername);
+    const target = targetId ? players.get(targetId) : null;
+    if (target) send(target.ws, dmPayload);
+    // Echo back to sender so they see their own sent message
+    send(player.ws, { ...dmPayload, echo: true });
+
   // ── ah_get ──────────────────────────────────────────────────────────────────
   } else if (msg.type === "ah_get") {
     send(player.ws, { type: "ah_update", listings: Array.from(auctionListings.values()) });

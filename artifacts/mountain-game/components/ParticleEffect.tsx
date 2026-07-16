@@ -2,14 +2,14 @@ import React, { useEffect, useRef } from "react";
 import { Animated, Easing, StyleSheet, View } from "react-native";
 import { VersionNum } from "@/context/GameContext";
 
-// Config per version tier
+// Config per version tier — kept intentionally light to avoid JS-thread lag
 const VERSION_CONFIG: Record<
   1 | 2 | 3,
   { size: number; count: number; dist: number; duration: number; waves: number; waveDelay: number }
 > = {
-  1: { size: 14, count: 8,  dist: 52, duration: 700,  waves: 1, waveDelay: 0   },
-  2: { size: 20, count: 10, dist: 72, duration: 800,  waves: 2, waveDelay: 140 },
-  3: { size: 26, count: 12, dist: 90, duration: 900,  waves: 3, waveDelay: 110 },
+  1: { size: 8,  count: 5, dist: 36, duration: 600,  waves: 1, waveDelay: 0   },
+  2: { size: 11, count: 6, dist: 50, duration: 700,  waves: 1, waveDelay: 0   },
+  3: { size: 14, count: 7, dist: 62, duration: 800,  waves: 2, waveDelay: 150 },
 };
 
 interface ParticleEffectProps {
@@ -28,7 +28,7 @@ function makeParticle() {
   };
 }
 
-const MAX_PARTICLES = 12 * 3; // max waves × max count
+const MAX_PARTICLES = 7 * 2; // max count × max waves
 
 export function ParticleEffect({ color, trigger, count = 8, version }: ParticleEffectProps) {
   const particles = useRef(
@@ -69,18 +69,15 @@ export function ParticleEffect({ color, trigger, count = 8, version }: ParticleE
           delay > 0 ? Animated.delay(delay) : Animated.delay(0),
           // Pop in
           Animated.parallel([
-            Animated.timing(p.opacity, { toValue: 0.95, duration: 90, useNativeDriver: false }),
-            Animated.timing(p.scale,   { toValue: 1,    duration: 90, useNativeDriver: false }),
+            Animated.timing(p.opacity, { toValue: 0.9, duration: 80, useNativeDriver: true }),
+            Animated.timing(p.scale,   { toValue: 1,   duration: 80, useNativeDriver: true }),
           ]),
           // Fly out and fade
           Animated.parallel([
-            Animated.timing(p.x,       { toValue: tx,   duration: dur, useNativeDriver: false, easing: Easing.out(Easing.cubic) }),
-            Animated.timing(p.y,       { toValue: ty,   duration: dur, useNativeDriver: false, easing: Easing.out(Easing.cubic) }),
-            Animated.timing(p.scale,   { toValue: 0.15, duration: dur, useNativeDriver: false, easing: Easing.in(Easing.quad)  }),
-            Animated.sequence([
-              Animated.timing(p.opacity, { toValue: 0.95, duration: dur * 0.45, useNativeDriver: false }),
-              Animated.timing(p.opacity, { toValue: 0,    duration: dur * 0.55, useNativeDriver: false, easing: Easing.in(Easing.cubic) }),
-            ]),
+            Animated.timing(p.x,       { toValue: tx,   duration: dur, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
+            Animated.timing(p.y,       { toValue: ty,   duration: dur, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
+            Animated.timing(p.scale,   { toValue: 0.1,  duration: dur, useNativeDriver: true, easing: Easing.in(Easing.quad)  }),
+            Animated.timing(p.opacity, { toValue: 0,    duration: dur, useNativeDriver: true, easing: Easing.in(Easing.cubic) }),
           ]),
         ]);
 
@@ -117,11 +114,6 @@ export function ParticleEffect({ color, trigger, count = 8, version }: ParticleE
               backgroundColor: color,
               transform: [{ translateX: p.x }, { translateY: p.y }, { scale: p.scale }],
               opacity: p.opacity,
-              // Soft glow via inner shadow fallback (shadow props on web)
-              shadowColor: color,
-              shadowOffset: { width: 0, height: 0 },
-              shadowOpacity: 0.9,
-              shadowRadius: pSize * 0.7,
             },
           ]}
         />

@@ -869,7 +869,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
               onListPotionOnAh?.(drop as Potion);
             }
           } : undefined}
-          onEquipItem={(item) => {
+          onEquipItem={char.inDungeon ? undefined : (item) => {
             addItemToBag(item);
             equipItem(item);
             removeItemFromBag(item.id);
@@ -904,7 +904,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
         <ItemBagModal
           item={selectedBagItem}
           onClose={() => setSelectedBagItem(null)}
-          onEquip={() => {
+          onEquip={char.inDungeon ? undefined : () => {
             equipItem(selectedBagItem);
             removeItemFromBag(selectedBagItem.id);
             setSelectedBagItem(null);
