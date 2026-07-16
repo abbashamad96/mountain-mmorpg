@@ -256,7 +256,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   const heartbeatIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastPongRef = useRef<number>(0);
   const HEARTBEAT_INTERVAL_MS = 2_500; // ping frequently to keep proxy alive
-  const HEARTBEAT_DEADLINE_MS = 15_000; // 6 missed pings before force close
+  const HEARTBEAT_DEADLINE_MS = 45_000; // wait longer than server 30s native ping + proxy 60s idle timeout
 
   // ── Load from storage, then connect ────────────────────────────────────────
   useEffect(() => {
@@ -301,13 +301,14 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   }, []);
 
   const connect = useCallback(() => {
-    let domain: string | undefined;
-    if (Platform.OS === "web" && typeof window !== "undefined") {
-      domain = window.location.host;
-    } else {
-      domain = process.env.EXPO_PUBLIC_DOMAIN;
-    }
-    if (!domain || wsRef.current) return;
+    // Always use EXPO_PUBLIC_DOMAIN for WS (the Replit dev domain routes to the API server).
+    // window.location.host points to the Expo dev server subdomain which does not serve WS.
+    const domain = process.env.EXPO_PUBLIC_DOMAIN;
+    if (!domain) return;
+    const existing = wsRef.current;
+    if (existing && (existing.readyState === WebSocket.OPEN || existing.readyState === WebSocket.CONNECTING)) return;
+    // Dead socket blocking reconnection — clear it
+    if (existing) wsRef.current = null;
     setStatus("connecting");
     const ws = new WebSocket(`wss://${domain}/api/ws`);
     wsRef.current = ws;
@@ -690,7 +691,11 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
 
     ws.onclose = () => {
       if (!mountedRef.current) return;
-      wsRef.current = null;
+      // Race-guard: only clear wsRef if this ws is still the current one.
+      // An older ws's onclose may fire after a newer ws has already been assigned.
+      if (wsRef.current === ws) {
+        wsRef.current = null;
+      }
       if (heartbeatIntervalRef.current) { clearInterval(heartbeatIntervalRef.current); heartbeatIntervalRef.current = null; }
       setStatus("disconnected");
       // If we were waiting for auth and got disconnected, clear the spinner
@@ -828,6 +833,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   }, [sendWs]);
 
   const login = useCallback((username: string, password: string) => {
+    console.log("[LOGIN] sending login for", username, "ws open=", wsRef.current?.readyState === WebSocket.OPEN);
     setAuthPending(true);
     setAuthError(null);
     sendWs({ type: "login", username, password });

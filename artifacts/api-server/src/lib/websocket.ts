@@ -1696,6 +1696,17 @@ export async function attachWebSocketServer(server: Server) {
     });
     ws.on("close", () => { handleClose(player); logger.info({ playerId: player.id }, "WebSocket client disconnected"); });
     ws.on("error", (err) => { logger.error({ err, playerId: player.id }, "WebSocket error"); ws.close(); });
+
+    // Keep-alive ping every 30s to prevent proxy idle timeout (60s)
+    const pingTimer = setInterval(() => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.ping();
+      }
+    }, 30_000);
+    ws.on("pong", () => {
+      // Client responded; connection is alive
+    });
+    ws.on("close", () => clearInterval(pingTimer));
   });
 
   logger.info("WebSocket server attached at /api/ws");
