@@ -6,14 +6,18 @@ import { OrnatePanel, FantasyButton } from "@/components/ui";
 interface DungeonEntryModalProps {
   visible: boolean;
   gold: number;
+  playerLevel: number;
   onConfirm: () => void;
   onClose: () => void;
 }
 
 const ENTRY_COST = 50_000;
+const ENTRY_LEVEL = 200;
 
-export function DungeonEntryModal({ visible, gold, onConfirm, onClose }: DungeonEntryModalProps) {
+export function DungeonEntryModal({ visible, gold, playerLevel, onConfirm, onClose }: DungeonEntryModalProps) {
   const canAfford = gold >= ENTRY_COST;
+  const meetsLevel = playerLevel >= ENTRY_LEVEL;
+  const canEnter = canAfford && meetsLevel;
 
   return (
     <Modal transparent visible={visible} animationType="fade">
@@ -24,6 +28,7 @@ export function DungeonEntryModal({ visible, gold, onConfirm, onClose }: Dungeon
             <Text style={ss.subtitle}>Enter at your own risk</Text>
 
             <View style={ss.section}>
+              <Text style={ss.rule}>• Requires level 200 to enter</Text>
               <Text style={ss.rule}>• Entry fee: 50,000 🪙 gold</Text>
               <Text style={ss.rule}>• Separate HP bar — fights carry over damage</Text>
               <Text style={ss.rule}>• Separate inventory — items returned on exit</Text>
@@ -31,14 +36,28 @@ export function DungeonEntryModal({ visible, gold, onConfirm, onClose }: Dungeon
               <Text style={ss.rule}>• Death loses 50% of everything you gathered</Text>
             </View>
 
-            <View style={ss.goldRow}>
-              <Text style={ss.goldLabel}>Your gold:</Text>
-              <Text style={[ss.goldVal, !canAfford && { color: Colors.game.red }]}>
-                {gold.toLocaleString()} 🪙
-              </Text>
+            <View style={ss.reqRow}>
+              <View style={ss.reqItem}>
+                <Text style={ss.reqLabel}>Level</Text>
+                <Text style={[ss.reqVal, !meetsLevel && { color: Colors.game.red }]}>
+                  {playerLevel} / {ENTRY_LEVEL}
+                </Text>
+              </View>
+              <View style={ss.reqDivider} />
+              <View style={ss.reqItem}>
+                <Text style={ss.reqLabel}>Gold</Text>
+                <Text style={[ss.reqVal, !canAfford && { color: Colors.game.red }]}>
+                  {gold.toLocaleString()} 🪙
+                </Text>
+              </View>
             </View>
 
-            {!canAfford && (
+            {!meetsLevel && (
+              <Text style={ss.insufficient}>
+                Need level {ENTRY_LEVEL} — you are level {playerLevel}
+              </Text>
+            )}
+            {meetsLevel && !canAfford && (
               <Text style={ss.insufficient}>
                 Need {(ENTRY_COST - gold).toLocaleString()} more gold
               </Text>
@@ -55,9 +74,9 @@ export function DungeonEntryModal({ visible, gold, onConfirm, onClose }: Dungeon
                 label="Enter Dungeon"
                 variant="gold"
                 size="md"
-                disabled={!canAfford}
+                disabled={!canEnter}
                 onPress={() => {
-                  if (canAfford) { onConfirm(); onClose(); }
+                  if (canEnter) { onConfirm(); onClose(); }
                 }}
               />
             </View>
@@ -97,24 +116,33 @@ const ss = StyleSheet.create({
     color: Colors.game.text,
     lineHeight: 18,
   },
-  goldRow: {
+  reqRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 6,
-    paddingVertical: 8,
     backgroundColor: Colors.game.surface,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: Colors.game.gold + "44",
+    overflow: "hidden",
   },
-  goldLabel: {
-    fontSize: 13,
+  reqItem: {
+    flex: 1,
+    paddingVertical: 10,
+    alignItems: "center",
+    gap: 3,
+  },
+  reqDivider: {
+    width: 1,
+    backgroundColor: Colors.game.gold + "33",
+  },
+  reqLabel: {
+    fontSize: 10,
     fontFamily: "Inter_500Medium",
     color: Colors.game.textDim,
+    textTransform: "uppercase",
+    letterSpacing: 0.8,
   },
-  goldVal: {
-    fontSize: 15,
+  reqVal: {
+    fontSize: 14,
     fontFamily: "Inter_700Bold",
     color: Colors.game.gold,
   },

@@ -17,7 +17,7 @@ export const DUNGEON_HP_REGEN_PCT = 0.005; // 0.5% per explore
 
 // Tuning constant for dungeon mob difficulty — increase to make all mobs harder,
 // decrease to soften them. Touch only this value, not the formula itself.
-export const DUNGEON_K = 4;
+export const DUNGEON_K = 20;
 
 // ─── Rarity Rolling with dungeon-level scaling ────────────────────────────────
 // Common stays fixed; all higher rarities scale up by (1 + 0.01*level)

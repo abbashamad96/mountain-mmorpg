@@ -2327,7 +2327,7 @@ export default function GameScreen() {
       {/* ── Bottom tab bar ───────────────────────────────────────────────── */}
       <BottomTabBar
         onPressAH={() => setShowAuction(true)}
-        onPressInventory={char.inDungeon ? () => {} : () => {
+        onPressInventory={() => {
           setStatsDefaultTab("inventory");
           setShowStats(true);
         }}
@@ -2607,9 +2607,11 @@ export default function GameScreen() {
                   ⚔ Infinite Dungeon
                 </Text>
                 <Text style={{ fontSize: 10, fontFamily: "Inter_400Regular", color: "#7C3AED" + "CC", marginTop: 1 }}>
-                  {char.gold >= DUNGEON_ENTRY_COST
-                    ? "50,000 🪙 entry fee"
-                    : `Need ${(DUNGEON_ENTRY_COST - char.gold).toLocaleString()} more gold`}
+                  {char.level < 200
+                    ? `Level 200 required (you are ${char.level})`
+                    : char.gold >= DUNGEON_ENTRY_COST
+                      ? "50,000 🪙 entry fee"
+                      : `Need ${(DUNGEON_ENTRY_COST - char.gold).toLocaleString()} more gold`}
                 </Text>
               </View>
               <Feather name="chevron-right" size={14} color="#7C3AED" />
@@ -2728,6 +2730,7 @@ export default function GameScreen() {
       <DungeonEntryModal
         visible={showDungeonEntry}
         gold={char.gold}
+        playerLevel={char.level}
         onConfirm={() => { enterDungeon(); }}
         onClose={() => setShowDungeonEntry(false)}
       />

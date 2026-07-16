@@ -892,7 +892,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     setGameState((prev) => {
       let materials = prev.character.materials;
       for (const m of mats) materials = addMaterialToList(materials, m);
-      return { ...prev, character: { ...prev.character, materials } };
+      const next = { ...prev, character: { ...prev.character, materials } };
+      stateRef.current = next;
+      return next;
     });
   }, []);
 
@@ -907,7 +909,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       } else {
         materials.push({ key, material, count });
       }
-      return { ...prev, character: { ...prev.character, materials } };
+      const next = { ...prev, character: { ...prev.character, materials } };
+      stateRef.current = next;
+      return next;
     });
   }, []);
 
@@ -916,7 +920,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       const materials = prev.character.materials
         .map((e) => e.key === key ? { ...e, count: e.count - count } : e)
         .filter((e) => e.count > 0);
-      return { ...prev, character: { ...prev.character, materials } };
+      const next = { ...prev, character: { ...prev.character, materials } };
+      stateRef.current = next;
+      return next;
     });
   }, []);
 
@@ -1380,6 +1386,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const enterDungeon = useCallback((): { ok: boolean; reason?: string } => {
     const char = stateRef.current.character;
     if (char.inDungeon) return { ok: false, reason: "Already in dungeon" };
+    if (char.level < 200) return { ok: false, reason: "Need level 200 to enter the dungeon" };
     if (char.gold < 50000) return { ok: false, reason: "Need 50,000 gold to enter" };
     const maxHp = Math.max(1, Math.floor(getEffectiveStats(char).health * 10));
     setGameState((prev) => {
