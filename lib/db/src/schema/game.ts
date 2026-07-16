@@ -21,6 +21,7 @@ export const usersTable = pgTable("users", {
   resetTokenExpires: bigint("reset_token_expires", { mode: "number" }),
   gameState: jsonb("game_state"),
   stripeCustomerId: text("stripe_customer_id"),
+  lastSeenAt: bigint("last_seen_at", { mode: "number" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -72,6 +73,15 @@ export const tradesTable = pgTable("trades", {
   recipientOffer: jsonb("recipient_offer").$type<Record<string, unknown>>().notNull().default({}),
   initiatorConfirmed: boolean("initiator_confirmed").notNull().default(false),
   recipientConfirmed: boolean("recipient_confirmed").notNull().default(false),
+  createdAt: bigint("created_at", { mode: "number" }).notNull(),
+  updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
+});
+
+export const friendsTable = pgTable("friends", {
+  id: serial("id").primaryKey(),
+  user1: text("user1").notNull(),
+  user2: text("user2").notNull(),
+  status: text("status").notNull().default("pending"),
   createdAt: bigint("created_at", { mode: "number" }).notNull(),
   updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
 });

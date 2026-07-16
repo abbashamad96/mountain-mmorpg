@@ -10,6 +10,7 @@ import {
   buyOrdersTable,
   pendingDeliveriesTable,
   tradesTable,
+  friendsTable,
 } from "@workspace/db";
 import { logger } from "./logger";
 import { sendVerificationEmail } from "./email";
@@ -543,53 +544,170 @@ async function dbGetTradeHistory(user1: string, user2: string): Promise<ServerTr
     .slice(0, 20);
 }
 
-async function tryExecuteTrade(tradeId: string, trade: ServerTrade): Promise<boolean> {
-  const aPlayer = getPlayerByStableId(trade.initiator);
-  const bPlayer = getPlayerByStableId(trade.recipient);
-  if (!aPlayer || !bPlayer) return false;
+// ─── Friends DB helpers ──────────────────────────────────────────────────────────────────
 
-  const aState = aPlayer.cachedGameState as any;
-  const bState = bPlayer.cachedGameState as any;
+interface FriendRow {
+  id: number;
+  user1: string;
+  user2: string;
+  status: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+async function dbCreateFriendRequest(user1: string, user2: string): Promise<FriendRow | null> {
+  const now = Date.now();
+  const [inserted] = await db.insert(friendsTable).values({
+    user1: user1.toLowerCase(),
+    user2: user2.toLowerCase(),
+    status: "pending",
+    createdAt: now,
+    updatedAt: now,
+  }).returning();
+  return inserted as unknown as FriendRow | null;
+}
+
+async function dbGetFriendRequests(username: string): Promise<FriendRow[]> {
+  const rows = await db.select().from(friendsTable).where(
+    eq(friendsTable.user2, username.toLowerCase())
+  );
+  return rows.filter(r => r.status === "pending") as unknown as FriendRow[];
+}
+
+async function dbGetFriends(username: string): Promise<FriendRow[]> {
+  const rows = await db.select().from(friendsTable).where(
+    or(eq(friendsTable.user1, username.toLowerCase()), eq(friendsTable.user2, username.toLowerCase()))
+  );
+  return rows.filter(r => r.status === "accepted") as unknown as FriendRow[];
+}
+
+async function dbGetFriendBetween(user1: string, user2: string): Promise<FriendRow | null> {
+  const rows = await db.select().from(friendsTable).where(
+    or(
+      and(eq(friendsTable.user1, user1.toLowerCase()), eq(friendsTable.user2, user2.toLowerCase())),
+      and(eq(friendsTable.user1, user2.toLowerCase()), eq(friendsTable.user2, user1.toLowerCase()))
+    )
+  );
+  return (rows as unknown as FriendRow[])[0] ?? null;
+}
+
+async function dbUpdateFriendStatus(id: number, status: string): Promise<void> {
+  await db.update(friendsTable).set({ status, updatedAt: Date.now() } as any).where(eq(friendsTable.id, id));
+}
+
+async function dbRemoveFriend(id: number): Promise<void> {
+  await db.delete(friendsTable).where(eq(friendsTable.id, id));
+}
+
+async function dbUpdateLastSeen(usernameLower: string): Promise<void> {
+  await db.update(usersTable).set({ lastSeenAt: Date.now() }).where(eq(usersTable.usernameLower, usernameLower));
+}
+
+// ─── Offline-capable trade execution ─────────────────────────────────────────────────────────
+
+async function tryExecuteTrade(tradeId: string, trade: ServerTrade): Promise<boolean> {
   const aOffer = trade.initiatorOffer as any;
   const bOffer = trade.recipientOffer as any;
 
-  if ((aOffer.gold ?? 0) > 0 && (aState?.character?.gold ?? 0) < aOffer.gold) {
-    send(aPlayer.ws, { type: "trade_error", reason: "You don't have enough gold for your offer." });
+  // Load both game states from DB (offline-safe)
+  const aUser = await dbGetUser(trade.initiator);
+  const bUser = await dbGetUser(trade.recipient);
+  if (!aUser || !bUser) return false;
+
+  const aState = (aUser.gameState ?? {}) as Record<string, unknown>;
+  const bState = (bUser.gameState ?? {}) as Record<string, unknown>;
+  const aChar = (aState.character ?? {}) as Record<string, unknown>;
+  const bChar = (bState.character ?? {}) as Record<string, unknown>;
+
+  const aGold = Math.max(0, Number(aChar.gold ?? 0));
+  const bGold = Math.max(0, Number(bChar.gold ?? 0));
+
+  if ((aOffer.gold ?? 0) > 0 && aGold < (aOffer.gold ?? 0)) {
+    const aPlayer = getPlayerByStableId(trade.initiator);
+    if (aPlayer) send(aPlayer.ws, { type: "trade_error", reason: "You don't have enough gold for your offer." });
+    else await dbQueueDelivery(trade.initiator, "trade_error", { reason: "You don't have enough gold for your offer." });
     return false;
   }
-  if ((bOffer.gold ?? 0) > 0 && (bState?.character?.gold ?? 0) < bOffer.gold) {
-    send(bPlayer.ws, { type: "trade_error", reason: "The other player doesn't have enough gold." });
+  if ((bOffer.gold ?? 0) > 0 && bGold < (bOffer.gold ?? 0)) {
+    const bPlayer = getPlayerByStableId(trade.recipient);
+    if (bPlayer) send(bPlayer.ws, { type: "trade_error", reason: "The other player doesn't have enough gold." });
+    else await dbQueueDelivery(trade.recipient, "trade_error", { reason: "The other player doesn't have enough gold." });
     return false;
   }
 
-  const aItemBag = Array.isArray(aState?.character?.itemBag) ? aState.character.itemBag : [];
-  const bItemBag = Array.isArray(bState?.character?.itemBag) ? bState.character.itemBag : [];
+  const aItemBag = Array.isArray(aChar.itemBag) ? [...aChar.itemBag] : [];
+  const bItemBag = Array.isArray(bChar.itemBag) ? [...bChar.itemBag] : [];
+
   for (const item of (aOffer.items ?? [])) {
-    if (!aItemBag.find((i: any) => i.id === (item as any).id)) {
-      send(aPlayer.ws, { type: "trade_error", reason: `Item "${(item as any).name ?? "Unknown"}" is no longer in your bag.` });
+    const itemId = (item as any).id;
+    if (!aItemBag.find((i: any) => i.id === itemId)) {
+      const aPlayer = getPlayerByStableId(trade.initiator);
+      if (aPlayer) send(aPlayer.ws, { type: "trade_error", reason: `Item "${(item as any).name ?? "Unknown"}" is no longer in your bag.` });
+      else await dbQueueDelivery(trade.initiator, "trade_error", { reason: `Item "${(item as any).name ?? "Unknown"}" is no longer in your bag.` });
       return false;
     }
   }
   for (const item of (bOffer.items ?? [])) {
-    if (!bItemBag.find((i: any) => i.id === (item as any).id)) {
-      send(bPlayer.ws, { type: "trade_error", reason: `Item "${(item as any).name ?? "Unknown"}" is no longer in the other player's bag.` });
+    const itemId = (item as any).id;
+    if (!bItemBag.find((i: any) => i.id === itemId)) {
+      const bPlayer = getPlayerByStableId(trade.recipient);
+      if (bPlayer) send(bPlayer.ws, { type: "trade_error", reason: `Item "${(item as any).name ?? "Unknown"}" is no longer in the other player's bag.` });
+      else await dbQueueDelivery(trade.recipient, "trade_error", { reason: `Item "${(item as any).name ?? "Unknown"}" is no longer in the other player's bag.` });
       return false;
     }
   }
+
+  // Execute: remove offered items/gold, add received items/gold
+  for (const item of (aOffer.items ?? [])) {
+    const idx = aItemBag.findIndex((i: any) => i.id === (item as any).id);
+    if (idx >= 0) aItemBag.splice(idx, 1);
+  }
+  for (const item of (bOffer.items ?? [])) {
+    const idx = bItemBag.findIndex((i: any) => i.id === (item as any).id);
+    if (idx >= 0) bItemBag.splice(idx, 1);
+  }
+
+  for (const item of (bOffer.items ?? [])) {
+    aItemBag.push(item as any);
+  }
+  for (const item of (aOffer.items ?? [])) {
+    bItemBag.push(item as any);
+  }
+
+  const aNewGold = Math.max(0, aGold - (aOffer.gold ?? 0) + (bOffer.gold ?? 0));
+  const bNewGold = Math.max(0, bGold - (bOffer.gold ?? 0) + (aOffer.gold ?? 0));
+
+  const aNewState = { ...aState, character: { ...aChar, gold: aNewGold, itemBag: aItemBag } };
+  const bNewState = { ...bState, character: { ...bChar, gold: bNewGold, itemBag: bItemBag } };
+
+  await dbUpdateGameState(trade.initiator, aNewState);
+  await dbUpdateGameState(trade.recipient, bNewState);
 
   const now = Date.now();
   await dbUpdateTrade(tradeId, { status: "completed", updatedAt: now });
   const completedTrade = { ...trade, status: "completed", updatedAt: now };
 
-  send(aPlayer.ws, { type: "trade_completed", trade: completedTrade, removeOffer: aOffer, receiveOffer: bOffer });
-  send(bPlayer.ws, { type: "trade_completed", trade: completedTrade, removeOffer: bOffer, receiveOffer: aOffer });
+  // Deliver to initiator
+  const aPlayer = getPlayerByStableId(trade.initiator);
+  if (aPlayer) {
+    aPlayer.cachedGameState = aNewState;
+    aPlayer.cacheDirty = true;
+    send(aPlayer.ws, { type: "trade_completed", trade: completedTrade, removeOffer: aOffer, receiveOffer: bOffer });
+  } else {
+    await dbQueueDelivery(trade.initiator, "trade_completed", { trade: completedTrade, removeOffer: aOffer, receiveOffer: bOffer });
+  }
 
-  const aGoldDelta = (bOffer.gold ?? 0) - (aOffer.gold ?? 0);
-  const bGoldDelta = (aOffer.gold ?? 0) - (bOffer.gold ?? 0);
-  if (aGoldDelta !== 0) updateCachedGold(aPlayer, aGoldDelta);
-  if (bGoldDelta !== 0) updateCachedGold(bPlayer, bGoldDelta);
+  // Deliver to recipient
+  const bPlayer = getPlayerByStableId(trade.recipient);
+  if (bPlayer) {
+    bPlayer.cachedGameState = bNewState;
+    bPlayer.cacheDirty = true;
+    send(bPlayer.ws, { type: "trade_completed", trade: completedTrade, removeOffer: bOffer, receiveOffer: aOffer });
+  } else {
+    await dbQueueDelivery(trade.recipient, "trade_completed", { trade: completedTrade, removeOffer: bOffer, receiveOffer: aOffer });
+  }
 
-  logger.info({ tradeId, initiator: trade.initiator, recipient: trade.recipient }, "Trade completed");
+  logger.info({ tradeId, initiator: trade.initiator, recipient: trade.recipient }, "Trade completed (offline-safe)");
   return true;
 }
 
@@ -1313,7 +1431,11 @@ async function handleMessage(player: Player, raw: string) {
 
     send(player.ws, { type: "trade_state", trade });
     const recipientOnline = getPlayerByStableId(toUser);
-    if (recipientOnline) send(recipientOnline.ws, { type: "trade_request_received", trade, fromUsername: player.username });
+    if (recipientOnline) {
+      send(recipientOnline.ws, { type: "trade_request_received", trade, fromUsername: player.username });
+    } else {
+      await dbQueueDelivery(toUser, "trade_request_received", { trade, fromUsername: player.username });
+    }
 
   // ── trade_respond ────────────────────────────────────────────────────────────
   } else if (msg.type === "trade_respond") {
@@ -1450,10 +1572,12 @@ async function handleMessage(player: Player, raw: string) {
 
 function handleClose(player: Player) {
   if (player.username) {
-    const mappedId = userIdMap.get(player.username.toLowerCase());
+    const uname = player.username.toLowerCase();
+    const mappedId = userIdMap.get(uname);
     if (mappedId === player.id) {
-      userIdMap.delete(player.username.toLowerCase());
+      userIdMap.delete(uname);
     }
+    dbUpdateLastSeen(uname).catch(() => {});
   }
   players.delete(player.id);
   if (player.name) {
