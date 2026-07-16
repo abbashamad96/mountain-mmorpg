@@ -38,6 +38,7 @@ import { RubyShopModal } from "@/components/RubyShopModal";
 import { QuickPotionPicker } from "@/components/QuickPotionPicker";
 import { CraftingModal } from "@/components/CraftingModal";
 import { TradeModal } from "@/components/TradeModal";
+import { FriendsModal } from "@/components/FriendsModal";
 import { MapDetailsModal } from "@/components/MapDetailsModal";
 import { TimerBar } from "@/components/TimerBar";
 import Colors from "@/constants/colors";
@@ -1069,6 +1070,8 @@ export default function GameScreen() {
     markNotificationsRead,
     incomingTradeRequest,
     activeTrades,
+    friendRequests,
+    incomingFriendRequest,
   } = useMultiplayer();
 
   const hasEverConnectedRef = useRef(false);
@@ -1091,6 +1094,7 @@ export default function GameScreen() {
   const [showChat, setShowChat] = useState(false);
   const [showAuction, setShowAuction] = useState(false);
   const [showTradeModal, setShowTradeModal] = useState(false);
+  const [showFriends, setShowFriends] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [gatherMaterial, setGatherMaterial] = useState<Material | null>(null);
@@ -2129,6 +2133,18 @@ export default function GameScreen() {
               )}
               <Pressable
                 style={styles.notifBtn}
+                onPress={() => setShowFriends(true)}
+                hitSlop={4}
+              >
+                <Text style={{ fontSize: 15 }}>🤝</Text>
+                {(friendRequests.length > 0 || incomingFriendRequest) && (
+                  <View style={[styles.notifBadge, { backgroundColor: Colors.game.green }]}>
+                    <Text style={styles.notifBadgeText}>{friendRequests.length || 1}</Text>
+                  </View>
+                )}
+              </Pressable>
+              <Pressable
+                style={styles.notifBtn}
                 onPress={() => {
                   setShowNotifications(true);
                   markNotificationsRead();
@@ -2670,6 +2686,7 @@ export default function GameScreen() {
       />
       <ChatModal visible={showChat} onClose={() => setShowChat(false)} />
       <TradeModal visible={showTradeModal} onClose={() => setShowTradeModal(false)} />
+      <FriendsModal visible={showFriends} onClose={() => setShowFriends(false)} />
       <StatsModal
         visible={showStats}
         onClose={() => setShowStats(false)}

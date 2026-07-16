@@ -36,12 +36,14 @@ export function PlayerProfileModal({ visible, username, onClose }: PlayerProfile
     requestPlayerProfile, clearPlayerProfile,
     dmMessages, sendDm, authUsername, isAuthenticated,
     requestTrade, tradeError, clearTradeError, activeTrades,
+    sendFriendRequest, friendError, clearFriendError, friends, friendRequests,
   } = useMultiplayer();
 
   const [tab, setTab] = useState<Tab>("profile");
   const [draft, setDraft] = useState("");
   const flatListRef = useRef<FlatList<DmMessage>>(null);
   const [tradeRequested, setTradeRequested] = useState(false);
+  const [friendRequested, setFriendRequested] = useState(false);
 
   useEffect(() => {
     if (visible && username) {
@@ -49,10 +51,12 @@ export function PlayerProfileModal({ visible, username, onClose }: PlayerProfile
       setTab("profile");
       setDraft("");
       setTradeRequested(false);
+      setFriendRequested(false);
     }
     if (!visible) {
       clearPlayerProfile();
       clearTradeError();
+      clearFriendError();
     }
   }, [visible, username]);
 
@@ -79,6 +83,19 @@ export function PlayerProfileModal({ visible, username, onClose }: PlayerProfile
     requestTrade(username.toLowerCase());
     setTradeRequested(true);
   }
+
+  function handleSendFriendRequest() {
+    if (!username) return;
+    sendFriendRequest(username.toLowerCase());
+    setFriendRequested(true);
+  }
+
+  const isAlreadyFriend = username
+    ? friends.some((f) => f.status === "accepted" && (f.user1 === username.toLowerCase() || f.user2 === username.toLowerCase()))
+    : false;
+  const hasPendingRequest = username
+    ? friendRequests.some((f) => f.status === "pending" && (f.user1 === username.toLowerCase() || f.user2 === username.toLowerCase()))
+    : false;
 
   const equipped = (playerProfile?.equippedItems ?? {}) as Record<string, any>;
   const equippedTools = (playerProfile?.equippedTools ?? {}) as Record<string, any>;
@@ -283,6 +300,37 @@ export function PlayerProfileModal({ visible, username, onClose }: PlayerProfile
                           <Text style={styles.tradeErrorDismiss}>✕</Text>
                         </Pressable>
                       </View>
+                    )}
+
+                    {friendError && (
+                      <View style={styles.tradeErrorBox}>
+                        <Text style={styles.tradeErrorText}>{friendError}</Text>
+                        <Pressable onPress={clearFriendError} hitSlop={8}>
+                          <Text style={styles.tradeErrorDismiss}>✕</Text>
+                        </Pressable>
+                      </View>
+                    )}
+
+                    {isAlreadyFriend ? (
+                      <View style={styles.tradeStatusBox}>
+                        <Text style={styles.tradeStatusLabel}>Already Friends</Text>
+                        <Text style={styles.tradeStatusSub}>You are allies with {username}.</Text>
+                      </View>
+                    ) : hasPendingRequest ? (
+                      <View style={styles.tradeStatusBox}>
+                        <Text style={styles.tradeStatusLabel}>Friend Request Pending</Text>
+                        <Text style={styles.tradeStatusSub}>Waiting for {username} to respond.</Text>
+                      </View>
+                    ) : (
+                      <FantasyButton
+                        size="md"
+                        fullWidth
+                        variant={friendRequested ? "dark" : "gold"}
+                        label={friendRequested ? "REQUEST SENT" : "ADD FRIEND"}
+                        onPress={handleSendFriendRequest}
+                        disabled={friendRequested}
+                        style={{ marginBottom: 10 }}
+                      />
                     )}
 
                     {activeTrade ? (

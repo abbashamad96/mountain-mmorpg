@@ -109,6 +109,20 @@ export interface IncomingTradeRequest {
   fromUsername: string;
 }
 
+export interface Friend {
+  id: number;
+  user1: string;
+  user2: string;
+  status: "pending" | "accepted" | "rejected";
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface FriendRequest {
+  friend: Friend;
+  fromUsername: string;
+}
+
 interface MultiplayerContextType {
   status: ConnectionStatus;
   isOnline: boolean;
@@ -173,6 +187,15 @@ interface MultiplayerContextType {
   confirmTrade: (tradeId: string) => void;
   cancelTrade: (tradeId: string) => void;
   refreshTrades: () => void;
+  friends: Friend[];
+  friendRequests: Friend[];
+  incomingFriendRequest: FriendRequest | null;
+  friendError: string | null;
+  clearFriendError: () => void;
+  sendFriendRequest: (toUsername: string) => void;
+  respondFriendRequest: (friendId: number, accept: boolean) => void;
+  removeFriend: (friendId: number) => void;
+  refreshFriends: () => void;
 }
 
 const MultiplayerContext = createContext<MultiplayerContextType | null>(null);
@@ -213,6 +236,11 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   const [incomingTradeRequest, setIncomingTradeRequest] = useState<IncomingTradeRequest | null>(null);
   const [tradeError, setTradeError] = useState<string | null>(null);
 
+  const [friends, setFriends] = useState<Friend[]>([]);
+  const [friendRequests, setFriendRequests] = useState<Friend[]>([]);
+  const [incomingFriendRequest, setIncomingFriendRequest] = useState<FriendRequest | null>(null);
+  const [friendError, setFriendError] = useState<string | null>(null);
+
   const wsRef = useRef<WebSocket | null>(null);
   const nameRef = useRef(playerName);
   nameRef.current = playerName;
@@ -227,8 +255,8 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   // ── Heartbeat ──
   const heartbeatIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastPongRef = useRef<number>(0);
-  const HEARTBEAT_INTERVAL_MS = 6_000;
-  const HEARTBEAT_DEADLINE_MS = 18_000; // 3 missed pings before force close
+  const HEARTBEAT_INTERVAL_MS = 2_500; // ping frequently to keep proxy alive
+  const HEARTBEAT_DEADLINE_MS = 15_000; // 6 missed pings before force close
 
   // ── Load from storage, then connect ────────────────────────────────────────
   useEffect(() => {
@@ -261,9 +289,15 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     };
   }, []);
 
+  const pendingMessagesRef = useRef<object[]>([]);
+
   const sendWs = useCallback((data: object) => {
     const ws = wsRef.current;
-    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data));
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(data));
+    } else {
+      pendingMessagesRef.current.push(data);
+    }
   }, []);
 
   const connect = useCallback(() => {
@@ -296,6 +330,12 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
       if (authTokenRef.current) {
         restoringSessionRef.current = true;
         ws.send(JSON.stringify({ type: "auth", token: authTokenRef.current }));
+      }
+      // Flush any messages queued while disconnected
+      const pending = pendingMessagesRef.current;
+      pendingMessagesRef.current = [];
+      for (const data of pending) {
+        ws.send(JSON.stringify(data));
       }
     };
 
@@ -510,6 +550,8 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
 
         // Always push server state — overwrites any stale local data
         setServerGameState(msg.gameState ?? {});
+        // Fetch friends on login
+        sendWs({ type: "friend_list" });
       } else if (msg.type === "auth_fail") {
         const wasRestoring = restoringSessionRef.current;
         restoringSessionRef.current = false;
@@ -603,6 +645,46 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         if ((receiveOffer?.gold ?? 0) > 0) game.applyGoldXp(receiveOffer!.gold!, 0);
       } else if (msg.type === "trade_error") {
         setTradeError(msg.reason ?? "Trade error.");
+      } else if (msg.type === "friend_list") {
+        setFriends(msg.friends ?? []);
+        setFriendRequests(msg.requests ?? []);
+      } else if (msg.type === "friend_state") {
+        const friend = msg.friend as Friend;
+        if (friend.status === "accepted") {
+          setFriends((prev) => {
+            const idx = prev.findIndex((f) => f.id === friend.id);
+            if (idx >= 0) { const n = [...prev]; n[idx] = friend; return n; }
+            return [...prev, friend];
+          });
+          setFriendRequests((prev) => prev.filter((f) => f.id !== friend.id));
+        } else if (friend.status === "pending") {
+          setFriendRequests((prev) => {
+            const idx = prev.findIndex((f) => f.id === friend.id);
+            if (idx >= 0) { const n = [...prev]; n[idx] = friend; return n; }
+            return [...prev, friend];
+          });
+        } else if (friend.status === "rejected") {
+          setFriendRequests((prev) => prev.filter((f) => f.id !== friend.id));
+        }
+      } else if (msg.type === "friend_request_received") {
+        const req: FriendRequest = { friend: msg.friend as Friend, fromUsername: msg.fromUsername };
+        setIncomingFriendRequest(req);
+        setFriendRequests((prev) => {
+          if (prev.find((f) => f.id === req.friend.id)) return prev;
+          return [...prev, req.friend];
+        });
+        setNotifications((prev) => [...prev, {
+          id: `friend-req-${req.friend.id}-${Date.now()}`, kind: "bo_sold" as const,
+          title: "Friend Request",
+          body: `${req.fromUsername} sent you a friend request!`,
+          ts: Date.now(), read: false,
+        }]);
+      } else if (msg.type === "friend_removed") {
+        const fid = Number(msg.friendId);
+        setFriends((prev) => prev.filter((f) => f.id !== fid));
+        setFriendRequests((prev) => prev.filter((f) => f.id !== fid));
+      } else if (msg.type === "friend_error") {
+        setFriendError(msg.reason ?? "Friend request error.");
       }
     };
 
@@ -611,6 +693,11 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
       wsRef.current = null;
       if (heartbeatIntervalRef.current) { clearInterval(heartbeatIntervalRef.current); heartbeatIntervalRef.current = null; }
       setStatus("disconnected");
+      // If we were waiting for auth and got disconnected, clear the spinner
+      if (authPending) {
+        setAuthPending(false);
+        setAuthError("Connection lost. Please try again.");
+      }
       reconnectTimer.current = setTimeout(() => { if (mountedRef.current) connect(); }, 3000);
     };
 
@@ -712,6 +799,12 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   const cancelTrade = useCallback((tradeId: string) => sendWs({ type: "trade_cancel", tradeId }), [sendWs]);
   const refreshTrades = useCallback(() => sendWs({ type: "trade_list" }), [sendWs]);
 
+  const sendFriendRequest = useCallback((toUsername: string) => sendWs({ type: "friend_request", to: toUsername }), [sendWs]);
+  const respondFriendRequest = useCallback((friendId: number, accept: boolean) => sendWs({ type: "friend_respond", friendId, accept }), [sendWs]);
+  const removeFriend = useCallback((friendId: number) => sendWs({ type: "friend_remove", friendId }), [sendWs]);
+  const refreshFriends = useCallback(() => sendWs({ type: "friend_list" }), [sendWs]);
+  const clearFriendError = useCallback(() => setFriendError(null), []);
+
   const markNotificationsRead = useCallback(() => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
   }, []);
@@ -749,6 +842,10 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     // Wipe local game state immediately so the next login sees a clean slate
     game.resetGameState();
     setServerGameState(null);
+    setFriends([]);
+    setFriendRequests([]);
+    setIncomingFriendRequest(null);
+    setFriendError(null);
   }, [game]);
 
   const saveGameState = useCallback((state: unknown) => {
@@ -813,6 +910,9 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
       activeTrades, incomingTradeRequest, clearIncomingTradeRequest,
       tradeError, clearTradeError,
       requestTrade, respondTrade, updateTradeOffer, confirmTrade, cancelTrade, refreshTrades,
+      friends, friendRequests, incomingFriendRequest,
+      friendError, clearFriendError,
+      sendFriendRequest, respondFriendRequest, removeFriend, refreshFriends,
     }}>
       {children}
     </MultiplayerContext.Provider>

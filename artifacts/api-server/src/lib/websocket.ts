@@ -785,6 +785,7 @@ async function handleMessage(player: Player, raw: string) {
 
     player.cachedGameState = msg.gameState ?? null;
     send(player.ws, { type: "auth_ok", username, token, gameState: msg.gameState ?? null, yourId: username });
+    dbUpdateLastSeen(username.toLowerCase()).catch(() => {});
     logger.info({ username, email }, "User registered and logged in");
 
   // ── login ───────────────────────────────────────────────────────────────────
@@ -820,6 +821,7 @@ async function handleMessage(player: Player, raw: string) {
     const pending = await dbFlushDeliveries(uname);
     const ws = player.ws;
     send(ws, { type: "auth_ok", username: user.username, token, gameState: user.gameState, yourId: user.username });
+    dbUpdateLastSeen(uname).catch(() => {});
     for (const d of pending) {
       send(ws, { type: d.deliveryType, ...d.payload });
     }
@@ -1453,7 +1455,11 @@ async function handleMessage(player: Player, raw: string) {
 
     send(player.ws, { type: "trade_state", trade: updatedTrade });
     const initiatorOnline = getPlayerByStableId(trade.initiator);
-    if (initiatorOnline) send(initiatorOnline.ws, { type: "trade_state", trade: updatedTrade });
+    if (initiatorOnline) {
+      send(initiatorOnline.ws, { type: "trade_state", trade: updatedTrade });
+    } else {
+      await dbQueueDelivery(trade.initiator, "trade_state", { trade: updatedTrade });
+    }
 
   // ── trade_update_offer ───────────────────────────────────────────────────────
   } else if (msg.type === "trade_update_offer") {
@@ -1489,7 +1495,11 @@ async function handleMessage(player: Player, raw: string) {
     send(player.ws, { type: "trade_state", trade: updatedTrade });
     const otherUsername = isInitiator ? trade.recipient : trade.initiator;
     const otherOnline = getPlayerByStableId(otherUsername);
-    if (otherOnline) send(otherOnline.ws, { type: "trade_state", trade: updatedTrade });
+    if (otherOnline) {
+      send(otherOnline.ws, { type: "trade_state", trade: updatedTrade });
+    } else {
+      await dbQueueDelivery(otherUsername, "trade_state", { trade: updatedTrade });
+    }
 
   // ── trade_confirm ────────────────────────────────────────────────────────────
   } else if (msg.type === "trade_confirm") {
@@ -1521,6 +1531,7 @@ async function handleMessage(player: Player, raw: string) {
         const otherUsername = isInitiator ? trade.recipient : trade.initiator;
         const otherOnline = getPlayerByStableId(otherUsername);
         if (otherOnline) send(otherOnline.ws, { type: "trade_state", trade: updatedTrade });
+        else await dbQueueDelivery(otherUsername, "trade_state", { trade: updatedTrade });
       }
     } else {
       const dbUpdates: Partial<ServerTrade> = { updatedAt: now };
@@ -1531,6 +1542,7 @@ async function handleMessage(player: Player, raw: string) {
       const otherUsername = isInitiator ? trade.recipient : trade.initiator;
       const otherOnline = getPlayerByStableId(otherUsername);
       if (otherOnline) send(otherOnline.ws, { type: "trade_state", trade: updatedTrade });
+        else await dbQueueDelivery(otherUsername, "trade_state", { trade: updatedTrade });
     }
 
   // ── trade_cancel ─────────────────────────────────────────────────────────────
@@ -1551,6 +1563,7 @@ async function handleMessage(player: Player, raw: string) {
     const otherUsername = trade.initiator === uname ? trade.recipient : trade.initiator;
     const otherOnline = getPlayerByStableId(otherUsername);
     if (otherOnline) send(otherOnline.ws, { type: "trade_state", trade: cancelledTrade });
+    else await dbQueueDelivery(otherUsername, "trade_state", { trade: cancelledTrade });
 
   // ── trade_list ───────────────────────────────────────────────────────────────
   } else if (msg.type === "trade_list") {
@@ -1565,6 +1578,66 @@ async function handleMessage(player: Player, raw: string) {
     if (!withUser) return;
     const history = await dbGetTradeHistory(player.username.toLowerCase(), withUser);
     send(player.ws, { type: "trade_history", trades: history, withUsername: withUser });
+
+  // ── friend_request ────────────────────────────────────────────────────────────
+  } else if (msg.type === "friend_request") {
+    if (!player.username) { send(player.ws, { type: "friend_error", reason: "Must be logged in." }); return; }
+    const toUser = String(msg.to || "").trim().toLowerCase();
+    if (!toUser || toUser === player.username.toLowerCase()) { send(player.ws, { type: "friend_error", reason: "Invalid target." }); return; }
+    const targetUser = await dbGetUser(toUser);
+    if (!targetUser) { send(player.ws, { type: "friend_error", reason: "Player not found." }); return; }
+
+    const existing = await dbGetFriendBetween(player.username.toLowerCase(), toUser);
+    if (existing) { send(player.ws, { type: "friend_error", reason: "You are already friends or have a pending request." }); return; }
+
+    const row = await dbCreateFriendRequest(player.username.toLowerCase(), toUser);
+    if (!row) { send(player.ws, { type: "friend_error", reason: "Could not create request." }); return; }
+
+    send(player.ws, { type: "friend_state", friend: row });
+    const recipientOnline = getPlayerByStableId(toUser);
+    if (recipientOnline) send(recipientOnline.ws, { type: "friend_request_received", friend: row, fromUsername: player.username });
+    else await dbQueueDelivery(toUser, "friend_request_received", { friend: row, fromUsername: player.username });
+
+  // ── friend_respond ────────────────────────────────────────────────────────────
+  } else if (msg.type === "friend_respond") {
+    if (!player.username) return;
+    const friendId = Number(msg.friendId);
+    const accept = !!msg.accept;
+    const row = await db.select().from(friendsTable).where(eq(friendsTable.id, friendId)).then(r => (r as unknown as FriendRow[])[0] ?? null);
+    if (!row || row.user2 !== player.username.toLowerCase()) { send(player.ws, { type: "friend_error", reason: "Request not found." }); return; }
+    if (row.status !== "pending") { send(player.ws, { type: "friend_error", reason: "Request is no longer pending." }); return; }
+
+    const newStatus = accept ? "accepted" : "rejected";
+    await dbUpdateFriendStatus(friendId, newStatus);
+    const updated = { ...row, status: newStatus };
+
+    send(player.ws, { type: "friend_state", friend: updated });
+    const initiatorOnline = getPlayerByStableId(row.user1);
+    if (initiatorOnline) send(initiatorOnline.ws, { type: "friend_state", friend: updated });
+    else await dbQueueDelivery(row.user1, "friend_state", { friend: updated });
+
+  // ── friend_remove ────────────────────────────────────────────────────────────
+  } else if (msg.type === "friend_remove") {
+    if (!player.username) return;
+    const friendId = Number(msg.friendId);
+    const row = await db.select().from(friendsTable).where(eq(friendsTable.id, friendId)).then(r => (r as unknown as FriendRow[])[0] ?? null);
+    if (!row) return;
+    const uname = player.username.toLowerCase();
+    if (row.user1 !== uname && row.user2 !== uname) return;
+
+    await dbRemoveFriend(friendId);
+    send(player.ws, { type: "friend_removed", friendId });
+    const otherUsername = row.user1 === uname ? row.user2 : row.user1;
+    const otherOnline = getPlayerByStableId(otherUsername);
+    if (otherOnline) send(otherOnline.ws, { type: "friend_removed", friendId });
+    else await dbQueueDelivery(otherUsername, "friend_removed", { friendId });
+
+  // ── friend_list ───────────────────────────────────────────────────────────────
+  } else if (msg.type === "friend_list") {
+    if (!player.username) return;
+    const friends = await dbGetFriends(player.username.toLowerCase());
+    const requests = await dbGetFriendRequests(player.username.toLowerCase());
+    send(player.ws, { type: "friend_list", friends, requests });
   }
 }
 
