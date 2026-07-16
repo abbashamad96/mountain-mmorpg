@@ -606,6 +606,9 @@ async function dbUpdateLastSeen(usernameLower: string): Promise<void> {
 // ─── Offline-capable trade execution ─────────────────────────────────────────────────────────
 
 async function tryExecuteTrade(tradeId: string, trade: ServerTrade): Promise<boolean> {
+  // Idempotency guard: if trade is already completed, skip
+  if (trade.status === "completed") return true;
+
   const aOffer = trade.initiatorOffer as any;
   const bOffer = trade.recipientOffer as any;
 
@@ -1512,37 +1515,37 @@ async function handleMessage(player: Player, raw: string) {
     const isRecipient = trade.recipient === uname;
     if (!isInitiator && !isRecipient) { send(player.ws, { type: "trade_error", reason: "Not your trade." }); return; }
 
-    const now = Date.now();
-    const updatedTrade: ServerTrade = {
-      ...trade,
-      initiatorConfirmed: isInitiator ? true : trade.initiatorConfirmed,
-      recipientConfirmed: isRecipient ? true : trade.recipientConfirmed,
-      updatedAt: now,
-    };
+    // Guard: no-op if this player already confirmed
+    if (isInitiator && trade.initiatorConfirmed) { send(player.ws, { type: "trade_state", trade }); return; }
+    if (isRecipient && trade.recipientConfirmed) { send(player.ws, { type: "trade_state", trade }); return; }
 
-    if (updatedTrade.initiatorConfirmed && updatedTrade.recipientConfirmed) {
-      const executed = await tryExecuteTrade(tradeId, updatedTrade);
+    const now = Date.now();
+
+    // Persist this player's confirm first (partial update to avoid overwriting the other confirm)
+    const dbUpdates: Partial<ServerTrade> = { updatedAt: now };
+    if (isInitiator) dbUpdates.initiatorConfirmed = true;
+    else dbUpdates.recipientConfirmed = true;
+    await dbUpdateTrade(tradeId, dbUpdates);
+
+    // Re-read from DB to see the actual current state (handles concurrent confirms)
+    const freshTrade = await dbGetTrade(tradeId);
+    if (!freshTrade) { send(player.ws, { type: "trade_error", reason: "Trade not found." }); return; }
+
+    if (freshTrade.initiatorConfirmed && freshTrade.recipientConfirmed) {
+      const executed = await tryExecuteTrade(tradeId, freshTrade);
       if (!executed) {
-        const dbUpdates: Partial<ServerTrade> = { updatedAt: now };
-        if (isInitiator) dbUpdates.initiatorConfirmed = true;
-        else dbUpdates.recipientConfirmed = true;
-        await dbUpdateTrade(tradeId, dbUpdates);
-        send(player.ws, { type: "trade_state", trade: updatedTrade });
+        send(player.ws, { type: "trade_state", trade: freshTrade });
         const otherUsername = isInitiator ? trade.recipient : trade.initiator;
         const otherOnline = getPlayerByStableId(otherUsername);
-        if (otherOnline) send(otherOnline.ws, { type: "trade_state", trade: updatedTrade });
-        else await dbQueueDelivery(otherUsername, "trade_state", { trade: updatedTrade });
+        if (otherOnline) send(otherOnline.ws, { type: "trade_state", trade: freshTrade });
+        else await dbQueueDelivery(otherUsername, "trade_state", { trade: freshTrade });
       }
     } else {
-      const dbUpdates: Partial<ServerTrade> = { updatedAt: now };
-      if (isInitiator) dbUpdates.initiatorConfirmed = true;
-      else dbUpdates.recipientConfirmed = true;
-      await dbUpdateTrade(tradeId, dbUpdates);
-      send(player.ws, { type: "trade_state", trade: updatedTrade });
+      send(player.ws, { type: "trade_state", trade: freshTrade });
       const otherUsername = isInitiator ? trade.recipient : trade.initiator;
       const otherOnline = getPlayerByStableId(otherUsername);
-      if (otherOnline) send(otherOnline.ws, { type: "trade_state", trade: updatedTrade });
-        else await dbQueueDelivery(otherUsername, "trade_state", { trade: updatedTrade });
+      if (otherOnline) send(otherOnline.ws, { type: "trade_state", trade: freshTrade });
+      else await dbQueueDelivery(otherUsername, "trade_state", { trade: freshTrade });
     }
 
   // ── trade_cancel ─────────────────────────────────────────────────────────────
