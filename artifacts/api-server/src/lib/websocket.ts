@@ -738,98 +738,108 @@ async function handleMessage(player: Player, raw: string) {
 
   // ── register ────────────────────────────────────────────────────────────────
   } else if (msg.type === "register") {
-    const username = String(msg.username || "").trim().slice(0, 20);
-    const password = String(msg.password || "");
-    const email = String(msg.email || "").trim().toLowerCase();
+    try {
+      const username = String(msg.username || "").trim().slice(0, 20);
+      const password = String(msg.password || "");
+      const email = String(msg.email || "").trim().toLowerCase();
 
-    if (username.length < 3) {
-      send(player.ws, { type: "auth_fail", reason: "Username must be at least 3 characters." }); return;
-    }
-    if (!/^[a-zA-Z0-9_]+$/.test(username)) {
-      send(player.ws, { type: "auth_fail", reason: "Only letters, numbers, and underscores allowed." }); return;
-    }
-    if (password.length < 6) {
-      send(player.ws, { type: "auth_fail", reason: "Password must be at least 6 characters." }); return;
-    }
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      send(player.ws, { type: "auth_fail", reason: "A valid email address is required." }); return;
-    }
-
-    const [exists, emailExists] = await Promise.all([
-      dbUserExists(username.toLowerCase()),
-      dbEmailExists(email),
-    ]);
-    if (exists) {
-      send(player.ws, { type: "auth_fail", reason: "Username is already taken." }); return;
-    }
-    if (emailExists) {
-      send(player.ws, { type: "auth_fail", reason: "An account with this email already exists." }); return;
-    }
-
-    await dbCreateUser(username, hashPassword(password), msg.gameState ?? null, email);
-
-    const token = generateToken();
-    await dbCreateSession(token, username.toLowerCase());
-
-    const existingId = userIdMap.get(username.toLowerCase());
-    if (existingId && existingId !== player.id) {
-      const oldPlayer = players.get(existingId);
-      if (oldPlayer) {
-        send(oldPlayer.ws, { type: "kicked", reason: "Logged in from another location." });
-        oldPlayer.ws.close();
-        if (oldPlayer.username) userIdMap.delete(oldPlayer.username.toLowerCase());
-        players.delete(oldPlayer.id);
+      if (username.length < 3) {
+        send(player.ws, { type: "auth_fail", reason: "Username must be at least 3 characters." }); return;
       }
-    }
-    reassignOwnedEntries(player.id, username);
-    player.username = username;
-    player.name = username;
-    userIdMap.set(username.toLowerCase(), player.id);
+      if (!/^[a-zA-Z0-9_]+$/.test(username)) {
+        send(player.ws, { type: "auth_fail", reason: "Only letters, numbers, and underscores allowed." }); return;
+      }
+      if (password.length < 6) {
+        send(player.ws, { type: "auth_fail", reason: "Password must be at least 6 characters." }); return;
+      }
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        send(player.ws, { type: "auth_fail", reason: "A valid email address is required." }); return;
+      }
 
-    player.cachedGameState = msg.gameState ?? null;
-    send(player.ws, { type: "auth_ok", username, token, gameState: msg.gameState ?? null, yourId: username });
-    dbUpdateLastSeen(username.toLowerCase()).catch(() => {});
-    logger.info({ username, email }, "User registered and logged in");
+      const [exists, emailExists] = await Promise.all([
+        dbUserExists(username.toLowerCase()),
+        dbEmailExists(email),
+      ]);
+      if (exists) {
+        send(player.ws, { type: "auth_fail", reason: "Username is already taken." }); return;
+      }
+      if (emailExists) {
+        send(player.ws, { type: "auth_fail", reason: "An account with this email already exists." }); return;
+      }
+
+      await dbCreateUser(username, hashPassword(password), msg.gameState ?? null, email);
+
+      const token = generateToken();
+      await dbCreateSession(token, username.toLowerCase());
+
+      const existingId = userIdMap.get(username.toLowerCase());
+      if (existingId && existingId !== player.id) {
+        const oldPlayer = players.get(existingId);
+        if (oldPlayer) {
+          send(oldPlayer.ws, { type: "kicked", reason: "Logged in from another location." });
+          oldPlayer.ws.close();
+          if (oldPlayer.username) userIdMap.delete(oldPlayer.username.toLowerCase());
+          players.delete(oldPlayer.id);
+        }
+      }
+      reassignOwnedEntries(player.id, username);
+      player.username = username;
+      player.name = username;
+      userIdMap.set(username.toLowerCase(), player.id);
+
+      player.cachedGameState = msg.gameState ?? null;
+      send(player.ws, { type: "auth_ok", username, token, gameState: msg.gameState ?? null, yourId: username });
+      dbUpdateLastSeen(username.toLowerCase()).catch(() => {});
+      logger.info({ username, email }, "User registered and logged in");
+    } catch (err) {
+      logger.error({ err, playerId: player.id, msgType: msg.type }, "Error handling register");
+      send(player.ws, { type: "auth_fail", reason: "Server error. Please try again later." });
+    }
 
   // ── login ───────────────────────────────────────────────────────────────────
   } else if (msg.type === "login") {
-    const uname = String(msg.username || "").trim().toLowerCase();
-    const password = String(msg.password || "");
-    const user = await dbGetUser(uname);
+    try {
+      const uname = String(msg.username || "").trim().toLowerCase();
+      const password = String(msg.password || "");
+      const user = await dbGetUser(uname);
 
-    if (!user || user.passwordHash !== hashPassword(password)) {
-      send(player.ws, { type: "auth_fail", reason: "Invalid username or password." }); return;
-    }
-
-    await dbDeleteSessionsByUser(uname);
-    const token = generateToken();
-    await dbCreateSession(token, uname);
-
-    const existingLoginId = userIdMap.get(uname);
-    if (existingLoginId && existingLoginId !== player.id) {
-      const oldPlayer = players.get(existingLoginId);
-      if (oldPlayer) {
-        send(oldPlayer.ws, { type: "kicked", reason: "Logged in from another location." });
-        oldPlayer.ws.close();
-        if (oldPlayer.username) userIdMap.delete(oldPlayer.username.toLowerCase());
-        players.delete(oldPlayer.id);
+      if (!user || user.passwordHash !== hashPassword(password)) {
+        send(player.ws, { type: "auth_fail", reason: "Invalid username or password." }); return;
       }
-    }
-    reassignOwnedEntries(player.id, user.username);
-    player.username = user.username;
-    player.name = user.username;
-    userIdMap.set(uname, player.id);
 
-    player.cachedGameState = user.gameState;
-    const pending = await dbFlushDeliveries(uname);
-    const ws = player.ws;
-    send(ws, { type: "auth_ok", username: user.username, token, gameState: user.gameState, yourId: user.username });
-    dbUpdateLastSeen(uname).catch(() => {});
-    for (const d of pending) {
-      send(ws, { type: d.deliveryType, ...d.payload });
+      await dbDeleteSessionsByUser(uname);
+      const token = generateToken();
+      await dbCreateSession(token, uname);
+
+      const existingLoginId = userIdMap.get(uname);
+      if (existingLoginId && existingLoginId !== player.id) {
+        const oldPlayer = players.get(existingLoginId);
+        if (oldPlayer) {
+          send(oldPlayer.ws, { type: "kicked", reason: "Logged in from another location." });
+          oldPlayer.ws.close();
+          if (oldPlayer.username) userIdMap.delete(oldPlayer.username.toLowerCase());
+          players.delete(oldPlayer.id);
+        }
+      }
+      reassignOwnedEntries(player.id, user.username);
+      player.username = user.username;
+      player.name = user.username;
+      userIdMap.set(uname, player.id);
+
+      player.cachedGameState = user.gameState;
+      const pending = await dbFlushDeliveries(uname);
+      const ws = player.ws;
+      send(ws, { type: "auth_ok", username: user.username, token, gameState: user.gameState, yourId: user.username });
+      dbUpdateLastSeen(uname).catch(() => {});
+      for (const d of pending) {
+        send(ws, { type: d.deliveryType, ...d.payload });
+      }
+      const loginActiveTrades = await dbGetActiveTradesForUser(uname);
+      if (loginActiveTrades.length > 0) send(ws, { type: "trade_list", trades: loginActiveTrades });
+    } catch (err) {
+      logger.error({ err, playerId: player.id, msgType: msg.type }, "Error handling login");
+      send(player.ws, { type: "auth_fail", reason: "Server error. Please try again later." });
     }
-    const loginActiveTrades = await dbGetActiveTradesForUser(uname);
-    if (loginActiveTrades.length > 0) send(ws, { type: "trade_list", trades: loginActiveTrades });
 
   // ── auth (session restore) ──────────────────────────────────────────────────
   } else if (msg.type === "auth") {
