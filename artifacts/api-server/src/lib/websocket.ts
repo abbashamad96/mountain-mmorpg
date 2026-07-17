@@ -515,10 +515,14 @@ async function dbUpdateTrade(id: string, updates: Partial<Omit<ServerTrade, "id"
 }
 
 async function dbGetActiveTradesForUser(username: string): Promise<ServerTrade[]> {
-  const rows = await db.select().from(tradesTable).where(
-    or(eq(tradesTable.initiator, username), eq(tradesTable.recipient, username))
-  );
-  return (rows as unknown as ServerTrade[]).filter(r => r.status === "pending" || r.status === "active");
+  try {
+    const rows = await db.select().from(tradesTable).where(
+      or(eq(tradesTable.initiator, username), eq(tradesTable.recipient, username))
+    );
+    return (rows as unknown as ServerTrade[]).filter(r => r.status === "pending" || r.status === "active");
+  } catch {
+    return [];
+  }
 }
 
 async function dbGetActiveTradeBetween(user1: string, user2: string): Promise<ServerTrade | null> {
@@ -600,7 +604,11 @@ async function dbRemoveFriend(id: number): Promise<void> {
 }
 
 async function dbUpdateLastSeen(usernameLower: string): Promise<void> {
-  await db.update(usersTable).set({ lastSeenAt: Date.now() }).where(eq(usersTable.usernameLower, usernameLower));
+  try {
+    await db.update(usersTable).set({ lastSeenAt: Date.now() }).where(eq(usersTable.usernameLower, usernameLower));
+  } catch {
+    // Graceful: column may not exist in older schema
+  }
 }
 
 // ─── Offline-capable trade execution ─────────────────────────────────────────────────────────
@@ -792,8 +800,10 @@ async function handleMessage(player: Player, raw: string) {
       dbUpdateLastSeen(username.toLowerCase()).catch(() => {});
       logger.info({ username, email }, "User registered and logged in");
     } catch (err) {
-      logger.error({ err, playerId: player.id, msgType: msg.type }, "Error handling register");
-      send(player.ws, { type: "auth_fail", reason: "Server error. Please try again later." });
+      const errMsg = err instanceof Error ? err.message : String(err);
+      const errStack = err instanceof Error ? err.stack : undefined;
+      logger.error({ errMsg, errStack, playerId: player.id, msgType: msg.type }, "Error handling register");
+      send(player.ws, { type: "auth_fail", reason: "Server error: " + errMsg });
     }
 
   // ── login ───────────────────────────────────────────────────────────────────
@@ -837,51 +847,60 @@ async function handleMessage(player: Player, raw: string) {
       const loginActiveTrades = await dbGetActiveTradesForUser(uname);
       if (loginActiveTrades.length > 0) send(ws, { type: "trade_list", trades: loginActiveTrades });
     } catch (err) {
-      logger.error({ err, playerId: player.id, msgType: msg.type }, "Error handling login");
-      send(player.ws, { type: "auth_fail", reason: "Server error. Please try again later." });
+      const errMsg = err instanceof Error ? err.message : String(err);
+      const errStack = err instanceof Error ? err.stack : undefined;
+      logger.error({ errMsg, errStack, playerId: player.id, msgType: msg.type }, "Error handling login");
+      send(player.ws, { type: "auth_fail", reason: "Server error: " + errMsg });
     }
 
   // ── auth (session restore) ──────────────────────────────────────────────────
   } else if (msg.type === "auth") {
-    const token = String(msg.token || "");
-    const session = await dbGetSession(token);
-    if (!session) {
-      send(player.ws, { type: "auth_fail", reason: "Session expired. Please log in again." }); return;
-    }
-    const user = await dbGetUser(session.usernameLower);
-    if (!user) {
-      await dbDeleteSession(token);
-      send(player.ws, { type: "auth_fail", reason: "Account not found." }); return;
-    }
-
-    await dbDeleteSession(token);
-    const newToken = generateToken();
-    await dbCreateSession(newToken, session.usernameLower);
-
-    const existingAuthId = userIdMap.get(session.usernameLower);
-    if (existingAuthId && existingAuthId !== player.id) {
-      const oldPlayer = players.get(existingAuthId);
-      if (oldPlayer) {
-        send(oldPlayer.ws, { type: "kicked", reason: "Logged in from another location." });
-        oldPlayer.ws.close();
-        if (oldPlayer.username) userIdMap.delete(oldPlayer.username.toLowerCase());
-        players.delete(oldPlayer.id);
+    try {
+      const token = String(msg.token || "");
+      const session = await dbGetSession(token);
+      if (!session) {
+        send(player.ws, { type: "auth_fail", reason: "Session expired. Please log in again." }); return;
       }
-    }
-    reassignOwnedEntries(player.id, user.username);
-    player.username = user.username;
-    player.name = user.username;
-    userIdMap.set(session.usernameLower, player.id);
+      const user = await dbGetUser(session.usernameLower);
+      if (!user) {
+        await dbDeleteSession(token);
+        send(player.ws, { type: "auth_fail", reason: "Account not found." }); return;
+      }
 
-    player.cachedGameState = user.gameState;
-    const pending = await dbFlushDeliveries(session.usernameLower);
-    const ws = player.ws;
-    send(ws, { type: "auth_ok", username: user.username, token: newToken, gameState: user.gameState, yourId: user.username });
-    for (const d of pending) {
-      send(ws, { type: d.deliveryType, ...d.payload });
+      await dbDeleteSession(token);
+      const newToken = generateToken();
+      await dbCreateSession(newToken, session.usernameLower);
+
+      const existingAuthId = userIdMap.get(session.usernameLower);
+      if (existingAuthId && existingAuthId !== player.id) {
+        const oldPlayer = players.get(existingAuthId);
+        if (oldPlayer) {
+          send(oldPlayer.ws, { type: "kicked", reason: "Logged in from another location." });
+          oldPlayer.ws.close();
+          if (oldPlayer.username) userIdMap.delete(oldPlayer.username.toLowerCase());
+          players.delete(oldPlayer.id);
+        }
+      }
+      reassignOwnedEntries(player.id, user.username);
+      player.username = user.username;
+      player.name = user.username;
+      userIdMap.set(session.usernameLower, player.id);
+
+      player.cachedGameState = user.gameState;
+      const pending = await dbFlushDeliveries(session.usernameLower);
+      const ws = player.ws;
+      send(ws, { type: "auth_ok", username: user.username, token: newToken, gameState: user.gameState, yourId: user.username });
+      for (const d of pending) {
+        send(ws, { type: d.deliveryType, ...d.payload });
+      }
+      const authActiveTrades = await dbGetActiveTradesForUser(session.usernameLower);
+      if (authActiveTrades.length > 0) send(ws, { type: "trade_list", trades: authActiveTrades });
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      const errStack = err instanceof Error ? err.stack : undefined;
+      logger.error({ errMsg, errStack, playerId: player.id, msgType: msg.type }, "Error handling auth");
+      send(player.ws, { type: "auth_fail", reason: "Server error: " + errMsg });
     }
-    const authActiveTrades = await dbGetActiveTradesForUser(session.usernameLower);
-    if (authActiveTrades.length > 0) send(ws, { type: "trade_list", trades: authActiveTrades });
 
   // ── resend_verification ──────────────────────────────────────────────────────
   } else if (msg.type === "resend_verification") {
