@@ -522,6 +522,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           lastConfirmedGoldRef.current = Number(msg.confirmedGold);
         }
       } else if (msg.type === "auth_ok") {
+        console.log("[CLIENT auth_ok] received username=", msg.username, "gameState=", msg.gameState ? "YES" : "NO");
         const newUserLower = msg.username.toLowerCase();
         const switched = prevAuthUsernameRef.current !== null &&
                          prevAuthUsernameRef.current !== newUserLower;
@@ -550,6 +551,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         }
 
         // Always push server state — overwrites any stale local data
+        console.log("[CLIENT auth_ok] setting serverGameState");
         setServerGameState(msg.gameState ?? {});
         // Fetch friends on login
         sendWs({ type: "friend_list" });
