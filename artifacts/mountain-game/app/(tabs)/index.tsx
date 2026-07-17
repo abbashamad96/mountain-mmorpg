@@ -1208,7 +1208,6 @@ export default function GameScreen() {
   // ── Load server state on login — always reset local first so server wins ──
   useEffect(() => {
     if (serverGameState !== null) {
-      console.log("[GAME index] serverGameState effect fired");
       resetGameState();
       consumeAccountSwitch();
       loadState(serverGameState as any);

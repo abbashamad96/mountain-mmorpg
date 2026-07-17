@@ -301,9 +301,27 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   }, []);
 
   const connect = useCallback(() => {
-    // Always use EXPO_PUBLIC_DOMAIN for WS (the Replit dev domain routes to the API server).
-    // window.location.host points to the Expo dev server subdomain which does not serve WS.
-    const domain = process.env.EXPO_PUBLIC_DOMAIN;
+    // Domain selection for WebSocket:
+    // - In the Replit dev preview the Expo server runs on a *.expo.* subdomain
+    //   which does NOT serve /api/ws. Use the baked-in EXPO_PUBLIC_DOMAIN in
+    //   that case.
+    // - In production (custom domain or replit.dev) the API is served on the
+    //   same domain as the page, so always use window.location.host there.
+    // - On native mobile, fall back to the baked-in EXPO_PUBLIC_DOMAIN.
+    let domain: string;
+    if (Platform.OS === "web" && typeof window !== "undefined") {
+      const currentHost = window.location.host;
+      const bakedIn = process.env.EXPO_PUBLIC_DOMAIN ?? "";
+      if (bakedIn && currentHost.includes(".expo.") && bakedIn !== currentHost) {
+        // Dev/preview: Expo subdomain does not serve /api/ws
+        domain = bakedIn;
+      } else {
+        // Production: API served on same domain as page
+        domain = currentHost;
+      }
+    } else {
+      domain = process.env.EXPO_PUBLIC_DOMAIN ?? "";
+    }
     if (!domain) return;
     const existing = wsRef.current;
     if (existing && (existing.readyState === WebSocket.OPEN || existing.readyState === WebSocket.CONNECTING)) return;
@@ -522,7 +540,6 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           lastConfirmedGoldRef.current = Number(msg.confirmedGold);
         }
       } else if (msg.type === "auth_ok") {
-        console.log("[CLIENT auth_ok] received username=", msg.username, "gameState=", msg.gameState ? "YES" : "NO");
         const newUserLower = msg.username.toLowerCase();
         const switched = prevAuthUsernameRef.current !== null &&
                          prevAuthUsernameRef.current !== newUserLower;

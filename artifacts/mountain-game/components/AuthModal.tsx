@@ -258,13 +258,6 @@ export function AuthModal({ visible, onClose }: AuthModalProps) {
                 </Pressable>
               </View>
 
-              {/* Connection + auth diagnostics */}
-              <View style={styles.diagBox}>
-                <Text style={styles.diagTxt}>
-                  WS: {mp.status} | Auth: {mp.isAuthenticated ? "yes" : "no"} | Pending: {mp.authPending ? "yes" : "no"} | Error: {mp.authError ?? "none"}
-                </Text>
-              </View>
-
               {/* Error */}
               {displayError && (
                 <View style={styles.errorBox}>
