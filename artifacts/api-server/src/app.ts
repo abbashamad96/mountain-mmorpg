@@ -59,7 +59,7 @@ import { Request, Response } from "express";
 // process.cwd() gets the exact repository root where your project builds are executing
 // Hard escape: __dirname is inside src/ -> api-server/ -> artifacts/. 3 steps back gets to the absolute root.
 // Since __dirname is inside artifacts/api-server/dist, stepping back once gets to api-server/
-const clientDistPath = path.join(__dirname, "../../mountain-game/dist");
+const clientDistPath = path.join(__dirname, "../web-build");
 
 
 
