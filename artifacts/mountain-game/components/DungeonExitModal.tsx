@@ -4,10 +4,12 @@ import Colors from "@/constants/colors";
 import { OrnatePanel, FantasyButton } from "@/components/ui";
 import { MaterialEntry, GameItem, ItemChest, Potion, RARITY_COLORS } from "@/context/GameContext";
 import { formatItemName, ItemRarity, ItemTier } from "@/lib/items";
+import { GatheringTool, TOOL_ICONS, TOOL_RARITY_COLORS, formatToolName } from "@/lib/tools";
 import { MaterialImage } from "@/components/MaterialImage";
 import { ItemImage } from "@/components/ItemImage";
 import { PotionImage } from "@/components/PotionImage";
 import { ChestImage } from "@/components/ChestImage";
+import { ToolImage } from "@/components/ToolImage";
 
 // ─── Rarity color helper ──────────────────────────────────────────────────────
 
@@ -88,15 +90,16 @@ function PotionCell({ potion }: { potion: Potion }) {
 }
 
 function LootGrid({
-  materials, items, chests, potions, label,
+  materials, items, chests, potions, tools, label,
 }: {
   materials: MaterialEntry[];
   items: GameItem[];
   chests: ItemChest[];
   potions: Potion[];
+  tools: GatheringTool[];
   label: string;
 }) {
-  const total = materials.length + items.length + chests.length + potions.length;
+  const total = materials.length + items.length + chests.length + potions.length + tools.length;
   if (total === 0) return null;
   return (
     <View style={gs.lootSection}>
@@ -133,6 +136,26 @@ function LootGrid({
           </View>
         </>
       )}
+      {tools.length > 0 && (
+        <>
+          <Text style={gs.typeLabel}>TOOLS</Text>
+          <View style={gs.grid}>
+            {tools.map((tool) => <ToolCell key={tool.id} tool={tool} />)}
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
+function ToolCell({ tool }: { tool: GatheringTool }) {
+  const color = TOOL_RARITY_COLORS[tool.rarity] ?? "#9CA3AF";
+  return (
+    <View style={gs.cell}>
+      <ToolImage type={tool.type} rarity={tool.rarity} size={42} compact />
+      <Text style={[gs.cellName, { color }]} numberOfLines={2}>
+        {TOOL_ICONS[tool.type]} {formatToolName(tool)}
+      </Text>
     </View>
   );
 }
@@ -220,10 +243,12 @@ interface DungeonDeathModalProps {
   survivingItems: GameItem[];
   survivingChests: ItemChest[];
   survivingPotions: Potion[];
+  survivingTools: GatheringTool[];
   lostMaterials: MaterialEntry[];
   lostItems: GameItem[];
   lostChests: ItemChest[];
   lostPotions: Potion[];
+  lostTools: GatheringTool[];
   onClose: () => void;
 }
 
@@ -236,16 +261,18 @@ export function DungeonDeathModal({
   survivingItems,
   survivingChests,
   survivingPotions,
+  survivingTools,
   lostMaterials,
   lostItems,
   lostChests,
   lostPotions,
+  lostTools,
   onClose,
 }: DungeonDeathModalProps) {
   const [tab, setTab] = React.useState<"kept" | "lost">("kept");
 
-  const totalKept = survivingItems.length + survivingChests.length + survivingPotions.length + survivingMaterials.length;
-  const totalLost = lostItems.length + lostChests.length + lostPotions.length + lostMaterials.length;
+  const totalKept = survivingItems.length + survivingChests.length + survivingPotions.length + survivingMaterials.length + survivingTools.length;
+  const totalLost = lostItems.length + lostChests.length + lostPotions.length + lostMaterials.length + lostTools.length;
   const hasAnyLoot = totalKept > 0 || totalLost > 0;
 
   return (
@@ -296,6 +323,7 @@ export function DungeonDeathModal({
                         items={survivingItems}
                         chests={survivingChests}
                         potions={survivingPotions}
+                        tools={survivingTools}
                         label="RECOVERED"
                       />
                     ) : (
@@ -308,6 +336,7 @@ export function DungeonDeathModal({
                         items={lostItems}
                         chests={lostChests}
                         potions={lostPotions}
+                        tools={lostTools}
                         label="LOST"
                       />
                     ) : (
@@ -340,6 +369,7 @@ interface DungeonExitSummaryProps {
   items: GameItem[];
   chests: ItemChest[];
   potions: Potion[];
+  tools: GatheringTool[];
   onClose: () => void;
 }
 
@@ -351,9 +381,10 @@ export function DungeonExitSummaryModal({
   items,
   chests,
   potions,
+  tools,
   onClose,
 }: DungeonExitSummaryProps) {
-  const totalItems = items.length + chests.length + potions.length + materials.length;
+  const totalItems = items.length + chests.length + potions.length + materials.length + tools.length;
 
   return (
     <Modal transparent visible={visible} animationType="fade">
@@ -377,6 +408,7 @@ export function DungeonExitSummaryModal({
                   items={items}
                   chests={chests}
                   potions={potions}
+                  tools={tools}
                   label="ITEMS TRANSFERRED"
                 />
               </ScrollView>

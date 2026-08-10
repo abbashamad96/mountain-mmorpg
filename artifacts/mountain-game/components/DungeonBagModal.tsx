@@ -10,6 +10,7 @@ import {
 import Colors from "@/constants/colors";
 import { useGame, RARITY_COLORS, RARITIES, MaterialEntry, GameItem, Potion } from "@/context/GameContext";
 import { ItemChest } from "@/context/GameContext";
+import { GatheringTool, TOOL_ICONS, TOOL_RARITY_COLORS, formatToolName } from "@/lib/tools";
 import { getDungeonMaxHp } from "@/lib/dungeon";
 import {
   formatItemName,
@@ -23,16 +24,18 @@ import { MaterialImage } from "./MaterialImage";
 import { ItemImage } from "./ItemImage";
 import { ChestImage } from "./ChestImage";
 import { PotionImage } from "./PotionImage";
+import { ToolImage } from "./ToolImage";
 
 // ─── Tab types ────────────────────────────────────────────────────────────────
 
-type Tab = "materials" | "items" | "chests" | "potions";
+type Tab = "materials" | "items" | "chests" | "potions" | "tools";
 
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: "materials", label: "Materials", icon: "⛏" },
   { key: "items",     label: "Items",     icon: "⚔" },
   { key: "chests",    label: "Chests",    icon: "📦" },
   { key: "potions",   label: "Potions",   icon: "🧪" },
+  { key: "tools",     label: "Tools",     icon: "🛠" },
 ];
 
 // ─── Props ────────────────────────────────────────────────────────────────────
@@ -92,6 +95,35 @@ function ItemsSection({ items }: { items: GameItem[] }) {
               </Text>
               <Text style={[ss.itemSub, { color: qc }]}>
                 T{item.tier} · {item.quality} · {item.rarity}
+              </Text>
+            </View>
+            <View style={[ss.readOnlyBadge, { borderColor: Colors.game.border }]}>
+              <Text style={ss.readOnlyText}>IN BAG</Text>
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function ToolsSection({ tools }: { tools: GatheringTool[] }) {
+  if (tools.length === 0) {
+    return <EmptyNote text="No tools collected yet." />;
+  }
+  return (
+    <View style={ss.list}>
+      {tools.map((tool) => {
+        const rc = TOOL_RARITY_COLORS[tool.rarity];
+        return (
+          <View key={tool.id} style={[ss.itemRow, { borderColor: rc + "55" }]}>
+            <ToolImage type={tool.type} rarity={tool.rarity} size={40} compact />
+            <View style={ss.itemInfo}>
+              <Text style={[ss.itemName, { color: rc }]} numberOfLines={1}>
+                {TOOL_ICONS[tool.type]} {formatToolName(tool)}
+              </Text>
+              <Text style={ss.itemSub}>
+                {tool.effectChance}% chance · +{tool.effectMinBonus}–{tool.effectMaxBonus} bonus
               </Text>
             </View>
             <View style={[ss.readOnlyBadge, { borderColor: Colors.game.border }]}>
@@ -231,6 +263,10 @@ export function DungeonBagModal({ onClose }: DungeonBagModalProps) {
     const rd = rarityRank(b.rarity) - rarityRank(a.rarity);
     return rd !== 0 ? rd : b.tier - a.tier;
   });
+  const tools = [...(char.dungeonToolBag ?? [])].sort((a, b) => {
+    const rd = rarityRank(b.rarity) - rarityRank(a.rarity);
+    return rd !== 0 ? rd : b.levelRequirement - a.levelRequirement;
+  });
 
   const maxHp     = getDungeonMaxHp(char);
   const currentHp = char.dungeonCurrentHp ?? 0;
@@ -240,6 +276,7 @@ export function DungeonBagModal({ onClose }: DungeonBagModalProps) {
     items:     items.length,
     chests:    chests.length,
     potions:   potions.length,
+    tools:     tools.length,
   };
 
   function handleConsumeHeal(potion: Potion) {
@@ -305,6 +342,7 @@ export function DungeonBagModal({ onClose }: DungeonBagModalProps) {
                 onConsumeHeal={handleConsumeHeal}
               />
             )}
+            {tab === "tools"     && <ToolsSection tools={tools} />}
           </ScrollView>
 
           {/* Footer */}

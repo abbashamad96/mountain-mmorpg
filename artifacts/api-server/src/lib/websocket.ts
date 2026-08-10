@@ -606,7 +606,10 @@ async function dbCreateFriendRequest(user1: string, user2: string): Promise<Frie
 
 async function dbGetFriendRequests(username: string): Promise<FriendRow[]> {
   const rows = await db.select().from(friendsTable).where(
-    eq(friendsTable.user2, username.toLowerCase())
+    or(
+      eq(friendsTable.user1, username.toLowerCase()),
+      eq(friendsTable.user2, username.toLowerCase()),
+    )
   );
   return rows.filter(r => r.status === "pending") as unknown as FriendRow[];
 }

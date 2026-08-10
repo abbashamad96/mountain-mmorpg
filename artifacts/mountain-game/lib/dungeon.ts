@@ -179,13 +179,20 @@ export function rollDungeonGoldXp(
 
 export type DungeonDropResult =
   | { type: "material"; material: Material; count: number }
-  | { type: "chest"; chest: ItemChest; collectible: boolean };
+  | { type: "chest"; chest: ItemChest; collectible: boolean }
+  | { type: "tool"; tool: GatheringTool };
 
 export function rollDungeonNpcDrop(
   npc: NpcBattleStats,
   dungeonLevel: number,
 ): DungeonDropResult {
   const r = Math.random() * 100;
+
+  // Dungeon tools are rare, read-only loot. Keep their drop generation shared
+  // with chest rewards so the same tool shape and rarity scaling are used.
+  if (r < 1) {
+    return { type: "tool", tool: rollToolDrop(npc.rarity, npc.version as ItemTier) };
+  }
 
   if (r < 65) {
     // 65% — material drop

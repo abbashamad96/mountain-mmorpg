@@ -1042,6 +1042,7 @@ export default function GameScreen() {
     addDungeonItem,
     addDungeonChest,
     addDungeonPotion,
+    addDungeonTool,
     consumeDungeonPotion,
     incrementDungeonExplore,
     setDungeonHpAndRegen,
@@ -1137,11 +1138,11 @@ export default function GameScreen() {
   const [dungeonDeathGoldKept, setDungeonDeathGoldKept] = useState(0);
   const [dungeonDeathGoldLost, setDungeonDeathGoldLost] = useState(0);
   const [dungeonDeathSurvived, setDungeonDeathSurvived] = useState<{
-    materials: MaterialEntry[]; items: GameItem[]; chests: ItemChest[]; potions: Potion[];
-  }>({ materials: [], items: [], chests: [], potions: [] });
+    materials: MaterialEntry[]; items: GameItem[]; chests: ItemChest[]; potions: Potion[]; tools: GatheringTool[];
+  }>({ materials: [], items: [], chests: [], potions: [], tools: [] });
   const [dungeonDeathLost, setDungeonDeathLost] = useState<{
-    materials: MaterialEntry[]; items: GameItem[]; chests: ItemChest[]; potions: Potion[];
-  }>({ materials: [], items: [], chests: [], potions: [] });
+    materials: MaterialEntry[]; items: GameItem[]; chests: ItemChest[]; potions: Potion[]; tools: GatheringTool[];
+  }>({ materials: [], items: [], chests: [], potions: [], tools: [] });
   const [pendingDeathRecovery, setPendingDeathRecovery] = useState(false);
   const [showDungeonExitSummary, setShowDungeonExitSummary] = useState(false);
   const [dungeonExitSummaryData, setDungeonExitSummaryData] = useState<{
@@ -1150,6 +1151,7 @@ export default function GameScreen() {
     items: typeof char.dungeonItemBag;
     chests: typeof char.dungeonChestBag;
     potions: typeof char.dungeonPotionBag;
+    tools: typeof char.dungeonToolBag;
   } | null>(null);
   const [explorePressed, setExplorePressed] = useState(false);
   const [exploreBtnW, setExploreBtnW] = useState(260);
@@ -1367,6 +1369,7 @@ export default function GameScreen() {
     const snapshotItems = [...(ch.dungeonItemBag ?? [])];
     const snapshotChests = [...(ch.dungeonChestBag ?? [])];
     const snapshotPotions = [...(ch.dungeonPotionBag ?? [])];
+    const snapshotTools = [...(ch.dungeonToolBag ?? [])];
     const snapshotLevel = ch.dungeonLevel ?? 0;
 
     if (died) {
@@ -1403,12 +1406,18 @@ export default function GameScreen() {
         if (Math.random() >= 0.5) survivingPotions.push(potion);
         else lostPotions.push(potion);
       }
+      const survivingTools: GatheringTool[] = [];
+      const lostTools: GatheringTool[] = [];
+      for (const tool of snapshotTools) {
+        if (Math.random() >= 0.5) survivingTools.push(tool);
+        else lostTools.push(tool);
+      }
 
       setDungeonDeathGoldKept(kept);
       setDungeonDeathGoldLost(lost);
-      setDungeonDeathSurvived({ materials: survivingMaterials, items: survivingItems, chests: survivingChests, potions: survivingPotions });
-      setDungeonDeathLost({ materials: lostMaterials, items: lostItems, chests: lostChests, potions: lostPotions });
-      exitDungeon(true, { goldKept: kept, survivingMaterials, survivingItems, survivingChests, survivingPotions });
+      setDungeonDeathSurvived({ materials: survivingMaterials, items: survivingItems, chests: survivingChests, potions: survivingPotions, tools: survivingTools });
+      setDungeonDeathLost({ materials: lostMaterials, items: lostItems, chests: lostChests, potions: lostPotions, tools: lostTools });
+      exitDungeon(true, { goldKept: kept, survivingMaterials, survivingItems, survivingChests, survivingPotions, survivingTools });
       setShowDungeonDeath(true);
     } else {
       setDungeonExitSummaryData({
@@ -1418,6 +1427,7 @@ export default function GameScreen() {
         items: snapshotItems,
         chests: snapshotChests,
         potions: snapshotPotions,
+        tools: snapshotTools,
       });
       exitDungeon(false);
       setShowDungeonExitSummary(true);
@@ -1726,10 +1736,13 @@ export default function GameScreen() {
             dungeonDrops.push({ type: "material", material: drop.material, count: drop.count });
           } else if (drop.type === "chest") {
             dungeonDrops.push({ type: "chest", chest: drop.chest, collectable: drop.collectible });
+          } else if (drop.type === "tool") {
+            dungeonDrops.push({ type: "tool", tool: drop.tool });
           }
           let dropSuffix = "";
-          if (dungeonDrops[0]?.type === "material") dropSuffix = ` · ${dungeonDrops[0].material.rarity} ${dungeonDrops[0].material.type}`;
-          else if (dungeonDrops[0]?.type === "chest") dropSuffix = ` · 📦 ${dungeonDrops[0].chest.rarity} Chest`;
+           if (dungeonDrops[0]?.type === "material") dropSuffix = ` · ${dungeonDrops[0].material.rarity} ${dungeonDrops[0].material.type}`;
+           else if (dungeonDrops[0]?.type === "chest") dropSuffix = ` · 📦 ${dungeonDrops[0].chest.rarity} Chest`;
+           else if (dungeonDrops[0]?.type === "tool") dropSuffix = ` · 🛠 ${formatToolName(dungeonDrops[0].tool)}`;
           addLogEntry({
             id: `db-${Date.now()}`, timestamp: Date.now(), type: "battle",
             summary: `[Dungeon] Defeated ${npc.name} +${boostedGold}g${dungeonGoldBonus > 0 ? ` (+${dungeonGoldBonus} potion)` : ""} +${npc.xpReward}xp${dungeonXpBonus > 0 ? ` (+${dungeonXpBonus} potion)` : ""}${dropSuffix}`,
@@ -1880,6 +1893,8 @@ export default function GameScreen() {
               setAutoOpenChest(drop.chest);
               pendingDropCooldownRef.current = 400;
             }
+          } else if (drop.type === "tool") {
+            addDungeonTool(drop.tool);
           }
           // items/potions/tools don't appear in dungeon drops but handled gracefully
         } else {
@@ -1900,7 +1915,8 @@ export default function GameScreen() {
             }
             pendingDropCooldownRef.current = 400;
           } else if (drop.type === "tool") {
-            addToolToBag(drop.tool);
+            if (char.inDungeon) addDungeonTool(drop.tool);
+            else addToolToBag(drop.tool);
           }
         }
       });
@@ -1910,7 +1926,7 @@ export default function GameScreen() {
         cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
       }
     },
-    [char.inDungeon, battleDrops, addMaterials, addItemToBag, addPotionToBag, addToolToBag, addDungeonMaterial, addDungeonChest],
+    [char.inDungeon, battleDrops, addMaterials, addItemToBag, addPotionToBag, addToolToBag, addDungeonMaterial, addDungeonChest, addDungeonTool],
   );
 
   const handleCloseBattleDrops = useCallback(() => {
@@ -2420,7 +2436,8 @@ export default function GameScreen() {
             const chest = autoOpenChest!;
             let dropName = "";
             if (isTool) {
-              addToolToBag(drop as GatheringTool);
+              if (char.inDungeon) addDungeonTool(drop as GatheringTool);
+              else addToolToBag(drop as GatheringTool);
               dropName = formatToolName(drop as GatheringTool);
             } else if (isItem) {
               if (char.inDungeon) addDungeonItem(drop as GameItem);
@@ -2774,10 +2791,12 @@ export default function GameScreen() {
         survivingItems={dungeonDeathSurvived.items}
         survivingChests={dungeonDeathSurvived.chests}
         survivingPotions={dungeonDeathSurvived.potions}
+         survivingTools={dungeonDeathSurvived.tools}
         lostMaterials={dungeonDeathLost.materials}
         lostItems={dungeonDeathLost.items}
         lostChests={dungeonDeathLost.chests}
         lostPotions={dungeonDeathLost.potions}
+         lostTools={dungeonDeathLost.tools}
         onClose={() => {
           setShowDungeonDeath(false);
           setIsInteracting(false);
@@ -2792,6 +2811,7 @@ export default function GameScreen() {
           items={dungeonExitSummaryData.items}
           chests={dungeonExitSummaryData.chests}
           potions={dungeonExitSummaryData.potions}
+           tools={dungeonExitSummaryData.tools}
           onClose={() => { setShowDungeonExitSummary(false); setDungeonExitSummaryData(null); }}
         />
       )}

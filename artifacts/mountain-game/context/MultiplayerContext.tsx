@@ -704,7 +704,12 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           return prev;
         });
       } else if (msg.type === "trade_list") {
-        setActiveTrades(msg.trades ?? []);
+        setActiveTrades((prev) => {
+          const merged = new Map<string, Trade>();
+          for (const trade of prev) merged.set(trade.id, trade);
+          for (const trade of (msg.trades ?? []) as Trade[]) merged.set(trade.id, trade);
+          return Array.from(merged.values()).filter((trade) => trade.status === "pending" || trade.status === "active");
+        });
       } else if (msg.type === "trade_request_received") {
         const incoming: IncomingTradeRequest = { trade: msg.trade as Trade, fromUsername: msg.fromUsername };
         setIncomingTradeRequest(incoming);
@@ -728,8 +733,18 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
       } else if (msg.type === "trade_error") {
         setTradeError(msg.reason ?? "Trade error.");
       } else if (msg.type === "friend_list") {
-        setFriends(msg.friends ?? []);
-        setFriendRequests(msg.requests ?? []);
+        setFriends((prev) => {
+          const merged = new Map<number, Friend>();
+          for (const friend of prev) merged.set(friend.id, friend);
+          for (const friend of (msg.friends ?? []) as Friend[]) merged.set(friend.id, friend);
+          return Array.from(merged.values()).filter((friend) => friend.status === "accepted");
+        });
+        setFriendRequests((prev) => {
+          const merged = new Map<number, Friend>();
+          for (const friend of prev) merged.set(friend.id, friend);
+          for (const friend of (msg.requests ?? []) as Friend[]) merged.set(friend.id, friend);
+          return Array.from(merged.values()).filter((friend) => friend.status === "pending");
+        });
       } else if (msg.type === "friend_state") {
         const friend = msg.friend as Friend;
         if (friend.status === "accepted") {

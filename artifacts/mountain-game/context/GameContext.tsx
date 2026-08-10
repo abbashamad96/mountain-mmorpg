@@ -171,6 +171,7 @@ export interface Character {
   dungeonItemBag: GameItem[];
   dungeonChestBag: ItemChest[];
   dungeonPotionBag: Potion[];
+  dungeonToolBag: GatheringTool[];
   bestDungeonDepth: number;
 }
 
@@ -697,6 +698,7 @@ const defaultCharacter: Character = {
   dungeonItemBag: [],
   dungeonChestBag: [],
   dungeonPotionBag: [],
+  dungeonToolBag: [],
   bestDungeonDepth: 0,
 };
 
@@ -754,7 +756,7 @@ interface GameContextType {
   convertRubyShards: () => { success: boolean; rubiesGained: number; shardsConsumed: number };
   // ── Infinite Dungeon ──
   enterDungeon: () => { ok: boolean; reason?: string };
-  exitDungeon: (died: boolean, pre?: { goldKept: number; survivingMaterials: MaterialEntry[]; survivingItems: GameItem[]; survivingChests: ItemChest[]; survivingPotions: Potion[] }) => void;
+  exitDungeon: (died: boolean, pre?: { goldKept: number; survivingMaterials: MaterialEntry[]; survivingItems: GameItem[]; survivingChests: ItemChest[]; survivingPotions: Potion[]; survivingTools: GatheringTool[] }) => void;
   setDungeonHp: (hp: number) => void;
   addDungeonGold: (amount: number) => void;
   applyDungeonXp: (xp: number) => { actualXp: number; xpBonus: number };
@@ -762,6 +764,7 @@ interface GameContextType {
   addDungeonItem: (item: GameItem) => void;
   addDungeonChest: (chest: ItemChest) => void;
   addDungeonPotion: (potion: Potion) => void;
+  addDungeonTool: (tool: GatheringTool) => void;
   consumeDungeonPotion: (potion: Potion) => void;
   incrementDungeonExplore: () => { leveledUp: boolean; newLevel: number };
   setDungeonHpAndRegen: (hp: number) => { leveledUp: boolean; newLevel: number };
@@ -818,6 +821,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           dungeonItemBag: saved.character?.dungeonItemBag ?? [],
           dungeonChestBag: saved.character?.dungeonChestBag ?? [],
           dungeonPotionBag: saved.character?.dungeonPotionBag ?? [],
+          dungeonToolBag: saved.character?.dungeonToolBag ?? [],
         };
         // Apply offline energy regen
         const now = Date.now();
@@ -1420,6 +1424,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           dungeonItemBag: [],
           dungeonChestBag: [],
           dungeonPotionBag: [],
+          dungeonToolBag: [],
         },
       };
       stateRef.current = next;
@@ -1434,6 +1439,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     survivingItems: GameItem[];
     survivingChests: ItemChest[];
     survivingPotions: Potion[];
+    survivingTools: GatheringTool[];
   }): void => {
     setGameState((prev) => {
       const char = prev.character;
@@ -1442,6 +1448,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       let newItemBag = [...char.itemBag];
       let newChestBag = [...char.chestBag];
       let newPotionBag = [...char.potionBag];
+      let newToolBag = [...char.toolBag];
 
       if (died) {
         if (pre) {
@@ -1459,6 +1466,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           newItemBag = [...newItemBag, ...pre.survivingItems];
           newChestBag = [...newChestBag, ...pre.survivingChests];
           newPotionBag = [...newPotionBag, ...pre.survivingPotions];
+          newToolBag = [...newToolBag, ...pre.survivingTools];
         } else {
           // Fallback: compute internally (crash-recovery path)
           newGold += Math.floor((char.dungeonGold ?? 0) * 0.5);
@@ -1486,6 +1494,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           for (const potion of (char.dungeonPotionBag ?? [])) {
             if (Math.random() >= 0.5) newPotionBag.push(potion);
           }
+          for (const tool of (char.dungeonToolBag ?? [])) {
+            if (Math.random() >= 0.5) newToolBag.push(tool);
+          }
         }
       } else {
         // Normal exit: transfer all dungeon items to main
@@ -1502,6 +1513,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         newItemBag = [...newItemBag, ...(char.dungeonItemBag ?? [])];
         newChestBag = [...newChestBag, ...(char.dungeonChestBag ?? [])];
         newPotionBag = [...newPotionBag, ...(char.dungeonPotionBag ?? [])];
+        newToolBag = [...newToolBag, ...(char.dungeonToolBag ?? [])];
       }
 
       const next = {
@@ -1514,6 +1526,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           itemBag: newItemBag,
           chestBag: newChestBag,
           potionBag: newPotionBag,
+          toolBag: newToolBag,
           inDungeon: false,
           dungeonLevel: 0,
           dungeonExploreCount: 0,
@@ -1523,6 +1536,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           dungeonItemBag: [],
           dungeonChestBag: [],
           dungeonPotionBag: [],
+          dungeonToolBag: [],
         },
       };
       stateRef.current = next;
@@ -1642,6 +1656,13 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const addDungeonTool = useCallback((tool: GatheringTool): void => {
+    setGameState((prev) => ({
+      ...prev,
+      character: { ...prev.character, dungeonToolBag: [...(prev.character.dungeonToolBag ?? []), tool] },
+    }));
+  }, []);
+
   const consumeDungeonPotion = useCallback((potion: Potion): void => {
     setGameState((prev) => {
       const char = prev.character;
@@ -1733,6 +1754,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       dungeonItemBag: saved.character?.dungeonItemBag ?? [],
       dungeonChestBag: saved.character?.dungeonChestBag ?? [],
       dungeonPotionBag: saved.character?.dungeonPotionBag ?? [],
+      dungeonToolBag: saved.character?.dungeonToolBag ?? [],
       bestDungeonDepth: saved.character?.bestDungeonDepth ?? 0,
     };
     didLoadRef.current = true;
@@ -1750,7 +1772,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <GameContext.Provider
-      value={{ gameState, setScene, setCurrentMap, applyGoldXp, addMaterials, addMaterialCount, removeMaterial, allocateStat, addLogEntry, incrementEvents, incrementEnemiesDefeated, loadState, resetGameState, equipItem, unequipItem, addItemToBag, removeItemFromBag, addChestToBag, removeChestFromBag, addPotionToBag, removePotionFromBag, consumePotion, getActiveBuffMultiplier, addToolToBag, removeToolFromBag, equipGatheringTool, unequipGatheringTool, craftItem, salvageItem, sellItemToNpc, startCraftingJob, collectCraftBatch, regenCraftingEnergy, checkCraftingJobs, useSweepCharge, purchaseEnergyWithRubies, purchaseEnergyLimitExtender, convertRubyShards, enterDungeon, exitDungeon, setDungeonHp, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonItem, addDungeonChest, addDungeonPotion, consumeDungeonPotion, incrementDungeonExplore, setDungeonHpAndRegen, getDungeonHp }}
+      value={{ gameState, setScene, setCurrentMap, applyGoldXp, addMaterials, addMaterialCount, removeMaterial, allocateStat, addLogEntry, incrementEvents, incrementEnemiesDefeated, loadState, resetGameState, equipItem, unequipItem, addItemToBag, removeItemFromBag, addChestToBag, removeChestFromBag, addPotionToBag, removePotionFromBag, consumePotion, getActiveBuffMultiplier, addToolToBag, removeToolFromBag, equipGatheringTool, unequipGatheringTool, craftItem, salvageItem, sellItemToNpc, startCraftingJob, collectCraftBatch, regenCraftingEnergy, checkCraftingJobs, useSweepCharge, purchaseEnergyWithRubies, purchaseEnergyLimitExtender, convertRubyShards, enterDungeon, exitDungeon, setDungeonHp, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonItem, addDungeonChest, addDungeonPotion, addDungeonTool, consumeDungeonPotion, incrementDungeonExplore, setDungeonHpAndRegen, getDungeonHp }}
     >
       {children}
     </GameContext.Provider>
