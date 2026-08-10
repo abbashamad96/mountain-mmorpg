@@ -27,13 +27,14 @@ import { PotionImage } from "./PotionImage";
 import { PotionBagModal } from "./PotionBagModal";
 import { ToolsTab } from "./ToolsTab";
 import { SalvageResultView } from "./SalvageResultView";
+import { ChestOddsView } from "./ChestOddsView";
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
 interface StatsModalProps {
   visible: boolean;
   onClose: () => void;
-  defaultTab?: "inventory" | "equipment" | "tools";
+  defaultTab?: "inventory" | "equipment" | "tools" | "odds";
   onListOnAh?: (entry: MaterialEntry) => void;
   onListItemOnAh?: (item: GameItem) => void;
   onListPotionOnAh?: (potion: Potion) => void;
@@ -361,7 +362,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
   const [selectedChest, setSelectedChest] = useState<ItemChest | null>(null);
   const [selectedBagItem, setSelectedBagItem] = useState<GameItem | null>(null);
   const [selectedPotion, setSelectedPotion] = useState<Potion | null>(null);
-  const [activeTab, setActiveTab] = useState<"inventory" | "equipment" | "tools">("inventory");
+  const [activeTab, setActiveTab] = useState<"inventory" | "equipment" | "tools" | "odds">("inventory");
 
   // Sync tab when modal opens with a new defaultTab
   useEffect(() => {
@@ -530,6 +531,15 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
               variant={activeTab === "tools" ? "gold" : "dark"}
               label={`TOOLS ${((char.toolBag?.length ?? 0) + Object.keys(char.equippedTools ?? {}).length) > 0 ? `(${(char.toolBag?.length ?? 0) + Object.keys(char.equippedTools ?? {}).length})` : ""}`}
               onPress={() => setActiveTab("tools")}
+            />
+            <FantasyButton
+              style={styles.tabFlex}
+              textStyle={styles.tabTxt}
+              size="sm"
+              variant={activeTab === "odds" ? "gold" : "dark"}
+              icon="analytics"
+              label="ODDS"
+              onPress={() => setActiveTab("odds")}
             />
           </View>
 
@@ -816,6 +826,12 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
           {activeTab === "tools" && (
             <View style={styles.tabContent}>
               <ToolsTab onListOnAh={onListToolOnAh} />
+            </View>
+          )}
+
+          {activeTab === "odds" && (
+            <View style={styles.tabContent}>
+              <ChestOddsView />
             </View>
           )}
 
