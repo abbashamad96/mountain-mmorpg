@@ -5,7 +5,7 @@ import {
 } from "@/context/GameContext";
 import {
   GameItem, ItemChest, Potion, ItemTier, ITEM_RARITIES,
-  rollItemDropFromMonster, rollChestFromMonster, rollPotionDrop, rollEnergyStoneDrop,
+  rollItemDropFromMonster, rollChestCollectability, rollPotionDrop, rollEnergyStoneDrop,
 } from "@/lib/items";
 import { GatheringTool, rollToolDrop } from "@/lib/tools";
 
@@ -175,7 +175,7 @@ export function rollDungeonGoldXp(
 
 // ─── Dungeon NPC Drop ─────────────────────────────────────────────────────────
 // Every NPC always drops something: 65% material, 35% chest.
-// (1% chance to upgrade chest rarity, 10% chance chest is collectible)
+// (1% chance to upgrade chest rarity, 5% chance chest is collectible)
 
 export type DungeonDropResult =
   | { type: "material"; material: Material; count: number }
@@ -213,12 +213,10 @@ export function rollDungeonNpcDrop(
     id: `d-chest-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     rarity: rarity as any,
     tier,
-    tradable: true,
+    tradable: false,
   };
 
-  // 5% chance: collectible (stays in dungeon bag, not auto-opened)
-  const collectible = Math.random() < 0.05;
-  return { type: "chest", chest, collectible };
+  return { type: "chest", ...rollChestCollectability(chest) };
 }
 
 // ─── Dungeon Chest Event (pure chest, 10% encounter slot) ────────────────────
@@ -243,12 +241,10 @@ export function rollDungeonChestEvent(dungeonLevel: number): { chest: ItemChest;
     id: `d-chest-evt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     rarity: rarity as any,
     tier,
-    tradable: true,
+    tradable: false,
   };
 
-  // 5% collectible → stays in dungeon bag; 95% → auto-opens
-  const collectible = Math.random() < 0.05;
-  return { chest, collectible };
+  return rollChestCollectability(chest);
 }
 
 // ─── Player Max HP ────────────────────────────────────────────────────────────

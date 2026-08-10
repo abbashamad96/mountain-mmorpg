@@ -276,10 +276,9 @@ export function rollNpcDrop(npc: NpcBattleStats): NpcDropResult {
   const r = Math.random() * 100;
 
   if (r < 20) {
-    // 20% chest drop — same rarity as NPC, inherits tier with 1% upgrade chance
+    // 20% chest drop — only the 5% collectible result is tradable.
     const chest = rollChestFromMonster(npc.rarity, npc.version as ItemTier);
-    const collectable = Math.random() < 0.05; // 5% pickable, 95% auto-open
-    return { type: "chest", chest, collectable };
+    return { type: "chest", chest, collectable: chest.tradable };
   }
 
   if (r < 60) {

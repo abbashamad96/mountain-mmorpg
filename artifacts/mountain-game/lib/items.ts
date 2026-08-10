@@ -270,6 +270,7 @@ export const CHEST_RARITY_ICONS: Record<ItemRarity, string> = {
 // category weights below. Keeping these values here lets the odds UI and the
 // actual chest-opening logic share one source of truth.
 export const CHEST_TOOL_CHANCE = 1;
+export const CHEST_COLLECTABLE_CHANCE = 5;
 export const CHEST_CATEGORY_WEIGHTS = {
   potion: 5,
   energyStone: 5,
@@ -493,11 +494,32 @@ export function rollChestFromMonster(monsterRarity: ItemRarity, monsterTier: Ite
       tier = 0;
     }
   }
-  return { id: `chest-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, rarity, tier, tradable: true };
+  return rollChestCollectability({
+    id: `chest-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    rarity,
+    tier,
+    tradable: false,
+  }).chest;
 }
 
 export function rollExplorationChest(rarity: ItemRarity, tier: ItemTier): ItemChest {
-  return { id: `chest-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, rarity, tier, tradable: true };
+  return rollChestCollectability({
+    id: `chest-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    rarity,
+    tier,
+    tradable: false,
+  }).chest;
+}
+
+export function rollChestCollectability(chest: ItemChest): {
+  chest: ItemChest;
+  collectible: boolean;
+} {
+  const collectible = Math.random() < CHEST_COLLECTABLE_CHANCE / 100;
+  return {
+    chest: { ...chest, tradable: collectible },
+    collectible,
+  };
 }
 
 export function openChest(chest: ItemChest): ChestDrop {

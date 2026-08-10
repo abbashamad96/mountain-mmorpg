@@ -1501,8 +1501,8 @@ export default function GameScreen() {
         setShowGather(true);
         // regen + level tracked when gather completes (handleDungeonGatherComplete)
       } else {
-        // Chest event (10%) — always a chest, rarity+tier from dungeon-level rolls
-        // 10% collectible → dungeon bag; 90% → auto-opens immediately
+        // Chest event (10%) — every obtained chest uses the shared
+        // 5% collectible/tradable, 95% auto-open rule.
         const { chest, collectible } = rollDungeonChestEvent(char.dungeonLevel ?? 0);
         dungeonRegenAndLevel();
         if (collectible) {
@@ -1512,7 +1512,7 @@ export default function GameScreen() {
             summary: `[Dungeon] Found collectible 📦 ${chest.rarity} Chest T${chest.tier}`,
             goldGained: 0, xpGained: 0, material: null,
           });
-          setBattleDrops([{ type: "chest", chest }]);
+          setBattleDrops([{ type: "chest", chest, collectable: collectible }]);
           setBattleDropNpcName("Dungeon Chest");
           setShowBattleDrops(true);
         } else {
@@ -1608,11 +1608,14 @@ export default function GameScreen() {
       setBattleNpc(roll.npc);
       setShowBattle(true);
     } else if (roll.type === "item_chest" && roll.chest) {
-      // Chests found while exploring always open immediately. This keeps the
-      // reward flow simple and prevents an obtained chest from being diverted
-      // into an AH listing flow before the reward is revealed.
+      // All chest sources use the same 5% collectible/tradable,
+      // 95% auto-open rule.
       pendingDropCooldownRef.current = duration;
-      setAutoOpenChest(roll.chest);
+      if (roll.chest.tradable) {
+        setPendingDropChest(roll.chest);
+      } else {
+        setAutoOpenChest(roll.chest);
+      }
     }
   }, [
     isInteracting,
@@ -1722,7 +1725,7 @@ export default function GameScreen() {
           if (drop.type === "material") {
             dungeonDrops.push({ type: "material", material: drop.material, count: drop.count });
           } else if (drop.type === "chest") {
-            dungeonDrops.push({ type: "chest", chest: drop.chest });
+            dungeonDrops.push({ type: "chest", chest: drop.chest, collectable: drop.collectible });
           }
           let dropSuffix = "";
           if (dungeonDrops[0]?.type === "material") dropSuffix = ` · ${dungeonDrops[0].material.rarity} ${dungeonDrops[0].material.type}`;
@@ -1867,11 +1870,16 @@ export default function GameScreen() {
       battleDrops.forEach((drop, idx) => {
         if (handledIndices.has(idx)) return;
         if (char.inDungeon) {
-          // Dungeon mode: all drops go to dungeon bag
+          // Dungeon chests only enter the dungeon bag when collectible.
           if (drop.type === "material") {
             addDungeonMaterial(drop.material, drop.count);
           } else if (drop.type === "chest") {
-            addDungeonChest(drop.chest);
+            if (drop.collectable) {
+              addDungeonChest(drop.chest);
+            } else {
+              setAutoOpenChest(drop.chest);
+              pendingDropCooldownRef.current = 400;
+            }
           }
           // items/potions/tools don't appear in dungeon drops but handled gracefully
         } else {

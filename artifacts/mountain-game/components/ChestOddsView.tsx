@@ -5,6 +5,7 @@ import Colors from "@/constants/colors";
 import { MAPS, RARITIES } from "@/context/GameContext";
 import {
   CHEST_CATEGORY_WEIGHTS,
+  CHEST_COLLECTABLE_CHANCE,
   CHEST_TOOL_CHANCE,
   getItemRarityDropPercentages,
   ITEM_RARITY_COLORS,
@@ -73,8 +74,8 @@ export function ChestOddsView() {
       <View style={styles.heading}>
         <Text style={styles.eyebrow}>TREASURE LEDGER</Text>
         <Text style={styles.title}>CHEST ODDS</Text>
-        <Text style={styles.subtitle}>
-          Drop chances are shown per event. Every chest created by a drop source is tradable.
+          <Text style={styles.subtitle}>
+          Drop chances are shown per event. Only collectible chests can be traded.
         </Text>
       </View>
 
@@ -83,10 +84,10 @@ export function ChestOddsView() {
           <Ionicons name="swap-horizontal" size={18} color={Colors.game.greenLight} />
         </View>
         <View style={styles.guaranteeInfo}>
-          <Text style={styles.guaranteeTitle}>TRADABLE CHEST RATE</Text>
-          <Text style={styles.guaranteeText}>All exploration, battle, and dungeon chests</Text>
+          <Text style={styles.guaranteeTitle}>COLLECTABLE / TRADABLE</Text>
+          <Text style={styles.guaranteeText}>Chance for any obtained chest</Text>
         </View>
-        <Text style={styles.guaranteeValue}>100%</Text>
+        <Text style={styles.guaranteeValue}>5%</Text>
       </View>
 
       <View style={styles.card}>
@@ -95,7 +96,7 @@ export function ChestOddsView() {
         <View style={styles.tableHeader}>
           <Text style={styles.tableHeaderLabel}>SOURCE</Text>
           <Text style={styles.tableHeaderLabel}>CHEST</Text>
-          <Text style={styles.tableHeaderLabel}>TRADABLE</Text>
+          <Text style={styles.tableHeaderLabel}>COLLECTABLE</Text>
         </View>
         {mapRows.map((map) => {
           const chance = map.eventWeights.item_chest;
@@ -106,7 +107,7 @@ export function ChestOddsView() {
                 <Text style={styles.mapTheme}>{map.theme}</Text>
               </View>
               <Percent value={chance} />
-              <Percent value={chance} color={Colors.game.greenLight} />
+              <Percent value={chance * CHEST_COLLECTABLE_CHANCE / 100} color={Colors.game.greenLight} />
             </View>
           );
         })}
@@ -117,9 +118,9 @@ export function ChestOddsView() {
           value={20}
         />
         <OddsRow
-          label="Standard battle → tradable chest"
-          detail="20% chest roll × 100% tradable"
-          value={20}
+          label="Standard battle → collectable chest"
+          detail="20% chest roll × 5% collectable"
+          value={20 * CHEST_COLLECTABLE_CHANCE / 100}
           valueColor={Colors.game.greenLight}
         />
       </View>
@@ -141,21 +142,20 @@ export function ChestOddsView() {
           label="Dungeon battle → chest per explore"
           detail="10% battle event × 35% chest roll"
           value={3.5}
-          valueColor={Colors.game.greenLight}
         />
         <View style={styles.totalRow}>
           <View>
-            <Text style={styles.totalLabel}>TOTAL TRADABLE CHEST / EXPLORE</Text>
-            <Text style={styles.rowDetail}>10% event + 3.5% battle path</Text>
+            <Text style={styles.totalLabel}>TOTAL COLLECTABLE CHEST / EXPLORE</Text>
+            <Text style={styles.rowDetail}>13.5% chest paths × 5% collectable</Text>
           </View>
-          <Text style={styles.totalValue}>13.5%</Text>
+          <Text style={styles.totalValue}>0.675%</Text>
         </View>
-        <Text style={styles.footnote}>Dungeon chest events mark 5% of their chests as collectible; this does not change tradability.</Text>
+        <Text style={styles.footnote}>Collectable chests are tradable. The other 95% auto-open and cannot be traded.</Text>
       </View>
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>LOOT INSIDE A CHEST</Text>
-        <Text style={styles.cardHint}>The tool roll happens first. The remaining 99% uses the category split below.</Text>
+        <Text style={styles.cardHint}>These contents apply when a chest auto-opens or when you open a collectable chest.</Text>
         {CHEST_RARITY_GROUPS.map((group) => {
           const isGuaranteedEquipment = group.rarities.includes("Superior");
           const equipment = isGuaranteedEquipment
@@ -234,7 +234,7 @@ export function ChestOddsView() {
       )}
 
       <Text style={styles.footerNote}>
-        Chest contents are rolled when the chest opens. A tradable chest can be listed or traded before opening.
+        Chest contents are rolled when the chest opens. Only the 5% collectable result can be listed or traded before opening.
       </Text>
     </ScrollView>
   );
