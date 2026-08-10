@@ -48,8 +48,11 @@ function MessageBubble({
       )}
       <View style={[styles.bubble, isOwn ? styles.bubbleOwn : styles.bubbleOther]}>
         <Pressable
-          disabled={!msg.senderName}
-          onPress={() => msg.senderName && onPressPlayer(msg.senderName)}
+          disabled={!msg.senderUsername && !msg.senderName}
+          onPress={() => {
+            const profileName = msg.senderUsername ?? msg.senderName;
+            if (profileName) onPressPlayer(profileName);
+          }}
           hitSlop={4}
         >
           <Text style={[styles.senderName, isOwn && styles.senderNameOwn]}>

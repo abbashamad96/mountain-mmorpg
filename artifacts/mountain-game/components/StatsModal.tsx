@@ -36,7 +36,6 @@ interface StatsModalProps {
   defaultTab?: "inventory" | "equipment" | "tools";
   onListOnAh?: (entry: MaterialEntry) => void;
   onListItemOnAh?: (item: GameItem) => void;
-  onListChestOnAh?: (chest: ItemChest) => void;
   onListPotionOnAh?: (potion: Potion) => void;
   onListToolOnAh?: (tool: GatheringTool) => void;
 }
@@ -354,7 +353,7 @@ const brm = StyleSheet.create({
 // ─── Profile tab sub-component ───────────────────────────────────────────────
 // ─── Main modal ───────────────────────────────────────────────────────────────
 
-export function StatsModal({ visible, onClose, defaultTab = "inventory", onListOnAh, onListItemOnAh, onListChestOnAh, onListPotionOnAh, onListToolOnAh }: StatsModalProps) {
+export function StatsModal({ visible, onClose, defaultTab = "inventory", onListOnAh, onListItemOnAh, onListPotionOnAh, onListToolOnAh }: StatsModalProps) {
   const { gameState, addItemToBag, addPotionToBag, removeChestFromBag, equipItem, removeItemFromBag, consumePotion, removePotionFromBag, addToolToBag, salvageItem, sellItemToNpc } = useGame();
   const { fillBuyOrder } = useMultiplayer();
   const char = gameState.character;
@@ -855,11 +854,6 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
             setSelectedChest(null);
           }}
           onClose={() => setSelectedChest(null)}
-          onSellOnAh={onListChestOnAh && selectedChest.tradable ? () => {
-            const c = selectedChest;
-            setSelectedChest(null);
-            onListChestOnAh(c);
-          } : undefined}
           onSellRevealedOnAh={(onListItemOnAh || onListPotionOnAh) ? (drop) => {
             removeChestFromBag(selectedChest!.id);
             setSelectedChest(null);

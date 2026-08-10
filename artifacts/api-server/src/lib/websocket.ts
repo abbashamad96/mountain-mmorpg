@@ -122,6 +122,21 @@ function getPlayerByStableId(id: string): Player | undefined {
   return pid ? players.get(pid) : undefined;
 }
 
+/** Resolve an authenticated account directly from the live connections.
+ * The map is a fast path, but scanning as a fallback prevents a stale map
+ * entry during reconnect/auth races from returning the wrong player's cache.
+ */
+function getOnlineUser(username: string): Player | undefined {
+  const normalized = username.trim().toLowerCase();
+  const mapped = userIdMap.get(normalized);
+  const mappedPlayer = mapped ? players.get(mapped) : undefined;
+  if (mappedPlayer?.username?.toLowerCase() === normalized) return mappedPlayer;
+  for (const candidate of players.values()) {
+    if (candidate.username?.toLowerCase() === normalized) return candidate;
+  }
+  return undefined;
+}
+
 // ─── Anti-cheat: server-side game state validation ────────────────────────────
 
 function calcXpToNext(level: number): number {
@@ -982,6 +997,7 @@ async function handleMessage(player: Player, raw: string) {
       id: `msg-${Date.now()}-${player.id}`,
       senderId: player.id,
       senderName: player.name,
+      senderUsername: player.username?.toLowerCase() ?? null,
       text,
       ts: Date.now(),
     });
@@ -997,9 +1013,13 @@ async function handleMessage(player: Player, raw: string) {
     const dmId = `dm-${ts}-${player.id}`;
     const dmPayload = { type: "dm", id: dmId, fromName, fromUsername, toUsername, text, ts };
     // Deliver to target if they are online
-    const targetId = userIdMap.get(toUsername);
-    const target = targetId ? players.get(targetId) : null;
-    if (target) send(target.ws, dmPayload);
+    const target = getOnlineUser(toUsername);
+    if (target) {
+      send(target.ws, dmPayload);
+    } else {
+      // DMs must not disappear just because the recipient is offline.
+      await dbQueueDelivery(toUsername, "dm", dmPayload);
+    }
     // Echo back to sender so they see their own sent message
     send(player.ws, { ...dmPayload, echo: true });
 
@@ -1420,7 +1440,7 @@ async function handleMessage(player: Player, raw: string) {
     if (!requestedUsername) return;
     const uname = requestedUsername.toLowerCase();
 
-    const onlinePlayer = getPlayerByStableId(uname);
+    const onlinePlayer = getOnlineUser(uname);
     const isOnline = !!onlinePlayer;
     let state: Record<string, unknown> | null = null;
     let displayName = requestedUsername;
@@ -1482,7 +1502,7 @@ async function handleMessage(player: Player, raw: string) {
     await dbCreateTrade(trade);
 
     send(player.ws, { type: "trade_state", trade });
-    const recipientOnline = getPlayerByStableId(toUser);
+    const recipientOnline = getOnlineUser(toUser);
     if (recipientOnline) {
       send(recipientOnline.ws, { type: "trade_request_received", trade, fromUsername: player.username });
     } else {
@@ -1504,7 +1524,7 @@ async function handleMessage(player: Player, raw: string) {
     const updatedTrade = { ...trade, status: newStatus, updatedAt: now };
 
     send(player.ws, { type: "trade_state", trade: updatedTrade });
-    const initiatorOnline = getPlayerByStableId(trade.initiator);
+    const initiatorOnline = getOnlineUser(trade.initiator);
     if (initiatorOnline) {
       send(initiatorOnline.ws, { type: "trade_state", trade: updatedTrade });
     } else {
@@ -1544,7 +1564,7 @@ async function handleMessage(player: Player, raw: string) {
 
     send(player.ws, { type: "trade_state", trade: updatedTrade });
     const otherUsername = isInitiator ? trade.recipient : trade.initiator;
-    const otherOnline = getPlayerByStableId(otherUsername);
+    const otherOnline = getOnlineUser(otherUsername);
     if (otherOnline) {
       send(otherOnline.ws, { type: "trade_state", trade: updatedTrade });
     } else {
@@ -1583,14 +1603,14 @@ async function handleMessage(player: Player, raw: string) {
       if (!executed) {
         send(player.ws, { type: "trade_state", trade: freshTrade });
         const otherUsername = isInitiator ? trade.recipient : trade.initiator;
-        const otherOnline = getPlayerByStableId(otherUsername);
+        const otherOnline = getOnlineUser(otherUsername);
         if (otherOnline) send(otherOnline.ws, { type: "trade_state", trade: freshTrade });
         else await dbQueueDelivery(otherUsername, "trade_state", { trade: freshTrade });
       }
     } else {
       send(player.ws, { type: "trade_state", trade: freshTrade });
       const otherUsername = isInitiator ? trade.recipient : trade.initiator;
-      const otherOnline = getPlayerByStableId(otherUsername);
+      const otherOnline = getOnlineUser(otherUsername);
       if (otherOnline) send(otherOnline.ws, { type: "trade_state", trade: freshTrade });
       else await dbQueueDelivery(otherUsername, "trade_state", { trade: freshTrade });
     }
@@ -1611,7 +1631,7 @@ async function handleMessage(player: Player, raw: string) {
 
     send(player.ws, { type: "trade_state", trade: cancelledTrade });
     const otherUsername = trade.initiator === uname ? trade.recipient : trade.initiator;
-    const otherOnline = getPlayerByStableId(otherUsername);
+    const otherOnline = getOnlineUser(otherUsername);
     if (otherOnline) send(otherOnline.ws, { type: "trade_state", trade: cancelledTrade });
     else await dbQueueDelivery(otherUsername, "trade_state", { trade: cancelledTrade });
 
@@ -1644,7 +1664,7 @@ async function handleMessage(player: Player, raw: string) {
     if (!row) { send(player.ws, { type: "friend_error", reason: "Could not create request." }); return; }
 
     send(player.ws, { type: "friend_state", friend: row });
-    const recipientOnline = getPlayerByStableId(toUser);
+    const recipientOnline = getOnlineUser(toUser);
     if (recipientOnline) send(recipientOnline.ws, { type: "friend_request_received", friend: row, fromUsername: player.username });
     else await dbQueueDelivery(toUser, "friend_request_received", { friend: row, fromUsername: player.username });
 
@@ -1662,7 +1682,7 @@ async function handleMessage(player: Player, raw: string) {
     const updated = { ...row, status: newStatus };
 
     send(player.ws, { type: "friend_state", friend: updated });
-    const initiatorOnline = getPlayerByStableId(row.user1);
+    const initiatorOnline = getOnlineUser(row.user1);
     if (initiatorOnline) send(initiatorOnline.ws, { type: "friend_state", friend: updated });
     else await dbQueueDelivery(row.user1, "friend_state", { friend: updated });
 
@@ -1678,7 +1698,7 @@ async function handleMessage(player: Player, raw: string) {
     await dbRemoveFriend(friendId);
     send(player.ws, { type: "friend_removed", friendId });
     const otherUsername = row.user1 === uname ? row.user2 : row.user1;
-    const otherOnline = getPlayerByStableId(otherUsername);
+    const otherOnline = getOnlineUser(otherUsername);
     if (otherOnline) send(otherOnline.ws, { type: "friend_removed", friendId });
     else await dbQueueDelivery(otherUsername, "friend_removed", { friendId });
 

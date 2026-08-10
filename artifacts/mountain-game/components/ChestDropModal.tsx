@@ -17,7 +17,6 @@ interface ChestDropModalProps {
   chest: ItemChest | null;
   onCollect: (chest: ItemChest) => void;
   onClose?: () => void;
-  onListOnAh?: (chest: ItemChest) => void;
   onOpenChest?: (chest: ItemChest) => void;
 }
 
@@ -25,7 +24,6 @@ export function ChestDropModal({
   chest,
   onCollect,
   onClose,
-  onListOnAh,
   onOpenChest,
 }: ChestDropModalProps) {
   const scaleAnim = useRef(new Animated.Value(0.6)).current;
@@ -132,15 +130,6 @@ export function ChestDropModal({
                     <Text style={[styles.optionBtnText, { color: rc }]}>
                       🔓 OPEN CHEST
                     </Text>
-                  </Pressable>
-                )}
-
-                {onListOnAh && chest.tradable && (
-                  <Pressable
-                    style={[styles.optionBtn, styles.ahBtn]}
-                    onPress={() => onListOnAh(chest)}
-                  >
-                    <Text style={styles.ahBtnText}>🛒 LIST ON AH</Text>
                   </Pressable>
                 )}
 
@@ -256,16 +245,6 @@ const styles = StyleSheet.create({
   optionBtnText: {
     fontSize: 13,
     fontFamily: "Inter_700Bold",
-    letterSpacing: 2,
-  },
-  ahBtn: {
-    borderColor: Colors.game.gold,
-    backgroundColor: "rgba(201,168,76,0.10)",
-  },
-  ahBtnText: {
-    fontSize: 13,
-    fontFamily: "Inter_700Bold",
-    color: Colors.game.gold,
     letterSpacing: 2,
   },
   backBtn: {

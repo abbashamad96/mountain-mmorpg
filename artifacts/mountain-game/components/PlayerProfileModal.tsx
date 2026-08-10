@@ -66,6 +66,11 @@ export function PlayerProfileModal({ visible, username, onClose }: PlayerProfile
     }
   }, [isAuthenticated, visible]);
 
+  useEffect(() => {
+    if (tradeError) setTradeRequested(false);
+    if (friendError) setFriendRequested(false);
+  }, [tradeError, friendError]);
+
   const conversation: DmMessage[] = username
     ? (dmMessages[username.toLowerCase()] ?? [])
     : [];

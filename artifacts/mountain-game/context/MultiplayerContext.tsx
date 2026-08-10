@@ -12,6 +12,7 @@ export interface ChatMessage {
   id: string;
   senderId: string;
   senderName: string;
+  senderUsername?: string | null;
   text: string;
   ts: number;
   type: "chat" | "system";
@@ -231,6 +232,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   const [playerProfile, setPlayerProfile] = useState<PlayerProfile | null>(null);
   const [playerProfileLoading, setPlayerProfileLoading] = useState(false);
   const [playerProfileError, setPlayerProfileError] = useState<string | null>(null);
+  const profileRequestRef = useRef<string | null>(null);
   const [dmMessages, setDmMessages] = useState<Record<string, DmMessage[]>>({});
   const [activeTrades, setActiveTrades] = useState<Trade[]>([]);
   const [incomingTradeRequest, setIncomingTradeRequest] = useState<IncomingTradeRequest | null>(null);
@@ -242,6 +244,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   const [friendError, setFriendError] = useState<string | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
+  const authReadyRef = useRef(false);
   const nameRef = useRef(playerName);
   nameRef.current = playerName;
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -290,10 +293,18 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   }, []);
 
   const pendingMessagesRef = useRef<object[]>([]);
+  const authRequiredTypes = new Set([
+    "chat", "dm", "get_player_profile", "trade_request", "trade_respond",
+    "trade_update_offer", "trade_confirm", "trade_cancel", "trade_list",
+    "friend_request", "friend_respond", "friend_remove", "friend_list",
+    "save_state",
+  ]);
 
   const sendWs = useCallback((data: object) => {
     const ws = wsRef.current;
-    if (ws && ws.readyState === WebSocket.OPEN) {
+    const type = (data as { type?: string }).type;
+    const needsAuth = !!type && authRequiredTypes.has(type);
+    if (ws && ws.readyState === WebSocket.OPEN && (!needsAuth || authReadyRef.current)) {
       ws.send(JSON.stringify(data));
     } else {
       pendingMessagesRef.current.push(data);
@@ -350,12 +361,18 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         restoringSessionRef.current = true;
         ws.send(JSON.stringify({ type: "auth", token: authTokenRef.current }));
       }
-      // Flush any messages queued while disconnected
+      // Unauthenticated messages (login/register) can be sent immediately.
+      // Authenticated actions stay queued until auth_ok arrives.
       const pending = pendingMessagesRef.current;
-      pendingMessagesRef.current = [];
-      for (const data of pending) {
-        ws.send(JSON.stringify(data));
-      }
+      const unauthenticatedPending = pending.filter((data) => {
+        const type = (data as { type?: string }).type;
+        return !type || !authRequiredTypes.has(type);
+      });
+      pendingMessagesRef.current = pending.filter((data) => {
+        const type = (data as { type?: string }).type;
+        return !!type && authRequiredTypes.has(type);
+      });
+      for (const data of unauthenticatedPending) ws.send(JSON.stringify(data));
     };
 
     ws.onmessage = (e) => {
@@ -372,6 +389,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           id: msg.id,
           senderId: msg.senderId ?? "system",
           senderName: msg.senderName ?? "",
+          senderUsername: msg.senderUsername ?? null,
           text: msg.text,
           ts: msg.ts,
           type: msg.type,
@@ -546,6 +564,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         prevAuthUsernameRef.current = newUserLower;
 
         restoringSessionRef.current = false;
+        authReadyRef.current = true;
         setSessionExpired(false);
         setIsAuthenticated(true);
         setAuthUsername(msg.username);
@@ -559,6 +578,17 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         if (msg.yourId) setYourId(msg.yourId);
 
         if (switched) setAccountSwitched(true);
+        if (switched) {
+          setPlayerProfile(null);
+          setDmMessages({});
+          setActiveTrades([]);
+          setIncomingTradeRequest(null);
+          setTradeError(null);
+          setFriends([]);
+          setFriendRequests([]);
+          setIncomingFriendRequest(null);
+          setFriendError(null);
+        }
 
         // Seed lastConfirmedGold from the server state received at login
         // so the very first save has a correct baseline.
@@ -570,6 +600,13 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         // Always push server state — overwrites any stale local data
         console.log("[CLIENT auth_ok] setting serverGameState");
         setServerGameState(msg.gameState ?? {});
+        const pending = pendingMessagesRef.current;
+        pendingMessagesRef.current = [];
+        for (const data of pending) {
+          if (wsRef.current?.readyState === WebSocket.OPEN) {
+            wsRef.current.send(JSON.stringify(data));
+          }
+        }
         // Fetch friends on login
         sendWs({ type: "friend_list" });
       } else if (msg.type === "auth_fail") {
@@ -579,6 +616,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         setAuthUsername(null);
         setAuthError(msg.reason ?? "Authentication failed.");
         setAuthPending(false);
+        authReadyRef.current = false;
         authTokenRef.current = null;
         AsyncStorage.removeItem(AUTH_TOKEN_KEY);
         AsyncStorage.removeItem("@mountain_auth_user_v1");
@@ -587,10 +625,17 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         setIsAuthenticated(false);
         setAuthUsername(null);
         authTokenRef.current = null;
+        authReadyRef.current = false;
         AsyncStorage.removeItem(AUTH_TOKEN_KEY);
         AsyncStorage.removeItem("@mountain_auth_user_v1");
         setKicked(true);
       } else if (msg.type === "player_profile") {
+        if (
+          profileRequestRef.current &&
+          String(msg.username ?? "").toLowerCase() !== profileRequestRef.current
+        ) {
+          return;
+        }
         setPlayerProfile({
           username: msg.username,
           online: !!msg.online,
@@ -604,6 +649,12 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         setPlayerProfileLoading(false);
         setPlayerProfileError(null);
       } else if (msg.type === "player_profile_fail") {
+        if (
+          profileRequestRef.current &&
+          String(msg.username ?? "").toLowerCase() !== profileRequestRef.current
+        ) {
+          return;
+        }
         setPlayerProfile(null);
         setPlayerProfileLoading(false);
         setPlayerProfileError(msg.reason ?? "Could not load profile.");
@@ -621,8 +672,19 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         const partnerKey = dm.echo ? dm.toUsername : dm.fromUsername;
         setDmMessages((prev) => {
           const existing = prev[partnerKey] ?? [];
+          if (existing.some((m) => m.id === dm.id)) return prev;
           return { ...prev, [partnerKey]: [...existing, dm].slice(-100) };
         });
+        if (!dm.echo) {
+          setNotifications((prev) => [...prev, {
+            id: `dm-${dm.id}`,
+            kind: "bo_sold" as const,
+            title: `Message from ${dm.fromName}`,
+            body: dm.text,
+            ts: dm.ts,
+            read: false,
+          }]);
+        }
       } else if (msg.type === "trade_state") {
         const trade = msg.trade as Trade;
         setActiveTrades((prev) => {
@@ -715,6 +777,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
       if (wsRef.current === ws) {
         wsRef.current = null;
       }
+      authReadyRef.current = false;
       if (heartbeatIntervalRef.current) { clearInterval(heartbeatIntervalRef.current); heartbeatIntervalRef.current = null; }
       setStatus("disconnected");
       // If we were waiting for auth and got disconnected, clear the spinner
@@ -802,13 +865,17 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   }, []);
 
   const requestPlayerProfile = useCallback((username: string) => {
+    const normalized = username.trim().toLowerCase();
+    if (!normalized) return;
+    profileRequestRef.current = normalized;
     setPlayerProfileLoading(true);
     setPlayerProfileError(null);
     setPlayerProfile(null);
-    sendWs({ type: "get_player_profile", username });
+    sendWs({ type: "get_player_profile", username: normalized });
   }, [sendWs]);
 
   const clearPlayerProfile = useCallback(() => {
+    profileRequestRef.current = null;
     setPlayerProfile(null);
     setPlayerProfileLoading(false);
     setPlayerProfileError(null);
@@ -862,6 +929,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     setIsAuthenticated(false);
     setAuthUsername(null);
     authTokenRef.current = null;
+    authReadyRef.current = false;
     AsyncStorage.removeItem(AUTH_TOKEN_KEY);
     AsyncStorage.removeItem(AUTH_USER_KEY);
     // Wipe local game state immediately so the next login sees a clean slate

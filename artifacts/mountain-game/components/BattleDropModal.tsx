@@ -194,10 +194,6 @@ export function BattleDropModal({
                       onCollectAll(handledRef.current);
                       onOpenChest(drop.chest);
                     } : undefined}
-                    onListOnAh={!isDungeon && onListOnAh ? () => {
-                      onCollectAll(handledRef.current);
-                      onListOnAh(drop);
-                    } : undefined}
                   />
                 );
               }

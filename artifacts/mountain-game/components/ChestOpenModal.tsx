@@ -46,7 +46,6 @@ interface ChestOpenModalProps {
   chest: ItemChest;
   onClaim: (drop: FullChestDrop) => void;
   onClose?: () => void;
-  onSellOnAh?: () => void;
   onSellRevealedOnAh?: (drop: GameItem | Potion) => void;
   playerLevel?: number;
   onEquipItem?: (item: GameItem) => void;
@@ -71,7 +70,7 @@ const OPEN_MESSAGES: Record<string, string> = {
 
 // ─── Component ──────────────────────────────────────────────────────────────
 
-export function ChestOpenModal({ chest, onClaim, onClose, onSellOnAh, onSellRevealedOnAh, playerLevel = 1, onEquipItem, onSalvageItem, onSellItemToNpc, onConsumePotion, onQuickSellChest }: ChestOpenModalProps) {
+export function ChestOpenModal({ chest, onClaim, onClose, onSellRevealedOnAh, playerLevel = 1, onEquipItem, onSalvageItem, onSellItemToNpc, onConsumePotion, onQuickSellChest }: ChestOpenModalProps) {
   const [phase, setPhase] = useState<"idle" | "opening" | "revealed">("idle");
   const [revealedDrop, setRevealedDrop] = useState<FullChestDrop | null>(null);
   const [salvagePreview, setSalvagePreview] = useState<{ result: ReturnType<typeof rollSalvageYield>; xp: number } | null>(null);
@@ -180,11 +179,6 @@ export function ChestOpenModal({ chest, onClaim, onClose, onSellOnAh, onSellReve
                     >
                       <Text style={[styles.ahCardBtnTxt, { color: rc }]}>🔓 OPEN CHEST</Text>
                     </Pressable>
-                    {onSellOnAh && (
-                      <Pressable style={styles.ahCardBtn} onPress={onSellOnAh}>
-                        <Text style={styles.ahCardBtnTxt}>🛒  SELL ON AH</Text>
-                      </Pressable>
-                    )}
                     {onQuickSellChest && chest.tradable && (
                       <QuickSellControl
                         criteria={{ type: "Chest", rarity: chest.rarity, version: chest.tier }}

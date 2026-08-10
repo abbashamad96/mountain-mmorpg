@@ -1608,26 +1608,11 @@ export default function GameScreen() {
       setBattleNpc(roll.npc);
       setShowBattle(true);
     } else if (roll.type === "item_chest" && roll.chest) {
-      const autoOpen = Math.random() < 0.95;
-      if (autoOpen) {
-        // 95%: auto-open chest — goes straight to ChestOpenModal
-        pendingDropCooldownRef.current = duration;
-        setAutoOpenChest(roll.chest);
-      } else {
-        // 5%: collectable chest — shown in ChestDropModal
-        pendingDropCooldownRef.current = duration;
-        setPendingDropChest(roll.chest);
-        addLogEntry({
-          id: roll.id,
-          timestamp: roll.timestamp,
-          type: "item_chest",
-          summary: `Found a ${roll.chest.rarity} Chest!`,
-          goldGained: 0,
-          xpGained: 0,
-          material: null,
-          chest: roll.chest,
-        });
-      }
+      // Chests found while exploring always open immediately. This keeps the
+      // reward flow simple and prevents an obtained chest from being diverted
+      // into an AH listing flow before the reward is revealed.
+      pendingDropCooldownRef.current = duration;
+      setAutoOpenChest(roll.chest);
     }
   }, [
     isInteracting,
@@ -2401,10 +2386,6 @@ export default function GameScreen() {
             500,
           );
         }}
-        onListOnAh={(chest) => {
-          setPreSelectChestForAh(chest);
-          setShowAuction(true);
-        }}
         onOpenChest={(chest) => {
           setPendingDropChest(null);
           setAutoOpenChest(chest);
@@ -2693,7 +2674,6 @@ export default function GameScreen() {
         defaultTab={statsDefaultTab}
         onListOnAh={handleListOnAh}
         onListItemOnAh={handleListItemOnAh}
-        onListChestOnAh={handleListChestOnAh}
         onListPotionOnAh={handleListPotionOnAh}
         onListToolOnAh={handleListToolOnAh}
       />

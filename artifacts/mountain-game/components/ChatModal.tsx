@@ -25,7 +25,8 @@ function MessageBubble({ msg, isOwn, onPressPlayer }: { msg: ChatMessage; isOwn:
   });
 
   const isSystem = msg.type === "system";
-  const canOpenProfile = !isSystem && !!msg.senderName;
+  const profileName = msg.senderUsername ?? msg.senderName;
+  const canOpenProfile = !isSystem && !!profileName;
 
   return (
     <View style={[styles.bubbleRow, isOwn && styles.bubbleRowOwn]}>
@@ -33,7 +34,7 @@ function MessageBubble({ msg, isOwn, onPressPlayer }: { msg: ChatMessage; isOwn:
         <Pressable
           style={styles.avatar}
           disabled={!canOpenProfile}
-          onPress={() => canOpenProfile && onPressPlayer(msg.senderName)}
+          onPress={() => canOpenProfile && onPressPlayer(profileName)}
         >
           <Text style={styles.avatarText}>
             {msg.senderName.charAt(0).toUpperCase()}
@@ -49,7 +50,7 @@ function MessageBubble({ msg, isOwn, onPressPlayer }: { msg: ChatMessage; isOwn:
         >
           <Pressable
             disabled={!canOpenProfile}
-            onPress={() => canOpenProfile && onPressPlayer(msg.senderName)}
+            onPress={() => canOpenProfile && onPressPlayer(profileName)}
             hitSlop={4}
           >
             <Text style={[styles.senderName, styles.senderNameOwn]}>{msg.senderName}</Text>
@@ -59,7 +60,7 @@ function MessageBubble({ msg, isOwn, onPressPlayer }: { msg: ChatMessage; isOwn:
         </LinearGradient>
       ) : (
         <View style={[styles.bubble, styles.bubbleOther]}>
-          <Pressable disabled={!canOpenProfile} onPress={() => canOpenProfile && onPressPlayer(msg.senderName)}>
+          <Pressable disabled={!canOpenProfile} onPress={() => canOpenProfile && onPressPlayer(profileName)}>
             <Text style={styles.senderName}>{msg.senderName}</Text>
           </Pressable>
           <Text style={styles.bubbleText}>{msg.text}</Text>
