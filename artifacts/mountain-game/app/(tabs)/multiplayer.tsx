@@ -13,13 +13,16 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Colors from "@/constants/colors";
 import { ChatMessage, useMultiplayer } from "@/context/MultiplayerContext";
+import { PlayerProfileModal } from "@/components/PlayerProfileModal";
 
 function MessageBubble({
   msg,
   isOwn,
+  onPressPlayer,
 }: {
   msg: ChatMessage;
   isOwn: boolean;
+  onPressPlayer: (username: string) => void;
 }) {
   if (msg.type === "system") {
     return (
@@ -44,9 +47,15 @@ function MessageBubble({
         </View>
       )}
       <View style={[styles.bubble, isOwn ? styles.bubbleOwn : styles.bubbleOther]}>
-        {!isOwn && (
-          <Text style={styles.senderName}>{msg.senderName}</Text>
-        )}
+        <Pressable
+          disabled={!msg.senderName}
+          onPress={() => msg.senderName && onPressPlayer(msg.senderName)}
+          hitSlop={4}
+        >
+          <Text style={[styles.senderName, isOwn && styles.senderNameOwn]}>
+            {msg.senderName}
+          </Text>
+        </Pressable>
         <Text style={[styles.bubbleText, isOwn && styles.bubbleTextOwn]}>
           {msg.text}
         </Text>
@@ -68,6 +77,7 @@ export default function ChatScreen() {
   const [draft, setDraft] = useState("");
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(playerName);
+  const [profileUsername, setProfileUsername] = useState<string | null>(null);
   const inputRef = useRef<TextInput>(null);
 
   const handleSend = useCallback(() => {
@@ -148,7 +158,11 @@ export default function ChatScreen() {
           inverted
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => (
-            <MessageBubble msg={item} isOwn={item.senderId === yourId} />
+            <MessageBubble
+              msg={item}
+              isOwn={item.senderId === yourId}
+              onPressPlayer={setProfileUsername}
+            />
           )}
           contentContainerStyle={[
             styles.listContent,
@@ -212,6 +226,11 @@ export default function ChatScreen() {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
+      <PlayerProfileModal
+        visible={!!profileUsername}
+        username={profileUsername}
+        onClose={() => setProfileUsername(null)}
+      />
     </View>
   );
 }
@@ -345,6 +364,9 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
     color: Colors.game.gold,
     marginBottom: 2,
+  },
+  senderNameOwn: {
+    color: Colors.game.background,
   },
   bubbleText: {
     fontSize: 14,

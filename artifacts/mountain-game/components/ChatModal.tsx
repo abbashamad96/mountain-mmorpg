@@ -47,6 +47,13 @@ function MessageBubble({ msg, isOwn, onPressPlayer }: { msg: ChatMessage; isOwn:
           end={{ x: 0, y: 1 }}
           style={[styles.bubble, styles.bubbleOwn]}
         >
+          <Pressable
+            disabled={!canOpenProfile}
+            onPress={() => canOpenProfile && onPressPlayer(msg.senderName)}
+            hitSlop={4}
+          >
+            <Text style={[styles.senderName, styles.senderNameOwn]}>{msg.senderName}</Text>
+          </Pressable>
           <Text style={[styles.bubbleText, styles.bubbleTextOwn]}>{msg.text}</Text>
           <Text style={[styles.timeText, styles.timeTextOwn]}>{time}</Text>
         </LinearGradient>
@@ -289,6 +296,9 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
     color: Colors.game.gold,
     marginBottom: 2,
+  },
+  senderNameOwn: {
+    color: Colors.game.text,
   },
   bubbleText: {
     fontSize: 14,

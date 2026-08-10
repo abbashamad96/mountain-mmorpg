@@ -1136,7 +1136,10 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   const startCraftingJob = useCallback((rarity: RarityName, tier: VersionNum, allocation: Record<string, number>, quantity = 1): { ok: boolean; reason?: string } => {
     const qty = Math.max(1, Math.min(10, quantity));
-    const char = stateRef.current.character;
+    // The button can become enabled on the same render that receives a
+    // refreshed character state. Read that render's state here instead of a
+    // ref that may not have been synchronized by its effect yet.
+    const char = gameState.character;
     if (char.craftingJobs.length >= 1) return { ok: false, reason: "A crafting job is already in progress" };
     const needed = CRAFTING_MATERIALS_NEEDED[rarity as RarityName];
     if (needed === undefined) return { ok: false, reason: `Unknown rarity: ${rarity}` };
@@ -1146,10 +1149,12 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     if (char.craftingEnergy < energyCost) return { ok: false, reason: `Need ${energyCost} energy (have ${char.craftingEnergy})` };
     for (const [matType, count] of Object.entries(allocation)) {
       if (count <= 0) continue;
-      const entry = char.materials.find(
-        e => e.material.rarity === rarity && e.material.version === tier && e.material.type === matType,
-      );
-      if (!entry || entry.count < count * qty) return { ok: false, reason: `Not enough ${matType} materials` };
+      const available = char.materials
+        .filter(
+          e => e.material.rarity === rarity && e.material.version === tier && e.material.type === matType,
+        )
+        .reduce((sum, e) => sum + e.count, 0);
+      if (available < count * qty) return { ok: false, reason: `Not enough ${matType} materials` };
     }
     const now = Date.now();
     const typeLabel = Object.entries(allocation).filter(([, v]) => v > 0).map(([k]) => k).join("+");
@@ -1161,17 +1166,26 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       completesAt: now + CRAFTING_DURATION_MS[rarity as RarityName] * qty,
     };
     setGameState((prev) => {
-      let materials = [...prev.character.materials];
+      const remainingByType: Record<string, number> = {};
       for (const [matType, count] of Object.entries(allocation)) {
-        if (count <= 0) continue;
-        const totalCount = count * qty;
-        materials = materials
-          .map(e => {
-            if (e.material.rarity !== rarity || e.material.version !== tier || e.material.type !== matType) return e;
-            return { ...e, count: e.count - totalCount };
-          })
-          .filter(e => e.count > 0);
+        if (count > 0) remainingByType[matType] = count * qty;
       }
+      const materials = prev.character.materials
+        .map(e => {
+          const matType = e.material.type;
+          const remaining = remainingByType[matType] ?? 0;
+          if (
+            remaining <= 0 ||
+            e.material.rarity !== rarity ||
+            e.material.version !== tier
+          ) {
+            return e;
+          }
+          const consumed = Math.min(e.count, remaining);
+          remainingByType[matType] = remaining - consumed;
+          return { ...e, count: e.count - consumed };
+        })
+        .filter(e => e.count > 0);
       const next = {
         ...prev,
         character: {
@@ -1185,7 +1199,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       return next;
     });
     return { ok: true };
-  }, []);
+  }, [gameState]);
 
   const collectCraftBatch = useCallback((batchId: string): CraftResult[] => {
     const char = stateRef.current.character;
