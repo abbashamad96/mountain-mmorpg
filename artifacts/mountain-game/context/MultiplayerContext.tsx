@@ -669,7 +669,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           echo: !!msg.echo,
         };
         // Key the conversation by the other party
-        const partnerKey = dm.echo ? dm.toUsername : dm.fromUsername;
+          const partnerKey = (dm.echo ? dm.toUsername : dm.fromUsername).toLowerCase();
         setDmMessages((prev) => {
           const existing = prev[partnerKey] ?? [];
           if (existing.some((m) => m.id === dm.id)) return prev;

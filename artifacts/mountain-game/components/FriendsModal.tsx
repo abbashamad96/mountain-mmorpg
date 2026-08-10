@@ -14,6 +14,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import Colors from "@/constants/colors";
 import { FantasyButton } from "@/components/ui";
 import { useMultiplayer, Friend, FriendRequest } from "@/context/MultiplayerContext";
+import { TradeModal } from "@/components/TradeModal";
 
 interface FriendsModalProps {
   visible: boolean;
@@ -32,11 +33,14 @@ export function FriendsModal({ visible, onClose }: FriendsModalProps) {
     removeFriend,
     refreshFriends,
     authUsername,
+    activeTrades,
+    incomingTradeRequest,
   } = useMultiplayer();
 
-  const [tab, setTab] = useState<"friends" | "requests">("friends");
+  const [tab, setTab] = useState<"friends" | "requests" | "trading">("friends");
   const [usernameInput, setUsernameInput] = useState("");
   const [requestSent, setRequestSent] = useState(false);
+  const [showTradeModal, setShowTradeModal] = useState(false);
 
   useEffect(() => {
     if (visible) {
@@ -54,6 +58,8 @@ export function FriendsModal({ visible, onClose }: FriendsModalProps) {
     }
   }, [incomingFriendRequest]);
 
+  const tradeCount = (incomingTradeRequest ? 1 : 0) + activeTrades.length;
+
   function handleSendRequest() {
     const target = usernameInput.trim();
     if (!target || target.toLowerCase() === (authUsername ?? "").toLowerCase()) return;
@@ -69,8 +75,9 @@ export function FriendsModal({ visible, onClose }: FriendsModalProps) {
   }
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.overlay}>
+    <>
+      <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+        <View style={styles.overlay}>
         <LinearGradient colors={Colors.grad.panel} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.sheet}>
           <View style={styles.handle} />
 
@@ -97,6 +104,14 @@ export function FriendsModal({ visible, onClose }: FriendsModalProps) {
             >
               <Text style={[styles.tabLabel, tab === "requests" && styles.tabLabelActive]}>
                 REQUESTS{friendRequests.length > 0 ? ` (${friendRequests.length})` : ""}
+              </Text>
+            </Pressable>
+            <Pressable
+              style={[styles.tabBtn, tab === "trading" && styles.tabBtnActive]}
+              onPress={() => setTab("trading")}
+            >
+              <Text style={[styles.tabLabel, tab === "trading" && styles.tabLabelActive]}>
+                TRADING{tradeCount > 0 ? ` (${tradeCount})` : ""}
               </Text>
             </Pressable>
           </View>
@@ -212,10 +227,45 @@ export function FriendsModal({ visible, onClose }: FriendsModalProps) {
             </>
           )}
 
+          {tab === "trading" && (
+            <View style={styles.tradingPreview}>
+              <Text style={styles.tradingTitle}>TRADE REQUESTS & OFFERS</Text>
+              <Text style={styles.tradingSub}>
+                Pending requests and active trades stay here until they are finished.
+              </Text>
+              {tradeCount === 0 && (
+                <View style={styles.emptyBlock}>
+                  <Text style={styles.emptyText}>No pending trades.</Text>
+                  <Text style={styles.emptySub}>Open another player's profile to send a trade request.</Text>
+                </View>
+              )}
+              {tradeCount > 0 && (
+                <View style={styles.tradeCountCard}>
+                  <Text style={styles.tradeCountValue}>{tradeCount}</Text>
+                  <Text style={styles.tradeCountLabel}>TRADE{tradeCount === 1 ? "" : "S"} NEEDING ATTENTION</Text>
+                </View>
+              )}
+              <FantasyButton
+                style={styles.openTradeBtn}
+                size="md"
+                fullWidth
+                variant="gold"
+                icon="repeat"
+                label={tradeCount > 0 ? "OPEN TRADING" : "VIEW TRADING"}
+                onPress={() => setShowTradeModal(true)}
+              />
+            </View>
+          )}
+
           <FantasyButton style={styles.closeBtn} size="md" fullWidth variant="dark" icon="close" label="CLOSE" onPress={onClose} />
-        </LinearGradient>
-      </View>
-    </Modal>
+          </LinearGradient>
+        </View>
+      </Modal>
+      <TradeModal
+        visible={showTradeModal}
+        onClose={() => setShowTradeModal(false)}
+      />
+    </>
   );
 }
 
@@ -258,4 +308,11 @@ const styles = StyleSheet.create({
   rejectBtn: { backgroundColor: Colors.game.red + "22", borderWidth: 1, borderColor: Colors.game.red + "55" },
   actionText: { fontSize: 11, fontFamily: "Inter_700Bold", color: Colors.game.text },
   closeBtn: { marginTop: 10 },
+  tradingPreview: { flex: 1, alignItems: "center", paddingVertical: 18, gap: 10 },
+  tradingTitle: { fontSize: 13, fontFamily: "Inter_700Bold", color: Colors.game.gold, letterSpacing: 1.5 },
+  tradingSub: { fontSize: 12, fontFamily: "Inter_400Regular", color: Colors.game.textDim, textAlign: "center", lineHeight: 18 },
+  tradeCountCard: { alignItems: "center", justifyContent: "center", minWidth: 150, paddingVertical: 16, paddingHorizontal: 24, borderRadius: 14, backgroundColor: Colors.game.surface, borderWidth: 1, borderColor: Colors.game.gold + "44", marginVertical: 10 },
+  tradeCountValue: { fontSize: 28, fontFamily: "Inter_700Bold", color: Colors.game.gold },
+  tradeCountLabel: { fontSize: 9, fontFamily: "Inter_700Bold", color: Colors.game.textMuted, letterSpacing: 1, marginTop: 3 },
+  openTradeBtn: { marginTop: 6 },
 });

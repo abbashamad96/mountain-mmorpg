@@ -26,13 +26,22 @@ interface ProfileModalProps {
   onClose: () => void;
 }
 
-function ProfileContent({ char, gameState }: { char: Character; gameState: GameState }) {
+function ProfileContent({
+  char,
+  gameState,
+  onClose,
+}: {
+  char: Character;
+  gameState: GameState;
+  onClose: () => void;
+}) {
   const { allocateStat } = useGame();
   const { yourId, playerName, logout, saveGameState } = useMultiplayer();
   const effective = getEffectiveStats(char);
   const maxEnergy = CRAFTING_MAX_ENERGY + char.energyLimitExtender;
   const xpPct = char.xpToNext > 0 ? Math.min(1, char.xp / char.xpToNext) : 1;
   const isLoggedIn = !!yourId;
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   // Live timer that ticks every second
   const [tick, setTick] = useState(0);
@@ -70,14 +79,25 @@ function ProfileContent({ char, gameState }: { char: Character; gameState: GameS
       </View>
 
       {/* Gold & Rubies */}
-      <View style={styles.goldBlock}>
-        <View style={styles.goldCoin}>
-          <Text style={styles.goldCoinText}>G</Text>
+      <View style={styles.currencyRow}>
+        <View style={styles.currencyCard}>
+          <View style={styles.goldCoin}>
+            <Text style={styles.goldCoinText}>G</Text>
+          </View>
+          <View style={styles.currencyText}>
+            <Text style={styles.currencyLabel}>GOLD</Text>
+            <Text style={styles.goldVal}>{char.gold.toLocaleString()}</Text>
+          </View>
         </View>
-        <Text style={styles.goldVal}>{char.gold.toLocaleString()} Gold</Text>
-        <Text style={{ fontSize: 14, fontFamily: "Inter_700Bold", color: "#E91E8C" }}>
-          {char.rubies} Rubies
-        </Text>
+        <View style={styles.currencyCard}>
+          <View style={styles.rubyGem}>
+            <Text style={styles.rubyGemText}>◆</Text>
+          </View>
+          <View style={styles.currencyText}>
+            <Text style={styles.currencyLabel}>RUBIES</Text>
+            <Text style={styles.rubyVal}>{char.rubies.toLocaleString()}</Text>
+          </View>
+        </View>
       </View>
 
       {/* Energy */}
@@ -113,9 +133,30 @@ function ProfileContent({ char, gameState }: { char: Character; gameState: GameS
           </Pressable>
         </View>
         {isLoggedIn && (
-          <Pressable style={[styles.accountActionBtn, styles.logoutBtn]} onPress={logout}>
+          <Pressable style={[styles.accountActionBtn, styles.logoutBtn]} onPress={() => setConfirmLogout(true)}>
             <Text style={[styles.accountActionTxt, { color: Colors.game.red }]}>LOGOUT</Text>
           </Pressable>
+        )}
+        {confirmLogout && (
+          <View style={styles.logoutConfirm}>
+            <Text style={styles.logoutConfirmTitle}>LOG OUT?</Text>
+            <Text style={styles.logoutConfirmText}>Your progress is saved. Return to the login screen?</Text>
+            <View style={styles.logoutConfirmRow}>
+              <Pressable style={styles.logoutCancel} onPress={() => setConfirmLogout(false)}>
+                <Text style={styles.logoutCancelText}>CANCEL</Text>
+              </Pressable>
+              <Pressable
+                style={styles.logoutAccept}
+                onPress={() => {
+                  setConfirmLogout(false);
+                  onClose();
+                  logout();
+                }}
+              >
+                <Text style={styles.logoutAcceptText}>LOG OUT</Text>
+              </Pressable>
+            </View>
+          </View>
         )}
       </View>
 
@@ -182,7 +223,7 @@ export function ProfileModal({ visible, onClose }: ProfileModalProps) {
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >
-            <ProfileContent char={char} gameState={gameState} />
+            <ProfileContent char={char} gameState={gameState} onClose={onClose} />
           </ScrollView>
 
           <FantasyButton
@@ -242,7 +283,27 @@ const styles = StyleSheet.create({
   xpGemText: { fontSize: 8, fontFamily: "Inter_700Bold", color: "#e9d5ff" },
   xpTrack: { flex: 1 },
   xpNums: { fontSize: 10, fontFamily: "Inter_500Medium", color: Colors.game.textMuted },
-  goldBlock: { flexDirection: "row", alignItems: "center", gap: 7 },
+  currencyRow: { flexDirection: "row", gap: 8 },
+  currencyCard: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    paddingHorizontal: 9,
+    paddingVertical: 8,
+    borderRadius: 11,
+    backgroundColor: Colors.game.surface,
+    borderWidth: 1,
+    borderColor: Colors.game.gold + "22",
+  },
+  currencyText: { flex: 1, minWidth: 0 },
+  currencyLabel: {
+    fontSize: 9,
+    fontFamily: "Inter_700Bold",
+    color: Colors.game.textMuted,
+    letterSpacing: 1,
+  },
   goldCoin: {
     width: 22, height: 22, borderRadius: 11,
     backgroundColor: Colors.game.gold,
@@ -250,7 +311,18 @@ const styles = StyleSheet.create({
     borderWidth: 2, borderColor: "#a07820",
   },
   goldCoinText: { fontSize: 10, fontFamily: "Inter_700Bold", color: "#3d2e00" },
-  goldVal: { fontSize: 20, fontFamily: "Inter_700Bold", color: Colors.game.gold },
+  goldVal: { fontSize: 16, fontFamily: "Inter_700Bold", color: Colors.game.gold },
+  rubyGem: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    backgroundColor: "#E91E8C",
+    alignItems: "center",
+    justifyContent: "center",
+    transform: [{ rotate: "45deg" }],
+  },
+  rubyGemText: { fontSize: 11, fontFamily: "Inter_700Bold", color: "#fff", transform: [{ rotate: "-45deg" }] },
+  rubyVal: { fontSize: 16, fontFamily: "Inter_700Bold", color: "#E91E8C" },
   onlineRow: {
     flexDirection: "row", alignItems: "center", gap: 8,
     marginBottom: 12, paddingVertical: 8,
@@ -311,6 +383,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12, paddingVertical: 5,
   },
   logoutBtn: { alignSelf: "flex-start", marginTop: 4 },
+  logoutConfirm: {
+    marginTop: 4,
+    gap: 7,
+    padding: 11,
+    borderRadius: 11,
+    backgroundColor: "rgba(197,58,54,0.12)",
+    borderWidth: 1,
+    borderColor: Colors.game.red + "66",
+  },
+  logoutConfirmTitle: { fontSize: 11, fontFamily: "Inter_700Bold", color: Colors.game.red, letterSpacing: 1 },
+  logoutConfirmText: { fontSize: 11, fontFamily: "Inter_400Regular", color: Colors.game.textDim, lineHeight: 16 },
+  logoutConfirmRow: { flexDirection: "row", gap: 8, marginTop: 2 },
+  logoutCancel: { flex: 1, paddingVertical: 8, alignItems: "center", borderRadius: 8, borderWidth: 1, borderColor: Colors.game.border },
+  logoutCancelText: { fontSize: 10, fontFamily: "Inter_700Bold", color: Colors.game.textDim },
+  logoutAccept: { flex: 1, paddingVertical: 8, alignItems: "center", borderRadius: 8, backgroundColor: Colors.game.red },
+  logoutAcceptText: { fontSize: 10, fontFamily: "Inter_700Bold", color: "#fff" },
   accountActionTxt: { fontSize: 10, fontFamily: "Inter_700Bold", color: Colors.game.textDim },
   closeBtn: { marginTop: 10 },
 });

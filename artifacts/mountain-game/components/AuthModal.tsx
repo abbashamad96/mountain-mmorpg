@@ -39,6 +39,7 @@ export function AuthModal({ visible, onClose }: AuthModalProps) {
   const [localError, setLocalError] = useState<string | null>(null);
   const [forgotPending, setForgotPending] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   // Sync forgot-password sent state
   useEffect(() => {
@@ -93,6 +94,7 @@ export function AuthModal({ visible, onClose }: AuthModalProps) {
 
   const handleLogout = () => {
     mp.logout();
+    setConfirmLogout(false);
     setScreen("auth");
     setTab("login");
     setUsername(""); setEmail(""); setPassword(""); setConfirmPw("");
@@ -136,13 +138,27 @@ export function AuthModal({ visible, onClose }: AuthModalProps) {
               <Text style={styles.loggedInDesc}>
                 Your progress is automatically saved to the server. Log in on any device to continue.
               </Text>
-              <Pressable style={styles.logoutBtn} onPress={handleLogout}>
+              <Pressable style={styles.logoutBtn} onPress={() => setConfirmLogout(true)}>
                 <Feather name="log-out" size={14} color={Colors.game.red} />
                 <Text style={styles.logoutBtnTxt}>SIGN OUT</Text>
               </Pressable>
               <Pressable style={styles.closeBtn} onPress={onClose}>
                 <Text style={styles.closeBtnTxt}>CLOSE</Text>
               </Pressable>
+              {confirmLogout && (
+                <View style={styles.confirmBox}>
+                  <Text style={styles.confirmTitle}>SIGN OUT?</Text>
+                  <Text style={styles.confirmText}>Your progress is saved. Return to the login screen?</Text>
+                  <View style={styles.confirmRow}>
+                    <Pressable style={styles.confirmCancel} onPress={() => setConfirmLogout(false)}>
+                      <Text style={styles.confirmCancelText}>CANCEL</Text>
+                    </Pressable>
+                    <Pressable style={styles.confirmAction} onPress={handleLogout}>
+                      <Text style={styles.confirmActionText}>LOG OUT</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              )}
             </View>
           </Pressable>
         </Pressable>
@@ -583,4 +599,20 @@ const styles = StyleSheet.create({
   logoutBtnTxt: {
     fontSize: 12, fontFamily: "Inter_700Bold", color: Colors.game.red, letterSpacing: 2,
   },
+  confirmBox: {
+    marginTop: 14,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: "rgba(197,58,54,0.12)",
+    borderWidth: 1,
+    borderColor: Colors.game.red + "66",
+    gap: 7,
+  },
+  confirmTitle: { fontSize: 12, fontFamily: "Inter_700Bold", color: Colors.game.red, letterSpacing: 1 },
+  confirmText: { fontSize: 12, fontFamily: "Inter_400Regular", color: Colors.game.textDim, lineHeight: 17 },
+  confirmRow: { flexDirection: "row", gap: 8, marginTop: 3 },
+  confirmCancel: { flex: 1, borderRadius: 8, borderWidth: 1, borderColor: Colors.game.border, paddingVertical: 8, alignItems: "center" },
+  confirmCancelText: { fontSize: 10, fontFamily: "Inter_700Bold", color: Colors.game.textDim },
+  confirmAction: { flex: 1, borderRadius: 8, backgroundColor: Colors.game.red, paddingVertical: 8, alignItems: "center" },
+  confirmActionText: { fontSize: 10, fontFamily: "Inter_700Bold", color: "#fff" },
 });
