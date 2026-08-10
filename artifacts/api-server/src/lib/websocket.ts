@@ -327,13 +327,31 @@ function clampGameState(incoming: unknown, stored: unknown): unknown {
 
 // ─── DB helpers ───────────────────────────────────────────────────────────────
 
+// Keep authentication reads compatible with databases created before the
+// optional last_seen_at column was added. Selecting the whole Drizzle table
+// would include that column and make login fail against those older schemas.
+const userSelectFields = {
+  usernameLower: usersTable.usernameLower,
+  username: usersTable.username,
+  passwordHash: usersTable.passwordHash,
+  email: usersTable.email,
+  emailVerified: usersTable.emailVerified,
+  verificationToken: usersTable.verificationToken,
+  verificationTokenExpires: usersTable.verificationTokenExpires,
+  resetToken: usersTable.resetToken,
+  resetTokenExpires: usersTable.resetTokenExpires,
+  gameState: usersTable.gameState,
+  stripeCustomerId: usersTable.stripeCustomerId,
+  createdAt: usersTable.createdAt,
+} as const;
+
 async function dbGetUser(usernameLower: string) {
-  const rows = await db.select().from(usersTable).where(eq(usersTable.usernameLower, usernameLower));
+  const rows = await db.select(userSelectFields).from(usersTable).where(eq(usersTable.usernameLower, usernameLower));
   return rows[0] ?? null;
 }
 
 async function dbGetUserByEmail(email: string) {
-  const rows = await db.select().from(usersTable).where(eq(usersTable.email, email));
+  const rows = await db.select(userSelectFields).from(usersTable).where(eq(usersTable.email, email));
   return rows[0] ?? null;
 }
 
