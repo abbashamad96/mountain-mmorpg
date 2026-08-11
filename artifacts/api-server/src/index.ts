@@ -2,8 +2,36 @@ import http from "http";
 import app from "./app";
 import { logger } from "./lib/logger";
 import { attachWebSocketServer } from "./lib/websocket";
+import { pool } from "@workspace/db";
 import { runMigrations } from "stripe-replit-sync";
 import { getStripeSync } from "./stripeClient";
+
+async function ensureSocialTables() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS friends (
+      id SERIAL PRIMARY KEY,
+      user1 TEXT NOT NULL,
+      user2 TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS trades (
+      id TEXT PRIMARY KEY,
+      initiator TEXT NOT NULL,
+      recipient TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      initiator_offer JSONB NOT NULL DEFAULT '{}'::jsonb,
+      recipient_offer JSONB NOT NULL DEFAULT '{}'::jsonb,
+      initiator_confirmed BOOLEAN NOT NULL DEFAULT FALSE,
+      recipient_confirmed BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL
+    );
+  `);
+  logger.info("Social tables verified");
+}
 
 async function initStripe() {
   const databaseUrl = process.env.DATABASE_URL;
@@ -48,6 +76,7 @@ if (Number.isNaN(port) || port <= 0) {
 }
 
 await initStripe();
+await ensureSocialTables();
 
 const server = http.createServer(app);
 

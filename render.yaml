@@ -2,13 +2,11 @@ services:
   - type: web
     name: mountain-mmorpg
     runtime: node
-    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @workspace/api-server run build:render
+    buildCommand: pnpm install --frozen-lockfile && cd artifacts/mountain-game && pnpm exec expo export --platform web --output-dir web-build && cd ../.. && mkdir -p artifacts/api-server/web-build && cp -r artifacts/mountain-game/web-build/* artifacts/api-server/web-build/ && mkdir -p artifacts/api-server/web-build/assets/fonts && find artifacts/api-server/web-build/assets -name "*.ttf" -exec cp {} artifacts/api-server/web-build/assets/fonts/ \; && pnpm --filter "@workspace/api-server" run build
     startCommand: node --enable-source-maps artifacts/api-server/dist/index.mjs
     healthCheckPath: /api/healthz
     envVars:
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
-        sync: false
-      - key: EXPO_PUBLIC_API_URL
         sync: false

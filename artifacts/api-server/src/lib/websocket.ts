@@ -548,14 +548,10 @@ async function dbUpdateTrade(id: string, updates: Partial<Omit<ServerTrade, "id"
 }
 
 async function dbGetActiveTradesForUser(username: string): Promise<ServerTrade[]> {
-  try {
-    const rows = await db.select().from(tradesTable).where(
-      or(eq(tradesTable.initiator, username), eq(tradesTable.recipient, username))
-    );
-    return (rows as unknown as ServerTrade[]).filter(r => r.status === "pending" || r.status === "active");
-  } catch {
-    return [];
-  }
+  const rows = await db.select().from(tradesTable).where(
+    or(eq(tradesTable.initiator, username), eq(tradesTable.recipient, username))
+  );
+  return (rows as unknown as ServerTrade[]).filter(r => r.status === "pending" || r.status === "active");
 }
 
 async function dbGetActiveTradeBetween(user1: string, user2: string): Promise<ServerTrade | null> {
@@ -627,22 +623,17 @@ async function dbGetFriendRequests(username: string): Promise<FriendRow[]> {
 }
 
 async function dbGetFriends(username: string): Promise<FriendRow[]> {
-  try {
-    const rows = await db.select({
-      id: friendsTable.id,
-      user1: friendsTable.user1,
-      user2: friendsTable.user2,
-      status: friendsTable.status,
-      createdAt: friendsTable.createdAt,
-      updatedAt: friendsTable.updatedAt,
-    }).from(friendsTable).where(
-      or(eq(friendsTable.user1, username.toLowerCase()), eq(friendsTable.user2, username.toLowerCase()))
-    );
-    return rows.filter(r => r.status === "accepted") as unknown as FriendRow[];
-  } catch (err) {
-    logger.error({ err, username }, "Failed to load friends");
-    return [];
-  }
+  const rows = await db.select({
+    id: friendsTable.id,
+    user1: friendsTable.user1,
+    user2: friendsTable.user2,
+    status: friendsTable.status,
+    createdAt: friendsTable.createdAt,
+    updatedAt: friendsTable.updatedAt,
+  }).from(friendsTable).where(
+    or(eq(friendsTable.user1, username.toLowerCase()), eq(friendsTable.user2, username.toLowerCase()))
+  );
+  return rows.filter(r => r.status === "accepted") as unknown as FriendRow[];
 }
 
 async function dbGetFriendBetween(user1: string, user2: string): Promise<FriendRow | null> {
