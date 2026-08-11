@@ -128,6 +128,26 @@ const EMPTY_MATERIAL_COUNTS: Record<MaterialType, number> = {
   RubyShard: 0,
 };
 
+const INVENTORY_GLYPHS: Record<InventoryCategory, string> = {
+  equipment: "⚔",
+  potions: "⚗",
+  leather: "🔪",
+  ores: "⛏",
+  wood: "🪵",
+  herbs: "🌿",
+  ruby: "💎",
+  chests: "📦",
+  tools: "🛠",
+};
+
+const MATERIAL_GLYPHS: Record<MaterialType, string> = {
+  Ore: "⛏",
+  Wood: "🪵",
+  Herb: "🌿",
+  Leather: "🔪",
+  RubyShard: "💎",
+};
+
 const ITEM_SLOTS: ItemSlot[] = ["Weapon", "Armor", "Boots", "Helmet", "Amulet", "Ring"];
 const POTION_TYPES: PotionType[] = ["Gold", "XP", "Exploration", "Energy", "Heal"];
 const POTION_RARITIES: PotionRarity[] = ["Common", "Uncommon", "Rare", "Epic", "Elite", "Legendary"];
@@ -143,6 +163,18 @@ function isItemSlot(value: unknown): value is ItemSlot {
 
 function isItemTier(value: unknown): value is ItemTier {
   return typeof value === "number" && ITEM_TIERS.includes(value as ItemTier);
+}
+
+function isItemQuality(value: unknown): value is GameItem["quality"] {
+  return value === "Basic" || value === "Good" || value === "Excellent";
+}
+
+function isItemStats(value: unknown): value is GameItem["stats"] {
+  if (!value || typeof value !== "object") return false;
+  const stats = value as Record<string, unknown>;
+  return ["strength", "health", "defence", "speed"].every(
+    (key) => typeof stats[key] === "number" && Number.isFinite(stats[key]),
+  );
 }
 
 function isPotionType(value: unknown): value is PotionType {
@@ -597,9 +629,12 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
         if (
           !item ||
           typeof item.id !== "string" ||
+          typeof item.name !== "string" ||
           !isItemRarity(item.rarity) ||
           !isItemSlot(item.slot) ||
-          !isItemTier(item.tier)
+          !isItemTier(item.tier) ||
+          !isItemQuality(item.quality) ||
+          !isItemStats(item.stats)
         ) continue;
         candidates.push(item);
         if (candidates.length >= MAX_INVENTORY_CELLS) break;
@@ -854,17 +889,19 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
                       onPress={selectEquipment}
                     >
                       <RivetFrame color={selected ? Colors.game.green : color}>
-                        {cell.kind === "equipment" && (
-                          <ItemImage slot={value.slot} rarity={value.rarity} quality={value.quality} tier={0} size={58} compact />
-                        )}
-                        {cell.kind === "material" && (
-                          <MaterialImage type={value.material.type} rarity={value.material.rarity} version={0} size={58} compact animateParticles={false} />
-                        )}
-                        {cell.kind === "potion" && (
-                          <PotionImage type={value.type} rarity={value.rarity} tier={0} size={58} compact />
-                        )}
-                        {cell.kind === "chest" && <ChestImage rarity={value.rarity} tier={0} size={58} compact />}
-                        {cell.kind === "tool" && <ToolImage type={value.type} rarity={value.rarity} size={58} compact />}
+                        <View style={[styles.virtualGlyph, { borderColor: color }]}>
+                          <Text style={[styles.virtualGlyphText, { color }]}>
+                            {cell.kind === "material"
+                              ? MATERIAL_GLYPHS[value.material.type as MaterialType]
+                              : cell.kind === "equipment"
+                                ? INVENTORY_GLYPHS.equipment
+                                : cell.kind === "potion"
+                                  ? INVENTORY_GLYPHS.potions
+                                  : cell.kind === "chest"
+                                    ? INVENTORY_GLYPHS.chests
+                                    : INVENTORY_GLYPHS.tools}
+                          </Text>
+                        </View>
                         {selected && <View style={styles.virtualSelected}><Text style={styles.checkMark}>✓</Text></View>}
                       </RivetFrame>
                       <Text style={[styles.virtualName, { color }]} numberOfLines={2}>
@@ -1439,6 +1476,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.game.border,
     backgroundColor: Colors.game.surface,
+  },
+  virtualGlyph: {
+    width: 52,
+    height: 52,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(0,0,0,0.24)",
+  },
+  virtualGlyphText: {
+    fontSize: 28,
+    lineHeight: 34,
   },
   virtualSelected: {
     ...StyleSheet.absoluteFillObject,
