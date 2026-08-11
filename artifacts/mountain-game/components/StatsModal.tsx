@@ -109,6 +109,13 @@ const INVENTORY_CATEGORIES: { key: InventoryCategory; label: string; icon: strin
 ];
 
 const MAX_INVENTORY_CELLS = 120;
+const EMPTY_MATERIAL_COUNTS: Record<MaterialType, number> = {
+  Ore: 0,
+  Wood: 0,
+  Herb: 0,
+  Leather: 0,
+  RubyShard: 0,
+};
 
 type PotionStack = { rep: Potion; count: number };
 type ChestStack = { rep: ItemChest; count: number };
@@ -395,6 +402,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
   const [activeTab, setActiveTab] = useState<"inventory" | "equipment" | "tools" | "odds">("inventory");
   const [inventoryCategory, setInventoryCategory] = useState<InventoryCategory>("equipment");
   const [inventoryReady, setInventoryReady] = useState(false);
+  const [materialCounts, setMaterialCounts] = useState<Record<MaterialType, number>>(EMPTY_MATERIAL_COUNTS);
 
   // Sync tab when modal opens with a new defaultTab
   useEffect(() => {
@@ -403,14 +411,28 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
   useEffect(() => {
     if (!visible || defaultTab !== "inventory") {
       setInventoryReady(false);
+      setMaterialCounts(EMPTY_MATERIAL_COUNTS);
       return;
     }
     setInventoryReady(false);
+    setMaterialCounts(EMPTY_MATERIAL_COUNTS);
+    let active = true;
     const interaction = InteractionManager.runAfterInteractions(() => {
+      if (!active) return;
+      const counts = { ...EMPTY_MATERIAL_COUNTS };
+      for (const entry of Array.isArray(gameState.character.materials) ? gameState.character.materials : []) {
+        if (entry?.material && entry.material.type in counts) {
+          counts[entry.material.type] += Number(entry.count) || 0;
+        }
+      }
+      setMaterialCounts(counts);
       setInventoryReady(true);
     });
-    return () => interaction.cancel();
-  }, [visible, defaultTab]);
+    return () => {
+      active = false;
+      interaction.cancel();
+    };
+  }, [visible, defaultTab, gameState.character.materials]);
   const [expandedSlots, setExpandedSlots] = useState<Set<string>>(new Set(["Wood", "Ore", "Herb", "Leather", "Chests", "Potions", "Weapon", "Armor", "Boots", "Helmet", "Amulet", "Ring"]));
   const [multiSelectMode, setMultiSelectMode] = useState(false);
   const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(new Set());
@@ -499,14 +521,6 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
   const potionBag = Array.isArray(char.potionBag) ? char.potionBag : [];
   const toolBag = Array.isArray(char.toolBag) ? char.toolBag : [];
   const totalItems = materials.length + chestBag.length + itemBag.length + potionBag.length;
-  const materialCounts = useMemo(() => {
-    const counts: Record<MaterialType, number> = { Ore: 0, Wood: 0, Herb: 0, Leather: 0, RubyShard: 0 };
-    for (const entry of materials) {
-      if (entry?.material && entry.material.type in counts) counts[entry.material.type] += entry.count || 0;
-    }
-    return counts;
-  }, [materials]);
-
   const inventoryCount = (category: InventoryCategory) => {
     if (category === "equipment") return char.itemBag?.length ?? 0;
     if (category === "potions") return char.potionBag?.length ?? 0;
@@ -600,9 +614,24 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
 
   useEffect(() => {
     if (!visible || defaultTab !== "inventory") return;
-    const firstPopulated = INVENTORY_CATEGORIES.find((category) => inventoryCount(category.key) > 0);
-    setInventoryCategory(firstPopulated?.key ?? "equipment");
-  }, [visible, defaultTab, materialCounts, itemBag, chestBag, potionBag, toolBag]);
+    let firstPopulated: InventoryCategory = "equipment";
+    if (itemBag.length > 0) firstPopulated = "equipment";
+    else if (potionBag.length > 0) firstPopulated = "potions";
+    else if (chestBag.length > 0) firstPopulated = "chests";
+    else if (toolBag.length > 0) firstPopulated = "tools";
+    else {
+      const firstMaterial = materials.find((entry) => entry?.material?.type);
+      const materialCategory: Partial<Record<MaterialType, InventoryCategory>> = {
+        Leather: "leather",
+        Ore: "ores",
+        Wood: "wood",
+        Herb: "herbs",
+        RubyShard: "ruby",
+      };
+      firstPopulated = (firstMaterial && materialCategory[firstMaterial.material.type]) ?? "equipment";
+    }
+    setInventoryCategory(firstPopulated);
+  }, [visible, defaultTab, materials, itemBag, chestBag, potionBag, toolBag]);
   const handleListOnAhFromDetail = (entry: MaterialEntry) => {
     setSelectedEntry(null);
     onListOnAh?.(entry);

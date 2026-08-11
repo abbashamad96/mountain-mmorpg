@@ -2662,15 +2662,17 @@ export default function GameScreen() {
       <ChatModal visible={showChat} onClose={() => setShowChat(false)} />
       <TradeModal visible={showTradeModal} onClose={() => setShowTradeModal(false)} />
       <FriendsModal visible={showFriends} onClose={() => setShowFriends(false)} />
-      <StatsModal
-        visible={showStats}
-        onClose={() => setShowStats(false)}
-        defaultTab={statsDefaultTab}
-        onListOnAh={handleListOnAh}
-        onListItemOnAh={handleListItemOnAh}
-        onListPotionOnAh={handleListPotionOnAh}
-        onListToolOnAh={handleListToolOnAh}
-      />
+      {showStats && (
+        <StatsModal
+          visible
+          onClose={() => setShowStats(false)}
+          defaultTab={statsDefaultTab}
+          onListOnAh={handleListOnAh}
+          onListItemOnAh={handleListItemOnAh}
+          onListPotionOnAh={handleListPotionOnAh}
+          onListToolOnAh={handleListToolOnAh}
+        />
+      )}
       <GatheringModal
         visible={showGather}
         material={gatherMaterial}
