@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import {
   Modal,
+  FlatList,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -26,6 +27,7 @@ import { ItemImage } from "./ItemImage";
 import { PotionImage } from "./PotionImage";
 import { PotionBagModal } from "./PotionBagModal";
 import { ToolsTab } from "./ToolsTab";
+import { ToolImage } from "./ToolImage";
 import { SalvageResultView } from "./SalvageResultView";
 import { ChestOddsView } from "./ChestOddsView";
 
@@ -81,6 +83,29 @@ const TYPE_COLORS: Record<MaterialType, string> = {
   Leather: "#CD853F",
   RubyShard: "#A855F7",
 };
+
+type InventoryCategory =
+  | "equipment"
+  | "potions"
+  | "leather"
+  | "ores"
+  | "wood"
+  | "herbs"
+  | "ruby"
+  | "chests"
+  | "tools";
+
+const INVENTORY_CATEGORIES: { key: InventoryCategory; label: string; icon: string; color: string }[] = [
+  { key: "equipment", label: "Equipment", icon: "⚔", color: Colors.game.red },
+  { key: "potions", label: "Potions", icon: "⚗", color: Colors.game.purpleLight },
+  { key: "leather", label: "Leather", icon: "🔪", color: "#CD853F" },
+  { key: "ores", label: "Ores", icon: "⛏", color: "#A0A0A0" },
+  { key: "wood", label: "Wood", icon: "🪵", color: "#A07B3C" },
+  { key: "herbs", label: "Herbs", icon: "🌿", color: Colors.game.green },
+  { key: "ruby", label: "Ruby", icon: "💎", color: Colors.game.purpleLight },
+  { key: "chests", label: "Chests", icon: "📦", color: Colors.game.gold },
+  { key: "tools", label: "Tools", icon: "🛠", color: Colors.game.blueLight },
+];
 
 // ─── Item detail modal ────────────────────────────────────────────────────────
 
@@ -363,6 +388,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
   const [selectedBagItem, setSelectedBagItem] = useState<GameItem | null>(null);
   const [selectedPotion, setSelectedPotion] = useState<Potion | null>(null);
   const [activeTab, setActiveTab] = useState<"inventory" | "equipment" | "tools" | "odds">("inventory");
+  const [inventoryCategory, setInventoryCategory] = useState<InventoryCategory>("equipment");
 
   // Sync tab when modal opens with a new defaultTab
   useEffect(() => {
@@ -396,7 +422,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     action: "salvage" | "sell";
     count: number;
     totalGold: number;
-    items: { name: string; rarity: string; slot: string; gold?: number }[];
+    items: { name: string; rarity: string; slot: string; gold?: number; mats?: string }[];
     allMats?: { type: string; rarity: string; tier: number; count: number }[];
     totalXp?: number;
   } | null>(null);
@@ -490,6 +516,69 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     }
     return Array.from(stacks.values());
   }, [char.potionBag]);
+  const inventoryCells = useMemo(() => {
+    const rarityIndex = (rarity: string) => {
+      const index = (ITEM_RARITIES as readonly string[]).indexOf(rarity);
+      return index >= 0 ? index : RARITIES.indexOf(rarity as any);
+    };
+    const sortByRarity = (a: any, b: any) =>
+      rarityIndex(b.rarity ?? b.material?.rarity) - rarityIndex(a.rarity ?? a.material?.rarity);
+
+    if (inventoryCategory === "equipment") {
+      return [...(char.itemBag ?? [])].sort((a, b) => {
+        const rarityDiff = sortByRarity(a, b);
+        return rarityDiff || b.tier - a.tier;
+      }).map((value) => ({ kind: "equipment" as const, key: value.id, value }));
+    }
+    if (inventoryCategory === "potions") {
+      return [...potionStacks].sort((a, b) => sortByRarity(a.rep, b.rep))
+        .map((stack) => ({ kind: "potion" as const, key: `${stack.rep.type}|${stack.rep.rarity}|${stack.rep.tier}`, value: stack.rep, count: stack.count }));
+    }
+    if (inventoryCategory === "chests") {
+      return [...chestStacks].sort((a, b) => sortByRarity(a.rep, b.rep) || b.rep.tier - a.rep.tier)
+        .map((stack) => ({ kind: "chest" as const, key: `${stack.rep.rarity}|${stack.rep.tier}`, value: stack.rep, count: stack.count }));
+    }
+    if (inventoryCategory === "tools") {
+      return [...(char.toolBag ?? [])].sort((a, b) => sortByRarity(a, b))
+        .map((value) => ({ kind: "tool" as const, key: value.id, value }));
+    }
+    const materialType: Record<InventoryCategory, MaterialType | null> = {
+      leather: "Leather",
+      ores: "Ore",
+      wood: "Wood",
+      herbs: "Herb",
+      ruby: "RubyShard",
+      equipment: null,
+      potions: null,
+      chests: null,
+      tools: null,
+    };
+    const type = materialType[inventoryCategory];
+    return [...(char.materials ?? [])]
+      .filter((entry) => entry.material.type === type)
+      .sort((a, b) => sortByRarity(a.material, b.material))
+      .map((value) => ({ kind: "material" as const, key: value.key, value, count: value.count }));
+  }, [char.itemBag, char.materials, char.toolBag, chestStacks, inventoryCategory, potionStacks]);
+
+  const inventoryCount = (category: InventoryCategory) => {
+    if (category === "equipment") return char.itemBag?.length ?? 0;
+    if (category === "potions") return char.potionBag?.length ?? 0;
+    if (category === "chests") return char.chestBag?.length ?? 0;
+    if (category === "tools") return char.toolBag?.length ?? 0;
+    const materialType: Record<InventoryCategory, MaterialType | null> = {
+      leather: "Leather", ores: "Ore", wood: "Wood", herbs: "Herb", ruby: "RubyShard",
+      equipment: null, potions: null, chests: null, tools: null,
+    };
+    return (char.materials ?? [])
+      .filter((entry) => entry.material.type === materialType[category])
+      .reduce((total, entry) => total + entry.count, 0);
+  };
+
+  useEffect(() => {
+    if (!visible || defaultTab !== "inventory") return;
+    const firstPopulated = INVENTORY_CATEGORIES.find((category) => inventoryCount(category.key) > 0);
+    setInventoryCategory(firstPopulated?.key ?? "equipment");
+  }, [visible, defaultTab, char.itemBag, char.materials, char.potionBag, char.chestBag, char.toolBag]);
   const handleListOnAhFromDetail = (entry: MaterialEntry) => {
     setSelectedEntry(null);
     onListOnAh?.(entry);
@@ -552,6 +641,176 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
 
           {/* ── Inventory tab ───────────────────────────────────────────── */}
           {activeTab === "inventory" && (
+            <View style={styles.virtualInventory}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.categoryRail}
+              >
+                {INVENTORY_CATEGORIES.map((category) => {
+                  const count = inventoryCount(category.key);
+                  const active = inventoryCategory === category.key;
+                  return (
+                    <Pressable
+                      key={category.key}
+                      style={[
+                        styles.categoryChip,
+                        active && { borderColor: category.color, backgroundColor: category.color + "18" },
+                      ]}
+                      onPress={() => setInventoryCategory(category.key)}
+                    >
+                      <Text style={[styles.categoryIcon, { color: active ? category.color : Colors.game.textMuted }]}>
+                        {category.icon}
+                      </Text>
+                      <Text style={[styles.categoryLabel, active && { color: category.color }]}>
+                        {category.label}
+                      </Text>
+                      <Text style={[styles.categoryCount, active && { color: category.color }]}>
+                        {count}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+              {multiSelectMode && (
+                <View style={styles.virtualBatchBar}>
+                  <Text style={styles.batchCount}>{selectedItemIds.size} selected</Text>
+                  <View style={{ flex: 1 }} />
+                  <FantasyButton
+                    size="sm"
+                    variant="sapphire"
+                    icon="construct"
+                    label="SALVAGE"
+                    onPress={handleBatchSalvage}
+                    disabled={selectedItemIds.size === 0}
+                  />
+                  <FantasyButton
+                    size="sm"
+                    variant="ember"
+                    icon="cash"
+                    label="SELL"
+                    onPress={handleBatchSellNpc}
+                    disabled={selectedItemIds.size === 0}
+                  />
+                  <FantasyButton size="sm" variant="dark" icon="close" onPress={exitMultiSelect} />
+                </View>
+              )}
+              <FlatList
+                key={inventoryCategory}
+                data={inventoryCells as any[]}
+                numColumns={3}
+                keyExtractor={(cell) => cell.key}
+                style={styles.virtualList}
+                contentContainerStyle={styles.virtualGrid}
+                columnWrapperStyle={styles.virtualRow}
+                showsVerticalScrollIndicator={false}
+                initialNumToRender={18}
+                maxToRenderPerBatch={18}
+                windowSize={5}
+                removeClippedSubviews
+                ListEmptyComponent={
+                  <View style={styles.emptyInv}>
+                    <Text style={styles.emptyInvText}>Nothing in this category.</Text>
+                    <Text style={styles.emptyInvSub}>Explore the mountain to find more.</Text>
+                  </View>
+                }
+                renderItem={({ item: cell }: { item: any }) => {
+                  const value = cell.value as any;
+                  const rarity = value.rarity ?? value.material?.rarity ?? "Common";
+                  const quality = value.quality as keyof typeof ITEM_QUALITY_COLORS | undefined;
+                  const color = ITEM_RARITY_COLORS[rarity as keyof typeof ITEM_RARITY_COLORS]
+                    ?? RARITY_COLORS[rarity as keyof typeof RARITY_COLORS]
+                    ?? Colors.game.gold;
+                  const selected = cell.kind === "equipment" && selectedItemIds.has(value.id);
+                  const selectEquipment = () => {
+                    if (multiSelectMode && cell.kind === "equipment") {
+                      toggleItemSelect(value.id);
+                    } else if (cell.kind === "equipment") {
+                      setSelectedBagItem(value);
+                    } else if (cell.kind === "material") {
+                      setSelectedEntry(value);
+                    } else if (cell.kind === "potion") {
+                      setSelectedPotion(value);
+                    } else if (cell.kind === "chest") {
+                      setSelectedChest(value);
+                    } else if (cell.kind === "tool") {
+                      // Tool details are displayed directly on the tile.
+                    }
+                  };
+                  return (
+                    <Pressable
+                      style={[styles.virtualCell, selected && styles.invSlotWrapSelected]}
+                      onPress={selectEquipment}
+                    >
+                      <RivetFrame color={selected ? Colors.game.green : color}>
+                        {cell.kind === "equipment" && (
+                          <ItemImage slot={value.slot} rarity={value.rarity} quality={value.quality} tier={value.tier} size={58} compact />
+                        )}
+                        {cell.kind === "material" && (
+                          <MaterialImage type={value.material.type} rarity={value.material.rarity} version={value.material.version} size={58} compact animateParticles={false} />
+                        )}
+                        {cell.kind === "potion" && (
+                          <PotionImage type={value.type} rarity={value.rarity} tier={value.tier} size={58} compact />
+                        )}
+                        {cell.kind === "chest" && <ChestImage rarity={value.rarity} tier={value.tier} size={58} compact />}
+                        {cell.kind === "tool" && <ToolImage type={value.type} rarity={value.rarity} size={58} compact />}
+                        {selected && <View style={styles.virtualSelected}><Text style={styles.checkMark}>✓</Text></View>}
+                      </RivetFrame>
+                      <Text style={[styles.virtualName, { color }]} numberOfLines={2}>
+                        {cell.kind === "material"
+                          ? `${value.material.rarity} ${value.material.type}`
+                          : cell.kind === "chest"
+                            ? `${value.rarity} Chest`
+                            : cell.kind === "potion"
+                              ? `${value.rarity} ${value.type}`
+                              : cell.kind === "tool"
+                                ? `${value.rarity} ${value.type}`
+                                : value.name}
+                      </Text>
+                      <Text style={styles.virtualDetails} numberOfLines={2}>
+                        {cell.kind === "material"
+                          ? `T${value.material.version} · ×${cell.count}`
+                          : cell.kind === "chest"
+                            ? `T${value.tier} · ×${cell.count}`
+                            : cell.kind === "potion"
+                              ? `T${value.tier} · ${value.effectPercent}% · ×${cell.count}`
+                              : cell.kind === "tool"
+                                ? `${value.effectMinBonus}–${value.effectMaxBonus} nodes · ${value.effectChance}%`
+                                : `T${value.tier} · ${value.quality} · ${value.slot}`}
+                      </Text>
+                      {cell.kind === "equipment" && (
+                        <Text style={[styles.virtualStats, { color: quality ? ITEM_QUALITY_COLORS[quality] : Colors.game.textMuted }]} numberOfLines={1}>
+                          {value.stats.strength > 0 && `⚔${value.stats.strength} `}
+                          {value.stats.health > 0 && `♥${value.stats.health} `}
+                          {value.stats.defence > 0 && `🛡${value.stats.defence} `}
+                          {value.stats.speed > 0 && `⚡${value.stats.speed}`}
+                        </Text>
+                      )}
+                    </Pressable>
+                  );
+                }}
+              />
+              {(char.itemBag?.length ?? 0) > 0 && (
+                <FantasyButton
+                  style={styles.selectToggleBtn}
+                  textStyle={styles.selectToggleTxt}
+                  size="sm"
+                  fullWidth
+                  variant={multiSelectMode ? "emerald" : "dark"}
+                  icon={multiSelectMode ? "checkmark-done" : "checkbox-outline"}
+                  label={multiSelectMode ? "EXIT MULTI-SELECT" : "SELECT EQUIPMENT"}
+                  onPress={() => multiSelectMode ? exitMultiSelect() : setMultiSelectMode(true)}
+                />
+              )}
+              {batchResult?.open && (
+                <BatchResultModal
+                  result={batchResult}
+                  onClose={() => setBatchResult(null)}
+                />
+              )}
+            </View>
+          )}
+          {false && activeTab === "inventory" && (
             <View style={{ flex: 1 }}>
 
             {/* ── Batch action bar (multi-select mode) ── */}
@@ -591,7 +850,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
             {/* ── Batch result modal ── */}
             {batchResult?.open && (
               <BatchResultModal
-                result={batchResult}
+                result={batchResult!}
                 onClose={() => setBatchResult(null)}
               />
             )}
@@ -1010,6 +1269,90 @@ const styles = StyleSheet.create({
   tabContent: {
     flex: 1,
     minHeight: 300,
+  },
+  virtualInventory: {
+    flex: 1,
+    minHeight: 0,
+  },
+  categoryRail: {
+    gap: 7,
+    paddingHorizontal: 2,
+    paddingBottom: 10,
+  },
+  categoryChip: {
+    minWidth: 78,
+    minHeight: 58,
+    paddingHorizontal: 7,
+    paddingVertical: 6,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: Colors.game.border,
+    backgroundColor: Colors.game.surface,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 2,
+  },
+  categoryIcon: { fontSize: 17, lineHeight: 20 },
+  categoryLabel: {
+    fontSize: 9,
+    fontFamily: "Inter_700Bold",
+    color: Colors.game.textMuted,
+  },
+  categoryCount: {
+    fontSize: 9,
+    fontFamily: "Inter_600SemiBold",
+    color: Colors.game.textDim,
+  },
+  virtualBatchBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingBottom: 8,
+  },
+  virtualList: { flex: 1, minHeight: 0 },
+  virtualGrid: { paddingBottom: 14, gap: 8 },
+  virtualRow: { gap: 8 },
+  virtualCell: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: "center",
+    padding: 6,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.game.border,
+    backgroundColor: Colors.game.surface,
+  },
+  virtualSelected: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(0,0,0,0.45)",
+  },
+  virtualName: {
+    width: "100%",
+    minHeight: 24,
+    marginTop: 4,
+    fontSize: 9,
+    lineHeight: 11,
+    textAlign: "center",
+    fontFamily: "Inter_700Bold",
+  },
+  virtualDetails: {
+    width: "100%",
+    minHeight: 22,
+    fontSize: 8,
+    lineHeight: 10,
+    textAlign: "center",
+    color: Colors.game.textMuted,
+    fontFamily: "Inter_500Medium",
+  },
+  virtualStats: {
+    width: "100%",
+    minHeight: 11,
+    fontSize: 8,
+    textAlign: "center",
+    fontFamily: "Inter_700Bold",
   },
   profileContent: {
     paddingBottom: 24,

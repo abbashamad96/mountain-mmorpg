@@ -223,6 +223,8 @@ const MultiplayerContext = createContext<MultiplayerContextType | null>(null);
 const NAME_KEY = "@mountain_player_name";
 const AUTH_TOKEN_KEY = "@mountain_auth_token_v1";
 const AUTH_USER_KEY = "@mountain_auth_user_v1";
+const NOTIFICATIONS_KEY_PREFIX = "@mountain_notifications_v1:";
+const MAX_PERSISTED_NOTIFICATIONS = 100;
 
 // ─── Provider ───────────────────────────────────────────────────────────────────
 
@@ -248,6 +250,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   const [forgotPasswordError, setForgotPasswordError] = useState<string | null>(null);
 
   const [notifications, setNotifications] = useState<NotificationEntry[]>([]);
+  const hydratedNotificationsUserRef = useRef<string | null>(null);
   const [playerProfile, setPlayerProfile] = useState<PlayerProfile | null>(null);
   const [playerProfileLoading, setPlayerProfileLoading] = useState(false);
   const [playerProfileError, setPlayerProfileError] = useState<string | null>(null);
@@ -314,6 +317,58 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
       mountedRef.current = false;
     };
   }, []);
+
+  // Notifications are account-scoped so a reconnect or app restart restores
+  // the user's history without leaking it into another account.
+  useEffect(() => {
+    const username = authUsername?.trim().toLowerCase();
+    if (!username) {
+      hydratedNotificationsUserRef.current = null;
+      return;
+    }
+
+    hydratedNotificationsUserRef.current = null;
+    let cancelled = false;
+    AsyncStorage.getItem(`${NOTIFICATIONS_KEY_PREFIX}${username}`).then((raw) => {
+      if (cancelled || authUsername?.trim().toLowerCase() !== username) return;
+      try {
+        const parsed = raw ? JSON.parse(raw) : [];
+        const restored = Array.isArray(parsed)
+          ? parsed.filter((entry): entry is NotificationEntry =>
+              !!entry &&
+              typeof entry.id === "string" &&
+              typeof entry.kind === "string" &&
+              typeof entry.title === "string" &&
+              typeof entry.body === "string" &&
+              typeof entry.ts === "number" &&
+              typeof entry.read === "boolean",
+            ).slice(-MAX_PERSISTED_NOTIFICATIONS)
+          : [];
+        setNotifications((current) => {
+          const byId = new Map(restored.map((entry) => [entry.id, entry]));
+          for (const entry of current) byId.set(entry.id, entry);
+          return Array.from(byId.values())
+            .sort((a, b) => a.ts - b.ts)
+            .slice(-MAX_PERSISTED_NOTIFICATIONS);
+        });
+      } catch {
+        setNotifications([]);
+      }
+      hydratedNotificationsUserRef.current = username;
+    }).catch(() => {
+      if (!cancelled) hydratedNotificationsUserRef.current = username;
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [authUsername]);
+
+  useEffect(() => {
+    const username = authUsername?.trim().toLowerCase();
+    if (!username || hydratedNotificationsUserRef.current !== username) return;
+    const history = notifications.slice(-MAX_PERSISTED_NOTIFICATIONS);
+    AsyncStorage.setItem(`${NOTIFICATIONS_KEY_PREFIX}${username}`, JSON.stringify(history)).catch(() => {});
+  }, [authUsername, notifications]);
 
   const pendingMessagesRef = useRef<object[]>([]);
   const authRequiredTypes = new Set([
@@ -678,6 +733,9 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
 
         if (switched) setAccountSwitched(true);
         if (switched) {
+           // Stop the persistence effect from treating the account transition
+           // cleanup as a real change to the previous user's history.
+           hydratedNotificationsUserRef.current = null;
           setPlayerProfile(null);
            setMessages([]);
           setDmMessages({});
@@ -1237,6 +1295,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   }, [sendWs]);
 
   const logout = useCallback(() => {
+    hydratedNotificationsUserRef.current = null;
     setIsAuthenticated(false);
     setAuthUsername(null);
     authTokenRef.current = null;

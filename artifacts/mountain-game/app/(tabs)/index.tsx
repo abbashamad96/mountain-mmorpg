@@ -2129,7 +2129,7 @@ export default function GameScreen() {
                   name="bell"
                   size={16}
                   color={
-                    unreadCount > 0 ? Colors.game.gold : Colors.game.textDim
+                    unreadCount > 0 ? Colors.game.gold : Colors.game.goldLight
                   }
                 />
                 {unreadCount > 0 && (
@@ -2898,8 +2898,28 @@ const styles = StyleSheet.create({
     color: Colors.game.textMuted,
   },
 
-  charRight: { alignItems: "flex-end", gap: 5 },
-  notifBtn: { position: "relative", padding: 2 },
+  charRight: {
+    width: 100,
+    flexShrink: 0,
+    alignItems: "flex-end",
+    gap: 5,
+  },
+  notifBtn: {
+    position: "relative",
+    width: 34,
+    height: 34,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: Colors.game.surfaceAlt,
+    borderWidth: 1,
+    borderColor: Colors.game.gold + "66",
+    zIndex: 5,
+    shadowColor: Colors.game.gold,
+    shadowOpacity: 0.35,
+    shadowRadius: 5,
+    elevation: 3,
+  },
   notifBadge: {
     position: "absolute",
     top: -3,
