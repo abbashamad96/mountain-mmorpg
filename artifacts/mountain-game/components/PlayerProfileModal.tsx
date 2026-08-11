@@ -22,7 +22,7 @@ import type { ItemSlot } from "@/context/GameContext";
 const SLOT_ORDER: ItemSlot[] = ["Weapon", "Armor", "Helmet", "Boots", "Amulet", "Ring"];
 const TOOL_SLOTS = ["Pickaxe", "Axe", "Fishing Rod", "Herbalism Kit"];
 
-type Tab = "profile" | "gear" | "trade" | "dm";
+type Tab = "profile" | "gear" | "trade" | "history" | "dm";
 
 interface PlayerProfileModalProps {
   visible: boolean;
@@ -36,6 +36,7 @@ export function PlayerProfileModal({ visible, username, onClose }: PlayerProfile
     requestPlayerProfile, clearPlayerProfile,
     dmMessages, sendDm, authUsername, isAuthenticated,
     requestTrade, tradeError, clearTradeError, activeTrades,
+    tradeHistoryByUser, getTradeHistory,
     sendFriendRequest, friendError, clearFriendError, friends, friendRequests,
   } = useMultiplayer();
 
@@ -48,6 +49,7 @@ export function PlayerProfileModal({ visible, username, onClose }: PlayerProfile
   useEffect(() => {
     if (visible && username) {
       requestPlayerProfile(username);
+      getTradeHistory(username);
       setTab("profile");
       setDraft("");
       setTradeRequested(false);
@@ -114,6 +116,22 @@ export function PlayerProfileModal({ visible, username, onClose }: PlayerProfile
       (t.initiator === authUsername?.toLowerCase() && t.recipient === username?.toLowerCase()) ||
       (t.recipient === authUsername?.toLowerCase() && t.initiator === username?.toLowerCase())
   );
+  const tradeHistory = username
+    ? (tradeHistoryByUser[username.toLowerCase()] ?? [])
+    : [];
+
+  function tradeItemSummary(items: unknown[]): string {
+    if (!items.length) return "No items";
+    return items.map((entry: any) => {
+      const kind = entry?.kind ?? "item";
+      const item = entry?.item ?? entry;
+      if (kind === "material") return `×${entry.count ?? 0} ${entry.material?.rarity ?? ""} ${entry.material?.type ?? "Material"}`;
+      if (kind === "chest") return `T${item?.tier ?? 0} ${item?.rarity ?? ""} Chest`;
+      if (kind === "potion") return `${item?.rarity ?? ""} ${item?.type ?? ""} Potion`;
+      if (kind === "tool") return `${item?.rarity ?? ""} ${item?.type ?? "Tool"}`;
+      return `T${item?.tier ?? 0} ${item?.rarity ?? ""} ${item?.name ?? item?.slot ?? "Equipment"}`;
+    }).join(" · ");
+  }
 
   const rarityColor = (rarity: string) => {
     const r = rarity?.toLowerCase();
@@ -146,8 +164,8 @@ export function PlayerProfileModal({ visible, username, onClose }: PlayerProfile
 
             {/* ── Tab bar ───────────────────────────────────────────────── */}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabScroll} contentContainerStyle={styles.tabRow}>
-              {(["profile", "gear", "trade", "dm"] as Tab[]).map((t) => {
-                const labels: Record<Tab, string> = { profile: "👤 INFO", gear: "⚔️ GEAR", trade: "🔁 TRADE", dm: "💬 MSG" };
+              {(["profile", "gear", "trade", "history", "dm"] as Tab[]).map((t) => {
+                const labels: Record<Tab, string> = { profile: "👤 INFO", gear: "⚔️ GEAR", trade: "🔁 TRADE", history: "📜 HISTORY", dm: "💬 MSG" };
                 return (
                   <Pressable
                     key={t}
@@ -161,6 +179,11 @@ export function PlayerProfileModal({ visible, username, onClose }: PlayerProfile
                     {t === "dm" && conversation.length > 0 && (
                       <View style={styles.tabBadge}>
                         <Text style={styles.tabBadgeText}>{conversation.length}</Text>
+                      </View>
+                    )}
+                    {t === "history" && tradeHistory.length > 0 && (
+                      <View style={styles.tabBadge}>
+                        <Text style={styles.tabBadgeText}>{tradeHistory.length}</Text>
                       </View>
                     )}
                   </Pressable>
@@ -359,6 +382,41 @@ export function PlayerProfileModal({ visible, username, onClose }: PlayerProfile
                   </View>
                 )}
               </View>
+            )}
+
+            {/* ── Trade history tab ─────────────────────────────────────── */}
+            {tab === "history" && (
+              <ScrollView style={styles.profileScroll} showsVerticalScrollIndicator={false}>
+                <Text style={styles.sectionLabel}>TRADE HISTORY WITH {username?.toUpperCase()}</Text>
+                {tradeHistory.length === 0 ? (
+                  <View style={styles.centerBlock}>
+                    <Text style={styles.emptyText}>No completed trades with this player.</Text>
+                  </View>
+                ) : (
+                  <View style={styles.historyList}>
+                    {tradeHistory.map((trade) => {
+                      const mine = trade.initiator === authUsername?.toLowerCase()
+                        ? trade.initiatorOffer
+                        : trade.recipientOffer;
+                      const theirs = trade.initiator === authUsername?.toLowerCase()
+                        ? trade.recipientOffer
+                        : trade.initiatorOffer;
+                      return (
+                        <View key={trade.id} style={styles.historyCard}>
+                          <View style={styles.historyHeader}>
+                            <Text style={styles.historyStatus}>{trade.status.toUpperCase()}</Text>
+                            <Text style={styles.historyDate}>
+                              {new Date(trade.updatedAt).toLocaleDateString([], { month: "short", day: "numeric" })}
+                            </Text>
+                          </View>
+                          <Text style={styles.historyLine}>You gave: {tradeItemSummary(mine.items ?? [])}{mine.gold ? ` · ${mine.gold.toLocaleString()}G` : ""}</Text>
+                          <Text style={styles.historyLine}>You received: {tradeItemSummary(theirs.items ?? [])}{theirs.gold ? ` · ${theirs.gold.toLocaleString()}G` : ""}</Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
+              </ScrollView>
             )}
 
             {/* ── DM tab ────────────────────────────────────────────────── */}
@@ -570,6 +628,19 @@ const styles = StyleSheet.create({
   gearStat: { fontSize: 10, fontFamily: "Inter_400Regular", color: Colors.game.textMuted },
   toolIcon: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   toolIconText: { fontSize: 26 },
+  historyList: { gap: 8, paddingBottom: 16 },
+  historyCard: {
+    backgroundColor: Colors.game.surface,
+    borderRadius: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: Colors.game.gold + "33",
+    gap: 5,
+  },
+  historyHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  historyStatus: { fontSize: 10, fontFamily: "Inter_700Bold", color: Colors.game.green, letterSpacing: 1 },
+  historyDate: { fontSize: 10, fontFamily: "Inter_400Regular", color: Colors.game.textMuted },
+  historyLine: { fontSize: 11, fontFamily: "Inter_400Regular", color: Colors.game.textDim, lineHeight: 16 },
 
   // ── Trade tab ─────────────────────────────────────────────────────────────
   tradeWrap: { flex: 1 },

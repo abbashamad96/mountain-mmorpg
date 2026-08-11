@@ -14,6 +14,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import Colors from "@/constants/colors";
 import { FantasyButton } from "@/components/ui";
 import { useMultiplayer, Friend, FriendRequest } from "@/context/MultiplayerContext";
+import { PlayerProfileModal } from "@/components/PlayerProfileModal";
 
 interface FriendsModalProps {
   visible: boolean;
@@ -38,6 +39,7 @@ export function FriendsModal({ visible, onClose }: FriendsModalProps) {
   const [tab, setTab] = useState<"friends" | "requests">("friends");
   const [usernameInput, setUsernameInput] = useState("");
   const [requestSent, setRequestSent] = useState(false);
+  const [profileUsername, setProfileUsername] = useState<string | null>(null);
 
   useEffect(() => {
     if (visible) {
@@ -149,13 +151,13 @@ export function FriendsModal({ visible, onClose }: FriendsModalProps) {
                           <View style={styles.avatarCircle}>
                             <Text style={styles.avatarText}>{name.charAt(0).toUpperCase()}</Text>
                           </View>
-                          <View style={styles.friendInfo}>
+                          <Pressable style={styles.friendInfo} onPress={() => setProfileUsername(name)}>
                             <View style={styles.nameRow}>
                               <View style={[styles.presenceDot, { backgroundColor: onlineByUsername[name.toLowerCase()] ? Colors.game.green : Colors.game.textMuted }]} />
                               <Text style={styles.friendName}>{name}</Text>
                             </View>
                             <Text style={styles.friendStatus}>Ally</Text>
-                          </View>
+                          </Pressable>
                         </View>
                         <Pressable style={styles.removeBtn} onPress={() => removeFriend(item.id)}>
                           <Text style={styles.removeText}>Remove</Text>
@@ -190,13 +192,13 @@ export function FriendsModal({ visible, onClose }: FriendsModalProps) {
                           <View style={styles.avatarCircle}>
                             <Text style={styles.avatarText}>{other.charAt(0).toUpperCase()}</Text>
                           </View>
-                          <View style={styles.friendInfo}>
+                          <Pressable style={styles.friendInfo} onPress={() => setProfileUsername(other)}>
                             <View style={styles.nameRow}>
                               <View style={[styles.presenceDot, { backgroundColor: onlineByUsername[other.toLowerCase()] ? Colors.game.green : Colors.game.textMuted }]} />
                               <Text style={styles.friendName}>{other}</Text>
                             </View>
                             <Text style={styles.friendStatus}>{isIncoming ? "Incoming request" : "Pending"}</Text>
-                          </View>
+                          </Pressable>
                         </View>
                         {isIncoming ? (
                           <View style={styles.actionRow}>
@@ -224,6 +226,11 @@ export function FriendsModal({ visible, onClose }: FriendsModalProps) {
           </LinearGradient>
         </View>
       </Modal>
+      <PlayerProfileModal
+        visible={!!profileUsername}
+        username={profileUsername}
+        onClose={() => setProfileUsername(null)}
+      />
     </>
   );
 }

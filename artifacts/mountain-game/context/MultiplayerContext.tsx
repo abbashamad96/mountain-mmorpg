@@ -69,7 +69,7 @@ export type AhEvent =
 
 export interface NotificationEntry {
   id: string;
-  kind: AhEvent["kind"];
+  kind: AhEvent["kind"] | "trade_completed" | "friend_request" | "dm";
   title: string;
   body: string;
   ts: number;
@@ -195,6 +195,8 @@ interface MultiplayerContextType {
   confirmTrade: (tradeId: string) => void;
   cancelTrade: (tradeId: string) => void;
   refreshTrades: () => void;
+  tradeHistoryByUser: Record<string, Trade[]>;
+  getTradeHistory: (withUsername?: string) => void;
   friends: Friend[];
   friendRequests: Friend[];
   incomingFriendRequest: FriendRequest | null;
@@ -243,6 +245,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   const [dmMessages, setDmMessages] = useState<Record<string, DmMessage[]>>({});
   const [onlineByUsername, setOnlineByUsername] = useState<Record<string, boolean>>({});
   const [activeTrades, setActiveTrades] = useState<Trade[]>([]);
+  const [tradeHistoryByUser, setTradeHistoryByUser] = useState<Record<string, Trade[]>>({});
   const [incomingTradeRequest, setIncomingTradeRequest] = useState<IncomingTradeRequest | null>(null);
   const [tradeError, setTradeError] = useState<string | null>(null);
 
@@ -303,7 +306,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   const pendingMessagesRef = useRef<object[]>([]);
   const authRequiredTypes = new Set([
     "chat", "dm", "get_player_profile", "trade_request", "trade_respond",
-    "trade_update_offer", "trade_confirm", "trade_cancel", "trade_list",
+    "trade_update_offer", "trade_confirm", "trade_cancel", "trade_list", "trade_get_history",
     "friend_request", "friend_respond", "friend_remove", "friend_list",
     "save_state",
   ]);
@@ -667,6 +670,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
            setMessages([]);
           setDmMessages({});
           setActiveTrades([]);
+           setTradeHistoryByUser({});
           setIncomingTradeRequest(null);
           setTradeError(null);
           setFriends([]);
@@ -767,7 +771,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         if (!dm.echo) {
           setNotifications((prev) => [...prev, {
             id: `dm-${dm.id}`,
-            kind: "bo_sold" as const,
+            kind: "dm" as const,
             title: `Message from ${dm.fromName}`,
             body: dm.text,
             ts: dm.ts,
@@ -821,6 +825,12 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
             ? { trade: pendingIncoming, fromUsername: pendingIncoming.initiator }
             : null,
         );
+      } else if (msg.type === "trade_history") {
+        const historyKey = String(msg.withUsername ?? "__all__").toLowerCase();
+        setTradeHistoryByUser((prev) => ({
+          ...prev,
+          [historyKey]: (msg.trades ?? []) as Trade[],
+        }));
       } else if (msg.type === "trade_request_received") {
         const incoming: IncomingTradeRequest = { trade: msg.trade as Trade, fromUsername: msg.fromUsername };
         setIncomingTradeRequest(incoming);
@@ -832,6 +842,33 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
       } else if (msg.type === "trade_completed") {
         const completedTrade = msg.trade as Trade;
         setActiveTrades((prev) => prev.filter((t) => t.id !== completedTrade.id));
+        const me = nameRef.current.toLowerCase();
+        const partner = completedTrade.initiator === me ? completedTrade.recipient : completedTrade.initiator;
+        setTradeHistoryByUser((prev) => ({
+          ...prev,
+          [partner]: [
+            completedTrade,
+            ...(prev[partner] ?? []).filter((trade) => trade.id !== completedTrade.id),
+          ].sort((a, b) => b.updatedAt - a.updatedAt),
+        }));
+        setNotifications((prev) => {
+          const notificationId = `trade-${completedTrade.id}`;
+          if (prev.some((notification) => notification.id === notificationId)) return prev;
+          const receivedOffer = completedTrade.initiator === me
+            ? completedTrade.recipientOffer
+            : completedTrade.initiatorOffer;
+          const receivedItems = receivedOffer.items?.length ?? 0;
+          const receivedGold = Number(receivedOffer.gold ?? 0);
+          return [...prev, {
+            id: notificationId,
+            kind: "trade_completed" as const,
+            title: "Trade Completed",
+            body: `Trade with ${partner} completed${receivedItems ? ` · received ${receivedItems} item${receivedItems === 1 ? "" : "s"}` : ""}${receivedGold ? ` · received ${receivedGold.toLocaleString()}G` : ""}`,
+            ts: completedTrade.updatedAt ?? Date.now(),
+            read: false,
+            partnerUsername: partner,
+          }];
+        });
         const removeOffer = msg.removeOffer as { items?: any[]; gold?: number } | undefined;
         const receiveOffer = msg.receiveOffer as { items?: any[]; gold?: number } | undefined;
         const applyOffer = (offer: { items?: any[]; gold?: number } | undefined, removing: boolean) => {
@@ -922,7 +959,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           return [...prev, req.friend];
         });
         setNotifications((prev) => [...prev, {
-          id: `friend-req-${req.friend.id}-${Date.now()}`, kind: "bo_sold" as const,
+          id: `friend-req-${req.friend.id}-${Date.now()}`, kind: "friend_request" as const,
           title: "Friend Request",
           body: `${req.fromUsername} sent you a friend request!`,
           ts: Date.now(), read: false,
@@ -1055,6 +1092,13 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   const confirmTrade = useCallback((tradeId: string) => sendWs({ type: "trade_confirm", tradeId }), [sendWs]);
   const cancelTrade = useCallback((tradeId: string) => sendWs({ type: "trade_cancel", tradeId }), [sendWs]);
   const refreshTrades = useCallback(() => sendWs({ type: "trade_list" }), [sendWs]);
+  const getTradeHistory = useCallback((withUsername?: string) => {
+    const normalized = withUsername?.trim().toLowerCase();
+    sendWs({
+      type: "trade_get_history",
+      ...(normalized ? { withUsername: normalized } : {}),
+    });
+  }, [sendWs]);
 
   const sendFriendRequest = useCallback((toUsername: string) => sendWs({ type: "friend_request", to: toUsername }), [sendWs]);
   const respondFriendRequest = useCallback((friendId: number, accept: boolean) => sendWs({ type: "friend_respond", friendId, accept }), [sendWs]);
@@ -1117,6 +1161,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     setFriendRequests([]);
     setIncomingFriendRequest(null);
     setFriendError(null);
+    setTradeHistoryByUser({});
   }, [game]);
 
   const saveGameState = useCallback((state: unknown) => {
@@ -1183,7 +1228,8 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
        dmMessages, onlineByUsername, sendDm, markDmRead,
       activeTrades, incomingTradeRequest, clearIncomingTradeRequest,
       tradeError, clearTradeError,
-      requestTrade, respondTrade, updateTradeOffer, confirmTrade, cancelTrade, refreshTrades,
+       requestTrade, respondTrade, updateTradeOffer, confirmTrade, cancelTrade, refreshTrades,
+       tradeHistoryByUser, getTradeHistory,
       friends, friendRequests, incomingFriendRequest,
       friendError, clearFriendError,
       sendFriendRequest, respondFriendRequest, removeFriend, refreshFriends,

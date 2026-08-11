@@ -15,6 +15,7 @@ import Colors from "@/constants/colors";
 import { FantasyButton } from "@/components/ui";
 import { useMultiplayer, Trade, TradeOffer } from "@/context/MultiplayerContext";
 import { useGame, MaterialEntry } from "@/context/GameContext";
+import { TradeEntryCard } from "./TradeEntryCard";
 
 interface TradeModalProps {
   visible: boolean;
@@ -303,10 +304,7 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
                       <Text style={styles.emptyOfferText}>Nothing offered yet</Text>
                     )}
                     {((theirOffer.items ?? []) as any[]).map((item: any, idx: number) => (
-                      <View key={offerEntryKey(item) || idx} style={styles.offerItem}>
-                        <Text style={styles.offerItemName} numberOfLines={1}>{entryName(item)}</Text>
-                        <Text style={styles.offerItemRarity}>{entryRarity(item)}</Text>
-                      </View>
+                      <TradeEntryCard key={offerEntryKey(item) || idx} entry={item} compact />
                     ))}
                     {theirConfirmed && (
                       <View style={styles.confirmedBadge}>
@@ -339,8 +337,9 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
                             style={styles.myOfferItem}
                             onPress={() => handleRemoveItem(item)}
                           >
-                            <Text style={styles.offerItemName} numberOfLines={1}>{entryName(item)}</Text>
-                            <Text style={styles.offerItemRarity}>{entryRarity(item)}</Text>
+                            <View style={styles.myOfferCardContent}>
+                              <TradeEntryCard entry={item} compact />
+                            </View>
                             <Text style={styles.removeItemText}>✕</Text>
                           </Pressable>
                         ))}
@@ -415,8 +414,12 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
                           disabled={alreadyOffered}
                           onPress={() => handleAddInventoryEntry(entry)}
                         >
-                          <Text style={styles.bagItemName} numberOfLines={2}>{entryName({ kind: entry.kind, ...(entry.kind === "material" ? value : { item: value }) })}</Text>
-                          <Text style={styles.bagItemRarity}>{entry.kind === "material" ? `Available ×${value.count}` : value.rarity ?? entry.kind}</Text>
+                          <TradeEntryCard
+                            entry={entry.kind === "material"
+                              ? { kind: "material", material: value.material, count: value.count }
+                              : { kind: entry.kind, item: value }}
+                            compact
+                          />
                           <Text style={styles.addItemText}>{alreadyOffered ? "Added" : "+ Add"}</Text>
                         </Pressable>
                       );
@@ -579,6 +582,7 @@ const styles = StyleSheet.create({
   },
   myItemsList: { gap: 6 },
   myOfferItem: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: Colors.game.background, borderRadius: 8, padding: 8 },
+  myOfferCardContent: { flex: 1, minWidth: 0 },
   removeItemText: { fontSize: 12, color: Colors.game.red, fontFamily: "Inter_600SemiBold" },
   bagGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
   bagItem: {

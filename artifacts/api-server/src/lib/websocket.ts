@@ -752,6 +752,16 @@ async function dbGetTradeHistory(user1: string, user2: string): Promise<ServerTr
     .slice(0, 20);
 }
 
+async function dbGetTradeHistoryForUser(username: string): Promise<ServerTrade[]> {
+  const rows = await db.select().from(tradesTable).where(
+    or(eq(tradesTable.initiator, username), eq(tradesTable.recipient, username)),
+  );
+  return (rows as unknown as ServerTrade[])
+    .filter((r) => r.status === "completed" || r.status === "cancelled" || r.status === "rejected")
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, 50);
+}
+
 // ─── Friends DB helpers ──────────────────────────────────────────────────────────────────
 
 interface FriendRow {
@@ -1884,9 +1894,10 @@ async function handleMessage(player: Player, raw: string) {
   } else if (msg.type === "trade_get_history") {
     if (!player.username) return;
     const withUser = String(msg.withUsername || "").trim().toLowerCase();
-    if (!withUser) return;
-    const history = await dbGetTradeHistory(player.username.toLowerCase(), withUser);
-    send(player.ws, { type: "trade_history", trades: history, withUsername: withUser });
+    const history = withUser
+      ? await dbGetTradeHistory(player.username.toLowerCase(), withUser)
+      : await dbGetTradeHistoryForUser(player.username.toLowerCase());
+    send(player.ws, { type: "trade_history", trades: history, withUsername: withUser || null });
 
   // ── friend_request ────────────────────────────────────────────────────────────
   } else if (msg.type === "friend_request") {

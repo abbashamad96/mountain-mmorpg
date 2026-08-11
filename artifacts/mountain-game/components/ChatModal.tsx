@@ -1,6 +1,6 @@
 import { Feather, Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   FlatList,
   KeyboardAvoidingView,
@@ -19,6 +19,7 @@ import { ChatMessage, useMultiplayer } from "@/context/MultiplayerContext";
 import { PlayerProfileModal } from "@/components/PlayerProfileModal";
 import { FriendsModal } from "@/components/FriendsModal";
 import { TradeModal } from "@/components/TradeModal";
+import { TradeEntryCard } from "@/components/TradeEntryCard";
 
 function MessageBubble({ msg, isOwn, onPressPlayer }: { msg: ChatMessage; isOwn: boolean; onPressPlayer: (username: string) => void }) {
   const time = new Date(msg.ts).toLocaleTimeString([], {
@@ -80,15 +81,16 @@ interface ChatModalProps {
 
 export function ChatModal({ visible, onClose }: ChatModalProps) {
   const {
-    status, yourId, playerName, messages, sendChat,
+    status, yourId, playerName, authUsername, messages, sendChat,
     dmMessages, notifications, unreadDmCount, sendDm, markDmRead, onlineByUsername,
     friends, friendRequests, activeTrades, incomingTradeRequest,
+    tradeHistoryByUser, getTradeHistory,
   } = useMultiplayer();
   const insets = useSafeAreaInsets();
   const bottomPad = Platform.OS === "web" ? 12 : insets.bottom;
 
   const [draft, setDraft] = React.useState("");
-  const [section, setSection] = useState<"public" | "private" | "friends" | "trades">("public");
+  const [section, setSection] = useState<"public" | "private" | "friends" | "trades" | "history">("public");
   const [privatePartner, setPrivatePartner] = useState<string | null>(null);
   const [privatePartnerInput, setPrivatePartnerInput] = useState("");
   const [privateDraft, setPrivateDraft] = useState("");
@@ -111,6 +113,11 @@ export function ChatModal({ visible, onClose }: ChatModalProps) {
   const privateMessages = privatePartner
     ? (dmMessages[privatePartner.toLowerCase()] ?? [])
     : [];
+  const tradeHistory = tradeHistoryByUser.__all__ ?? [];
+
+  useEffect(() => {
+    if (visible && section === "history") getTradeHistory();
+  }, [visible, section, getTradeHistory]);
 
   const handleSend = useCallback(() => {
     const text = draft.trim();
@@ -218,6 +225,18 @@ export function ChatModal({ visible, onClose }: ChatModalProps) {
             {(incomingTradeRequest || activeTrades.length > 0) && (
               <View style={styles.sectionBadge}>
                 <Text style={styles.sectionBadgeText}>{activeTrades.length + (incomingTradeRequest ? 1 : 0)}</Text>
+              </View>
+            )}
+          </Pressable>
+          <Pressable
+            style={[styles.sectionTab, section === "history" && styles.sectionTabActive]}
+            onPress={() => setSection("history")}
+          >
+            <Feather name="book-open" size={14} color={section === "history" ? Colors.game.gold : Colors.game.textMuted} />
+            <Text style={[styles.sectionTabText, section === "history" && styles.sectionTabTextActive]}>HISTORY</Text>
+            {tradeHistory.length > 0 && (
+              <View style={styles.sectionBadge}>
+                <Text style={styles.sectionBadgeText}>{tradeHistory.length}</Text>
               </View>
             )}
           </Pressable>
@@ -429,6 +448,62 @@ export function ChatModal({ visible, onClose }: ChatModalProps) {
               onPress={() => setShowTradeModal(true)}
             />
             <Text style={styles.friendsHint}>Trade changes automatically reset both confirmations.</Text>
+          </View>
+        )}
+
+        {section === "history" && (
+          <View style={styles.historySection}>
+            <Feather name="book-open" size={34} color={Colors.game.gold} />
+            <Text style={styles.sectionTitle}>TRADE HISTORY</Text>
+            <Text style={styles.sectionHint}>A record of completed, cancelled, and declined trades across the mountain.</Text>
+            {tradeHistory.length === 0 ? (
+              <View style={styles.emptyWrap}>
+                <Text style={styles.emptyText}>No trade history yet.</Text>
+              </View>
+            ) : (
+              <FlatList
+                data={tradeHistory}
+                keyExtractor={(trade) => trade.id}
+                contentContainerStyle={styles.historyList}
+                showsVerticalScrollIndicator={false}
+                renderItem={({ item: trade }) => {
+                  const me = (authUsername ?? "").toLowerCase();
+                  const mine = trade.initiator === me ? trade.initiatorOffer : trade.recipientOffer;
+                  const theirs = trade.initiator === me ? trade.recipientOffer : trade.initiatorOffer;
+                  const partner = trade.initiator === me ? trade.recipient : trade.initiator;
+                  return (
+                    <View style={styles.historyCard}>
+                      <View style={styles.historyCardHeader}>
+                        <Text style={styles.historyPartner}>{partner}</Text>
+                        <Text style={[styles.historyStatus, trade.status === "completed" && styles.historyStatusDone]}>
+                          {trade.status.toUpperCase()}
+                        </Text>
+                      </View>
+                      <Text style={styles.historyDate}>
+                        {new Date(trade.updatedAt).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}
+                      </Text>
+                      <View style={styles.historyOffers}>
+                        <View style={styles.historyOfferColumn}>
+                          <Text style={styles.historyOfferLabel}>YOU GAVE</Text>
+                          {mine.items?.length ? mine.items.map((entry: any, index: number) => (
+                            <TradeEntryCard key={`${trade.id}-mine-${index}`} entry={entry} compact />
+                          )) : <Text style={styles.historyEmptyLine}>No items</Text>}
+                          {!!mine.gold && <Text style={styles.historyGold}>💰 {mine.gold.toLocaleString()}G</Text>}
+                        </View>
+                        <Feather name="arrow-right" size={16} color={Colors.game.gold} />
+                        <View style={styles.historyOfferColumn}>
+                          <Text style={styles.historyOfferLabel}>YOU RECEIVED</Text>
+                          {theirs.items?.length ? theirs.items.map((entry: any, index: number) => (
+                            <TradeEntryCard key={`${trade.id}-theirs-${index}`} entry={entry} compact />
+                          )) : <Text style={styles.historyEmptyLine}>No items</Text>}
+                          {!!theirs.gold && <Text style={styles.historyGold}>💰 {theirs.gold.toLocaleString()}G</Text>}
+                        </View>
+                      </View>
+                    </View>
+                  );
+                }}
+              />
+            )}
           </View>
         )}
       </LinearGradient>
@@ -757,6 +832,30 @@ const styles = StyleSheet.create({
     borderTopColor: Colors.game.border,
   },
   friendsSection: { flex: 1, alignItems: "center", padding: 22, gap: 12 },
+  historySection: { flex: 1, padding: 18, gap: 10 },
+  historyList: { paddingTop: 8, paddingBottom: 20, gap: 10 },
+  historyCard: {
+    backgroundColor: Colors.game.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.game.gold + "33",
+    padding: 10,
+    gap: 6,
+  },
+  historyCardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  historyPartner: { fontSize: 13, fontFamily: "Inter_700Bold", color: Colors.game.gold },
+  historyStatus: { fontSize: 9, fontFamily: "Inter_700Bold", letterSpacing: 1, color: Colors.game.textMuted },
+  historyStatusDone: { color: Colors.game.green },
+  historyDate: { fontSize: 10, fontFamily: "Inter_400Regular", color: Colors.game.textMuted },
+  historyOffers: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  historyOfferColumn: { flex: 1, minWidth: 0, gap: 5 },
+  historyOfferLabel: { fontSize: 9, fontFamily: "Inter_700Bold", letterSpacing: 1, color: Colors.game.textDim },
+  historyEmptyLine: { fontSize: 10, fontFamily: "Inter_400Regular", color: Colors.game.textMuted },
+  historyGold: { fontSize: 10, fontFamily: "Inter_700Bold", color: Colors.game.gold },
   friendsSummary: {
     width: "100%",
     flexDirection: "row",

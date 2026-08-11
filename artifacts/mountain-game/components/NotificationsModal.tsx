@@ -42,6 +42,12 @@ function NotificationRow({
         return { name: "package" as const, color: Colors.game.blue };
       case "bo_cancelled":
         return { name: "rotate-ccw" as const, color: Colors.game.textMuted };
+      case "trade_completed":
+        return { name: "repeat" as const, color: Colors.game.green };
+      case "friend_request":
+        return { name: "user-plus" as const, color: Colors.game.gold };
+      case "dm":
+        return { name: "message-circle" as const, color: Colors.game.blue };
     }
   })();
 
