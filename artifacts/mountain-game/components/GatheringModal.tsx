@@ -128,7 +128,10 @@ export function GatheringModal({
   };
 
   const handleSweep = () => {
-    if (!material || doneRef.current || attemptsRef.current <= 0 || sweepCharges <= 0) return;
+    // Sweep is only useful when it can skip at least two remaining nodes.
+    // Keep the guard here as well as on the button in case a tap arrives
+    // during the same render in which the final node becomes available.
+    if (!material || doneRef.current || attemptsRef.current <= 1 || sweepCharges <= 0) return;
     onSweep?.();
     const remaining = attemptsRef.current;
     while (attemptsRef.current > 0) {
@@ -260,7 +263,7 @@ export function GatheringModal({
                 variant="amethyst"
                 size="md"
                 onPress={handleSweep}
-                disabled={sweepCharges <= 0}
+                disabled={sweepCharges <= 0 || attemptsRef.current <= 1 || cooldown}
                 style={styles.sweepBtn}
               />
             </View>
