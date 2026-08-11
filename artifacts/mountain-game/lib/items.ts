@@ -266,15 +266,21 @@ export const CHEST_RARITY_ICONS: Record<ItemRarity, string> = {
   Elite: "📦", Legendary: "📦", Superior: "📦", Cosmic: "📦",
 };
 
-// Chest opening odds. The tool roll happens first; the remaining 99% uses the
-// category weights below. Keeping these values here lets the odds UI and the
-// actual chest-opening logic share one source of truth.
+// Shared loot category odds. Tools are rolled first; the other categories are
+// weighted within the remaining 99% so their overall rates stay exact.
+export const LOOT_CATEGORY_CHANCES = {
+  potion: 3,
+  energyStone: 3,
+  tool: 1,
+  equipment: 93,
+} as const;
+
 export const CHEST_TOOL_CHANCE = 1;
 export const CHEST_COLLECTABLE_CHANCE = 5;
 export const CHEST_CATEGORY_WEIGHTS = {
-  potion: 5,
-  energyStone: 5,
-  equipment: 90,
+  potion: LOOT_CATEGORY_CHANCES.potion,
+  energyStone: LOOT_CATEGORY_CHANCES.energyStone,
+  equipment: LOOT_CATEGORY_CHANCES.equipment,
 } as const;
 
 // ─── Potion Effect Tables ─────────────────────────────────────────────────
@@ -533,16 +539,22 @@ export function openChest(chest: ItemChest): ChestDrop {
     const slot       = ITEM_SLOTS[Math.floor(Math.random() * ITEM_SLOTS.length)];
     return generateItem(slot, itemRarity, itemTier, quality);
   }
-  // Common–Legendary chests: 5% potion, 5% energy stone, 90% equipment
-  // Tools are handled separately by ChestOpenModal (1% chance)
-  const roll = Math.random() * 100;
+  // Common–Legendary chests: exact overall rates are 3% potion,
+  // 3% energy stone, 1% tool (rolled by ChestOpenModal), and 93% equipment.
+  // This function is called only after the separate 1% tool roll, so use the
+  // non-tool weights directly rather than renormalizing them to 100.
+  const roll = Math.random() * (
+    CHEST_CATEGORY_WEIGHTS.potion
+    + CHEST_CATEGORY_WEIGHTS.energyStone
+    + CHEST_CATEGORY_WEIGHTS.equipment
+  );
   if (roll < CHEST_CATEGORY_WEIGHTS.potion) {
     return rollPotionDrop(chest.rarity, chest.tier);
   }
   if (roll < CHEST_CATEGORY_WEIGHTS.potion + CHEST_CATEGORY_WEIGHTS.energyStone) {
     return rollEnergyStoneDrop(chest.rarity, chest.tier);
   }
-  // 90% equipment
+  // 93% equipment
   const itemRarity = rollItemRarityFromMonster(chest.rarity, chest.tier);
   const itemTier   = rollItemTier(chest.tier);
   const quality    = rollItemQuality();

@@ -15,6 +15,7 @@ import { SALVAGE_NPC_PRICES, SALVAGE_XP_REWARDS, rollSalvageYield } from "@/lib/
 import { SalvageResultView } from "./SalvageResultView";
 import {
   ChestDrop,
+  CHEST_TOOL_CHANCE,
   formatChestName,
   formatItemName,
   formatPotionName,
@@ -89,7 +90,7 @@ export function ChestOpenModal({ chest, onClaim, onClose, onSellRevealedOnAh, pl
 
   function handleOpen() {
     let drop: FullChestDrop;
-    if (Math.random() < 0.01) {
+    if (Math.random() < CHEST_TOOL_CHANCE / 100) {
       drop = rollToolDrop(chest.rarity, chest.tier);
     } else {
       drop = openChest(chest);

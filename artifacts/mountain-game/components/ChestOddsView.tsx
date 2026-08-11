@@ -4,9 +4,9 @@ import { Ionicons } from "@expo/vector-icons";
 import Colors from "@/constants/colors";
 import { MAPS, RARITIES } from "@/context/GameContext";
 import {
-  CHEST_CATEGORY_WEIGHTS,
   CHEST_COLLECTABLE_CHANCE,
   CHEST_TOOL_CHANCE,
+  LOOT_CATEGORY_CHANCES,
   getItemRarityDropPercentages,
   ITEM_RARITY_COLORS,
   ItemRarity,
@@ -160,13 +160,13 @@ export function ChestOddsView() {
           const isGuaranteedEquipment = group.rarities.includes("Superior");
           const equipment = isGuaranteedEquipment
             ? 100 - CHEST_TOOL_CHANCE
-            : ((100 - CHEST_TOOL_CHANCE) * CHEST_CATEGORY_WEIGHTS.equipment) / 100;
+            : LOOT_CATEGORY_CHANCES.equipment;
           const potion = isGuaranteedEquipment
             ? 0
-            : ((100 - CHEST_TOOL_CHANCE) * CHEST_CATEGORY_WEIGHTS.potion) / 100;
+            : LOOT_CATEGORY_CHANCES.potion;
           const energyStone = isGuaranteedEquipment
             ? 0
-            : ((100 - CHEST_TOOL_CHANCE) * CHEST_CATEGORY_WEIGHTS.energyStone) / 100;
+            : LOOT_CATEGORY_CHANCES.energyStone;
 
           return (
             <View key={group.label} style={styles.lootGroup}>

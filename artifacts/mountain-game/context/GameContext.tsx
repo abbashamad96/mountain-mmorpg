@@ -1059,6 +1059,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       let c = { ...prev.character, materials, craftingSkill: newSkill };
       if (result.kind === "equipment" && result.item)   c = { ...c, itemBag: [...c.itemBag, result.item] };
       if (result.kind === "potion"    && result.potion) c = { ...c, potionBag: [...c.potionBag, result.potion] };
+      if (result.kind === "energyStone" && result.potion) c = { ...c, potionBag: [...c.potionBag, result.potion] };
       if (result.kind === "tool"      && result.tool)   c = { ...c, toolBag: [...c.toolBag, result.tool] };
       return { ...prev, character: c };
     });
@@ -1220,6 +1221,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       for (const r of results) {
         if (r.kind === "equipment" && r.item)   c = { ...c, itemBag:   [...c.itemBag,   r.item]   };
         if (r.kind === "potion"    && r.potion) c = { ...c, potionBag: [...c.potionBag, r.potion] };
+        if (r.kind === "energyStone" && r.potion) c = { ...c, potionBag: [...c.potionBag, r.potion] };
         if (r.kind === "tool"      && r.tool)   c = { ...c, toolBag:   [...c.toolBag,   r.tool]   };
       }
       const next = { ...prev, character: c };

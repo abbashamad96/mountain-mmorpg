@@ -1,6 +1,7 @@
 import {
   ItemRarity, ItemTier, ItemQuality, ITEM_QUALITIES, ITEM_SLOTS,
-  GameItem, Potion, generateItem, generatePotion, rollPotionType,
+  GameItem, Potion, generateItem, generatePotion, rollEnergyStoneDrop, rollPotionType,
+  LOOT_CATEGORY_CHANCES,
 } from "./items";
 import { GatheringTool, TOOL_TYPES, generateTool } from "./tools";
 
@@ -11,7 +12,7 @@ export interface CraftingSkill {
   xp: number;
 }
 
-export type CraftResultKind = "equipment" | "potion" | "tool";
+export type CraftResultKind = "equipment" | "potion" | "energyStone" | "tool";
 
 export interface CraftResult {
   kind: CraftResultKind;
@@ -132,13 +133,19 @@ export function rollCraftQuality(level: number): ItemQuality {
   return rollFromWeights(ITEM_QUALITIES, [basic, good, excellent]);
 }
 
-// Common–Legendary: 74% equipment, 25% potion, 1% tool
-// Superior/Cosmic:  99% equipment, 1% tool (no potions)
+// Common–Legendary: 93% equipment, 3% potion, 3% energy stone, 1% tool
+// Superior/Cosmic:  99% equipment, 1% tool (no potions or energy stones)
 export function rollCraftResultKind(rarity: ItemRarity): CraftResultKind {
   const isSuperiorCosmic = rarity === "Superior" || rarity === "Cosmic";
   const r = Math.random() * 100;
-  if (r < 1) return "tool";
-  if (!isSuperiorCosmic && r < 26) return "potion";
+  if (r < LOOT_CATEGORY_CHANCES.tool) return "tool";
+  if (!isSuperiorCosmic && r < LOOT_CATEGORY_CHANCES.tool + LOOT_CATEGORY_CHANCES.potion) return "potion";
+  if (
+    !isSuperiorCosmic
+    && r < LOOT_CATEGORY_CHANCES.tool + LOOT_CATEGORY_CHANCES.potion + LOOT_CATEGORY_CHANCES.energyStone
+  ) {
+    return "energyStone";
+  }
   return "equipment";
 }
 
@@ -188,6 +195,10 @@ export function rollCraftResult(
         : "Legendary";
     const type = rollPotionType();
     return { kind, potion: generatePotion(type, potionRarity, tier) };
+  }
+
+  if (kind === "energyStone") {
+    return { kind, potion: rollEnergyStoneDrop(rarity, tier) };
   }
 
   const toolType = TOOL_TYPES[Math.floor(Math.random() * TOOL_TYPES.length)];

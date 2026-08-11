@@ -80,7 +80,8 @@ interface ChatModalProps {
 export function ChatModal({ visible, onClose }: ChatModalProps) {
   const {
     status, yourId, playerName, messages, sendChat,
-    dmMessages, sendDm, friends, friendRequests, activeTrades, incomingTradeRequest,
+    dmMessages, notifications, unreadDmCount, sendDm, markDmRead, onlineByUsername,
+    friends, friendRequests, activeTrades, incomingTradeRequest,
   } = useMultiplayer();
   const insets = useSafeAreaInsets();
   const bottomPad = Platform.OS === "web" ? 12 : insets.bottom;
@@ -100,6 +101,9 @@ export function ChatModal({ visible, onClose }: ChatModalProps) {
       username,
       last: conversation[conversation.length - 1],
       count: conversation.length,
+      unread: notifications.filter((notification) =>
+        !notification.read && notification.partnerUsername === username.toLowerCase()
+      ).length,
     }))
     .sort((a, b) => (b.last?.ts ?? 0) - (a.last?.ts ?? 0));
   const privateMessages = privatePartner
@@ -117,8 +121,9 @@ export function ChatModal({ visible, onClose }: ChatModalProps) {
     const username = privatePartnerInput.trim().toLowerCase();
     if (!username) return;
     setPrivatePartner(username);
+    markDmRead(username);
     setPrivatePartnerInput("");
-  }, [privatePartnerInput]);
+  }, [privatePartnerInput, markDmRead]);
 
   const handleSendPrivate = useCallback(() => {
     const text = privateDraft.trim();
@@ -184,9 +189,9 @@ export function ChatModal({ visible, onClose }: ChatModalProps) {
           >
             <Feather name="lock" size={14} color={section === "private" ? Colors.game.gold : Colors.game.textMuted} />
             <Text style={[styles.sectionTabText, section === "private" && styles.sectionTabTextActive]}>PRIVATE</Text>
-            {privateThreads.length > 0 && (
+            {unreadDmCount > 0 && (
               <View style={styles.sectionBadge}>
-                <Text style={styles.sectionBadgeText}>{privateThreads.length}</Text>
+                <Text style={styles.sectionBadgeText}>{unreadDmCount}</Text>
               </View>
             )}
           </Pressable>
@@ -294,16 +299,22 @@ export function ChatModal({ visible, onClose }: ChatModalProps) {
                   <Pressable
                     key={thread.username}
                     style={[styles.privateThread, privatePartner === thread.username && styles.privateThreadActive]}
-                    onPress={() => setPrivatePartner(thread.username)}
+                    onPress={() => {
+                      setPrivatePartner(thread.username);
+                      markDmRead(thread.username);
+                    }}
                   >
                     <View style={styles.threadAvatar}>
                       <Text style={styles.avatarText}>{thread.username.charAt(0).toUpperCase()}</Text>
                     </View>
                     <View style={styles.threadInfo}>
-                      <Text style={styles.threadName}>{thread.username}</Text>
+                      <View style={styles.threadNameRow}>
+                        <View style={[styles.presenceDot, { backgroundColor: onlineByUsername[thread.username] ? Colors.game.green : Colors.game.textMuted }]} />
+                        <Text style={styles.threadName}>{thread.username}</Text>
+                      </View>
                       <Text style={styles.threadPreview} numberOfLines={1}>{thread.last?.text}</Text>
                     </View>
-                    <Text style={styles.threadCount}>{thread.count}</Text>
+                    {thread.unread > 0 && <Text style={styles.threadCount}>{thread.unread}</Text>}
                   </Pressable>
                 ))
               )}
@@ -314,7 +325,10 @@ export function ChatModal({ visible, onClose }: ChatModalProps) {
                   <View style={styles.threadAvatar}>
                     <Text style={styles.avatarText}>{privatePartner.charAt(0).toUpperCase()}</Text>
                   </View>
-                  <Text style={styles.conversationName}>{privatePartner}</Text>
+                  <View style={styles.threadNameRow}>
+                    <View style={[styles.presenceDot, { backgroundColor: onlineByUsername[privatePartner] ? Colors.game.green : Colors.game.textMuted }]} />
+                    <Text style={styles.conversationName}>{privatePartner}</Text>
+                  </View>
                   <Feather name="user" size={14} color={Colors.game.gold} />
                 </Pressable>
                 <FlatList
@@ -657,6 +671,8 @@ const styles = StyleSheet.create({
     borderColor: Colors.game.gold + "55",
   },
   threadInfo: { flex: 1, minWidth: 0, gap: 2 },
+  threadNameRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+  presenceDot: { width: 7, height: 7, borderRadius: 4 },
   threadName: { fontSize: 12, fontFamily: "Inter_700Bold", color: Colors.game.text },
   threadPreview: { fontSize: 11, fontFamily: "Inter_400Regular", color: Colors.game.textMuted },
   threadCount: { fontSize: 10, fontFamily: "Inter_700Bold", color: Colors.game.gold },

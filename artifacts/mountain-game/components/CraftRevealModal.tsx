@@ -167,7 +167,7 @@ export function CraftRevealModal({
   };
 
   const item   = current.kind === "equipment" ? current.item   : undefined;
-  const potion = current.kind === "potion"    ? current.potion : undefined;
+  const potion = current.kind === "potion" || current.kind === "energyStone" ? current.potion : undefined;
   const tool   = current.kind === "tool"      ? current.tool   : undefined;
   const rc = item
     ? (ITEM_RARITY_COLORS as Record<string, string>)[item.rarity] ?? "#9CA3AF"
@@ -206,7 +206,13 @@ export function CraftRevealModal({
           >
             {/* ── Item reveal ── */}
             <Text style={[ss.kindLabel, { color: rc }]}>
-              {current.kind === "equipment" ? "⚔ EQUIPMENT" : current.kind === "potion" ? "⚗ POTION" : "🔨 TOOL"}
+              {current.kind === "equipment"
+                ? "⚔ EQUIPMENT"
+                : current.kind === "potion"
+                  ? "⚗ POTION"
+                  : current.kind === "energyStone"
+                    ? "🔋 ENERGY STONE"
+                    : "🔨 TOOL"}
             </Text>
 
             {item   && renderEquipment(item)}

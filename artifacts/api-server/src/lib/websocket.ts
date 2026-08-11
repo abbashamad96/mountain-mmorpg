@@ -880,8 +880,19 @@ async function handleMessage(player: Player, raw: string) {
       for (const d of pending) {
         send(ws, { type: d.deliveryType, ...d.payload });
       }
+      const loginFriends = await dbGetFriends(uname);
+      const loginRequests = await dbGetFriendRequests(uname);
+      send(ws, {
+        type: "friend_list",
+        friends: loginFriends.map((friend) => ({ ...friend, online: !!getOnlineUser(friend.user1 === uname ? friend.user2 : friend.user1) })),
+        requests: loginRequests.map((friend) => ({ ...friend, online: !!getOnlineUser(friend.user1 === uname ? friend.user2 : friend.user1) })),
+      });
       const loginActiveTrades = await dbGetActiveTradesForUser(uname);
-      if (loginActiveTrades.length > 0) send(ws, { type: "trade_list", trades: loginActiveTrades });
+      send(ws, { type: "trade_list", trades: loginActiveTrades.map((trade) => ({
+        ...trade,
+        initiatorOnline: !!getOnlineUser(trade.initiator),
+        recipientOnline: !!getOnlineUser(trade.recipient),
+      })) });
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : String(err);
       const errStack = err instanceof Error ? err.stack : undefined;
@@ -929,8 +940,20 @@ async function handleMessage(player: Player, raw: string) {
       for (const d of pending) {
         send(ws, { type: d.deliveryType, ...d.payload });
       }
-      const authActiveTrades = await dbGetActiveTradesForUser(session.usernameLower);
-      if (authActiveTrades.length > 0) send(ws, { type: "trade_list", trades: authActiveTrades });
+       const authUsername = session.usernameLower;
+       const authFriends = await dbGetFriends(authUsername);
+       const authRequests = await dbGetFriendRequests(authUsername);
+       send(ws, {
+         type: "friend_list",
+         friends: authFriends.map((friend) => ({ ...friend, online: !!getOnlineUser(friend.user1 === authUsername ? friend.user2 : friend.user1) })),
+         requests: authRequests.map((friend) => ({ ...friend, online: !!getOnlineUser(friend.user1 === authUsername ? friend.user2 : friend.user1) })),
+       });
+       const authActiveTrades = await dbGetActiveTradesForUser(authUsername);
+       send(ws, { type: "trade_list", trades: authActiveTrades.map((trade) => ({
+         ...trade,
+         initiatorOnline: !!getOnlineUser(trade.initiator),
+         recipientOnline: !!getOnlineUser(trade.recipient),
+       })) });
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : String(err);
       const errStack = err instanceof Error ? err.stack : undefined;
@@ -1642,7 +1665,11 @@ async function handleMessage(player: Player, raw: string) {
   } else if (msg.type === "trade_list") {
     if (!player.username) return;
     const trades = await dbGetActiveTradesForUser(player.username.toLowerCase());
-    send(player.ws, { type: "trade_list", trades });
+    send(player.ws, { type: "trade_list", trades: trades.map((trade) => ({
+      ...trade,
+      initiatorOnline: !!getOnlineUser(trade.initiator),
+      recipientOnline: !!getOnlineUser(trade.recipient),
+    })) });
 
   // ── trade_get_history ────────────────────────────────────────────────────────
   } else if (msg.type === "trade_get_history") {
@@ -1710,7 +1737,12 @@ async function handleMessage(player: Player, raw: string) {
     if (!player.username) return;
     const friends = await dbGetFriends(player.username.toLowerCase());
     const requests = await dbGetFriendRequests(player.username.toLowerCase());
-    send(player.ws, { type: "friend_list", friends, requests });
+    const uname = player.username.toLowerCase();
+    send(player.ws, {
+      type: "friend_list",
+      friends: friends.map((friend) => ({ ...friend, online: !!getOnlineUser(friend.user1 === uname ? friend.user2 : friend.user1) })),
+      requests: requests.map((friend) => ({ ...friend, online: !!getOnlineUser(friend.user1 === uname ? friend.user2 : friend.user1) })),
+    });
   }
 }
 

@@ -1064,6 +1064,7 @@ export default function GameScreen() {
     status,
     isOnline,
     unreadCount,
+    unreadDmCount,
     logout,
     fillBuyOrder,
     buyOrders,
@@ -2377,7 +2378,7 @@ export default function GameScreen() {
         onPressChat={() => setShowChat(true)}
         onPressCraft={() => setShowCrafting(true)}
         onPressMaps={char.inDungeon ? () => {} : () => setShowMapPicker(true)}
-        unreadCount={unreadCount}
+        unreadCount={unreadDmCount}
         bottomPad={bottomPad}
       />
 

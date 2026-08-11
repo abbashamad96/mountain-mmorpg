@@ -35,6 +35,7 @@ export function FriendsModal({ visible, onClose }: FriendsModalProps) {
     authUsername,
     activeTrades,
     incomingTradeRequest,
+    onlineByUsername,
   } = useMultiplayer();
 
   const [tab, setTab] = useState<"friends" | "requests" | "trading">("friends");
@@ -163,7 +164,10 @@ export function FriendsModal({ visible, onClose }: FriendsModalProps) {
                             <Text style={styles.avatarText}>{name.charAt(0).toUpperCase()}</Text>
                           </View>
                           <View style={styles.friendInfo}>
-                            <Text style={styles.friendName}>{name}</Text>
+                            <View style={styles.nameRow}>
+                              <View style={[styles.presenceDot, { backgroundColor: onlineByUsername[name.toLowerCase()] ? Colors.game.green : Colors.game.textMuted }]} />
+                              <Text style={styles.friendName}>{name}</Text>
+                            </View>
                             <Text style={styles.friendStatus}>Ally</Text>
                           </View>
                         </View>
@@ -201,7 +205,10 @@ export function FriendsModal({ visible, onClose }: FriendsModalProps) {
                             <Text style={styles.avatarText}>{other.charAt(0).toUpperCase()}</Text>
                           </View>
                           <View style={styles.friendInfo}>
-                            <Text style={styles.friendName}>{other}</Text>
+                            <View style={styles.nameRow}>
+                              <View style={[styles.presenceDot, { backgroundColor: onlineByUsername[other.toLowerCase()] ? Colors.game.green : Colors.game.textMuted }]} />
+                              <Text style={styles.friendName}>{other}</Text>
+                            </View>
                             <Text style={styles.friendStatus}>{isIncoming ? "Incoming request" : "Pending"}</Text>
                           </View>
                         </View>
@@ -298,6 +305,8 @@ const styles = StyleSheet.create({
   avatarCircle: { width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.game.gold + "22", alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: Colors.game.gold + "44" },
   avatarText: { fontSize: 14, fontFamily: "Inter_700Bold", color: Colors.game.gold },
   friendInfo: { flex: 1 },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+  presenceDot: { width: 7, height: 7, borderRadius: 4 },
   friendName: { fontSize: 14, fontFamily: "Inter_700Bold", color: Colors.game.text },
   friendStatus: { fontSize: 11, fontFamily: "Inter_500Medium", color: Colors.game.textMuted },
   removeBtn: { borderWidth: 1, borderColor: Colors.game.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5 },

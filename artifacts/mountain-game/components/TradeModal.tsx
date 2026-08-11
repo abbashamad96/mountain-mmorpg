@@ -34,6 +34,7 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
     authUsername,
     tradeError,
     clearTradeError,
+    onlineByUsername,
   } = useMultiplayer();
   const { gameState } = useGame();
 
@@ -163,9 +164,12 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
                     style={[styles.tradeSelectorBtn, isSelected && styles.tradeSelectorBtnActive]}
                     onPress={() => setSelectedTradeId(t.id)}
                   >
-                    <Text style={[styles.tradeSelectorText, isSelected && styles.tradeSelectorTextActive]}>
-                      {partner}
-                    </Text>
+                    <View style={styles.tradePartnerRow}>
+                      <View style={[styles.presenceDot, { backgroundColor: onlineByUsername[partner.toLowerCase()] ? Colors.game.green : Colors.game.textMuted }]} />
+                      <Text style={[styles.tradeSelectorText, isSelected && styles.tradeSelectorTextActive]}>
+                        {partner}
+                      </Text>
+                    </View>
                     <Text style={styles.tradeSelectorStatus}>{t.status}</Text>
                   </Pressable>
                 );
@@ -194,7 +198,13 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
             <>
               {/* ── Header ─── */}
               <View style={styles.tradeHeader}>
-                <Text style={styles.tradeWith}>Trading with <Text style={{ color: Colors.game.gold }}>{otherUsername}</Text></Text>
+                <View style={styles.tradeWithRow}>
+                  <Text style={styles.tradeWith}>Trading with</Text>
+                  <View style={styles.inlinePresence}>
+                    <View style={[styles.presenceDot, { backgroundColor: otherUsername && onlineByUsername[otherUsername.toLowerCase()] ? Colors.game.green : Colors.game.textMuted }]} />
+                    <Text style={styles.tradeWithName}>{otherUsername}</Text>
+                  </View>
+                </View>
                 <View style={[styles.statusBadge, isPending && styles.statusPending, isActive && styles.statusActive]}>
                   <Text style={styles.statusText}>{selectedTrade.status.toUpperCase()}</Text>
                 </View>
@@ -396,6 +406,7 @@ const styles = StyleSheet.create({
   },
   tradeSelectorText: { fontSize: 12, fontFamily: "Inter_600SemiBold", color: Colors.game.textMuted },
   tradeSelectorTextActive: { color: Colors.game.gold },
+  tradePartnerRow: { flexDirection: "row", alignItems: "center", gap: 5 },
   tradeSelectorStatus: { fontSize: 9, fontFamily: "Inter_400Regular", color: Colors.game.textMuted, marginTop: 2 },
   emptyWrap: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 30, gap: 8 },
   emptyText: { fontSize: 14, fontFamily: "Inter_500Medium", color: Colors.game.textMuted },
@@ -414,7 +425,11 @@ const styles = StyleSheet.create({
   errorText: { flex: 1, fontSize: 12, fontFamily: "Inter_500Medium", color: Colors.game.red },
   errorDismiss: { fontSize: 14, color: Colors.game.textMuted },
   tradeHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 },
+  tradeWithRow: { flexDirection: "row", alignItems: "center", gap: 5, flexShrink: 1 },
   tradeWith: { fontSize: 14, fontFamily: "Inter_500Medium", color: Colors.game.textDim },
+  inlinePresence: { flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1 },
+  presenceDot: { width: 7, height: 7, borderRadius: 4 },
+  tradeWithName: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: Colors.game.gold, flexShrink: 1 },
   statusBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: Colors.game.surface, borderWidth: 1, borderColor: Colors.game.border },
   statusPending: { borderColor: Colors.game.textMuted + "88" },
   statusActive: { borderColor: Colors.game.gold + "88", backgroundColor: Colors.game.gold + "15" },
