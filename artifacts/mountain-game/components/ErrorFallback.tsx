@@ -86,6 +86,34 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
           Please reload the app to continue.
         </Text>
 
+        {__DEV__ ? (
+          <>
+            <Text
+              style={[styles.errorSummary, { color: theme.textSecondary }]}
+              numberOfLines={3}
+              selectable
+            >
+              {error.message || "Unknown render error"}
+            </Text>
+            <Pressable
+              onPress={() => setIsModalVisible(true)}
+              accessibilityLabel="View error details"
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.detailsButton,
+                {
+                  borderColor: theme.link,
+                  opacity: pressed ? 0.7 : 1,
+                },
+              ]}
+            >
+              <Text style={[styles.detailsButtonText, { color: theme.link }]}>
+                VIEW ERROR DETAILS
+              </Text>
+            </Pressable>
+          </>
+        ) : null}
+
         <Pressable
           onPress={handleRestart}
           style={({ pressed }) => [
@@ -205,6 +233,25 @@ const styles = StyleSheet.create({
     fontSize: 16,
     textAlign: "center",
     lineHeight: 24,
+  },
+  errorSummary: {
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: "center",
+    maxWidth: 560,
+  },
+  detailsButton: {
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    minWidth: 200,
+  },
+  detailsButtonText: {
+    fontSize: 13,
+    fontWeight: "700",
+    textAlign: "center",
+    letterSpacing: 0.5,
   },
   topButton: {
     position: "absolute",
