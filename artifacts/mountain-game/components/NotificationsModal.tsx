@@ -19,14 +19,17 @@ import {
 interface NotificationsModalProps {
   visible: boolean;
   onClose: () => void;
+  onOpenTrade?: () => void;
 }
 
 function NotificationRow({
   item,
   isLast,
+  onPress,
 }: {
   item: NotificationEntry;
   isLast: boolean;
+  onPress: () => void;
 }) {
   const iconInfo = (() => {
     switch (item.kind) {
@@ -44,10 +47,18 @@ function NotificationRow({
         return { name: "rotate-ccw" as const, color: Colors.game.textMuted };
       case "trade_completed":
         return { name: "repeat" as const, color: Colors.game.green };
+      case "trade_request":
+        return { name: "user-plus" as const, color: Colors.game.gold };
+      case "trade_update":
+        return { name: "edit-3" as const, color: Colors.game.blue };
+      case "trade_confirmation":
+        return { name: "check-circle" as const, color: Colors.game.green };
       case "friend_request":
         return { name: "user-plus" as const, color: Colors.game.gold };
       case "dm":
         return { name: "message-circle" as const, color: Colors.game.blue };
+      default:
+        return { name: "bell" as const, color: Colors.game.textMuted };
     }
   })();
 
@@ -60,8 +71,14 @@ function NotificationRow({
     day: "numeric",
   });
 
+  const isActionableTrade = item.kind === "trade_request"
+    || item.kind === "trade_update"
+    || item.kind === "trade_confirmation"
+    || item.kind === "trade_completed";
+
   return (
-    <View
+    <Pressable
+      onPress={onPress}
       style={[
         styles.row,
         !item.read && styles.rowUnread,
@@ -83,12 +100,13 @@ function NotificationRow({
         </Text>
       </View>
       {!item.read && <View style={styles.unreadDot} />}
-    </View>
+      {isActionableTrade && <Feather name="chevron-right" size={15} color={Colors.game.textMuted} />}
+    </Pressable>
   );
 }
 
-export function NotificationsModal({ visible, onClose }: NotificationsModalProps) {
-  const { notifications, unreadCount, markNotificationsRead } = useMultiplayer();
+export function NotificationsModal({ visible, onClose, onOpenTrade }: NotificationsModalProps) {
+  const { notifications, unreadCount, markNotificationsRead, markNotificationRead } = useMultiplayer();
   const insets = useSafeAreaInsets();
   const bottomPad = Platform.OS === "web" ? 12 : insets.bottom;
 
@@ -139,7 +157,22 @@ export function NotificationsModal({ visible, onClose }: NotificationsModalProps
             keyExtractor={(item) => item.id}
             contentContainerStyle={{ paddingBottom: bottomPad + 16 }}
             renderItem={({ item, index }) => (
-              <NotificationRow item={item} isLast={index === notifications.length - 1} />
+              <NotificationRow
+                item={item}
+                isLast={index === notifications.length - 1}
+                onPress={() => {
+                  markNotificationRead(item.id);
+                  if (
+                    item.kind === "trade_request"
+                    || item.kind === "trade_update"
+                    || item.kind === "trade_confirmation"
+                    || item.kind === "trade_completed"
+                  ) {
+                    onClose();
+                    onOpenTrade?.();
+                  }
+                }}
+              />
             )}
           />
         )}

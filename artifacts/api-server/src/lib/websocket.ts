@@ -856,13 +856,21 @@ async function executeTradeUnlocked(tradeId: string, trade: ServerTrade): Promis
   const aOffer = trade.initiatorOffer as Record<string, unknown>;
   const bOffer = trade.recipientOffer as Record<string, unknown>;
 
-  // Load both game states from DB (offline-safe)
+  // Use the server's live cache for connected players so recent gameplay
+  // changes that have not reached the periodic DB flush are not lost. Fall
+  // back to DB for disconnected players.
   const aUser = await dbGetUser(trade.initiator);
   const bUser = await dbGetUser(trade.recipient);
   if (!aUser || !bUser) return false;
 
-  const aState = (aUser.gameState ?? {}) as Record<string, unknown>;
-  const bState = (bUser.gameState ?? {}) as Record<string, unknown>;
+  const aOnlinePlayer = getOnlineUser(trade.initiator);
+  const bOnlinePlayer = getOnlineUser(trade.recipient);
+  const aState = (aOnlinePlayer?.cachedGameState && typeof aOnlinePlayer.cachedGameState === "object"
+    ? aOnlinePlayer.cachedGameState
+    : aUser.gameState ?? {}) as Record<string, unknown>;
+  const bState = (bOnlinePlayer?.cachedGameState && typeof bOnlinePlayer.cachedGameState === "object"
+    ? bOnlinePlayer.cachedGameState
+    : bUser.gameState ?? {}) as Record<string, unknown>;
   const aChar = (aState.character ?? {}) as Record<string, unknown>;
   const bChar = (bState.character ?? {}) as Record<string, unknown>;
 
@@ -930,9 +938,20 @@ async function executeTradeUnlocked(tradeId: string, trade: ServerTrade): Promis
   if (aPlayer) {
     aPlayer.cachedGameState = aNewState;
     aPlayer.cacheDirty = true;
-    send(aPlayer.ws, { type: "trade_completed", trade: completedTrade, removeOffer: aOffer, receiveOffer: bOffer });
+    send(aPlayer.ws, {
+      type: "trade_completed",
+      trade: completedTrade,
+      removeOffer: aOffer,
+      receiveOffer: bOffer,
+      gameState: aNewState,
+    });
   } else {
-    await dbQueueDelivery(trade.initiator, "trade_completed", { trade: completedTrade, removeOffer: aOffer, receiveOffer: bOffer });
+    await dbQueueDelivery(trade.initiator, "trade_completed", {
+      trade: completedTrade,
+      removeOffer: aOffer,
+      receiveOffer: bOffer,
+      gameState: aNewState,
+    });
   }
 
   // Deliver to recipient
@@ -940,9 +959,20 @@ async function executeTradeUnlocked(tradeId: string, trade: ServerTrade): Promis
   if (bPlayer) {
     bPlayer.cachedGameState = bNewState;
     bPlayer.cacheDirty = true;
-    send(bPlayer.ws, { type: "trade_completed", trade: completedTrade, removeOffer: bOffer, receiveOffer: aOffer });
+    send(bPlayer.ws, {
+      type: "trade_completed",
+      trade: completedTrade,
+      removeOffer: bOffer,
+      receiveOffer: aOffer,
+      gameState: bNewState,
+    });
   } else {
-    await dbQueueDelivery(trade.recipient, "trade_completed", { trade: completedTrade, removeOffer: bOffer, receiveOffer: aOffer });
+    await dbQueueDelivery(trade.recipient, "trade_completed", {
+      trade: completedTrade,
+      removeOffer: bOffer,
+      receiveOffer: aOffer,
+      gameState: bNewState,
+    });
   }
 
   logger.info({ tradeId, initiator: trade.initiator, recipient: trade.recipient }, "Trade completed (offline-safe)");

@@ -82,7 +82,7 @@ interface ChatModalProps {
 export function ChatModal({ visible, onClose }: ChatModalProps) {
   const {
     status, yourId, playerName, authUsername, messages, sendChat,
-    dmMessages, notifications, unreadDmCount, sendDm, markDmRead, onlineByUsername,
+    dmMessages, notifications, sendDm, markDmRead, onlineByUsername,
     friends, friendRequests, activeTrades, incomingTradeRequest,
     tradeHistoryByUser, getTradeHistory,
   } = useMultiplayer();
@@ -105,9 +105,6 @@ export function ChatModal({ visible, onClose }: ChatModalProps) {
       username,
       last: conversation[conversation.length - 1],
       count: conversation.length,
-      unread: notifications.filter((notification) =>
-        !notification.read && notification.partnerUsername === username.toLowerCase()
-      ).length,
     }))
     .sort((a, b) => (b.last?.ts ?? 0) - (a.last?.ts ?? 0));
   const privateMessages = privatePartner
@@ -198,11 +195,6 @@ export function ChatModal({ visible, onClose }: ChatModalProps) {
           >
             <Feather name="lock" size={14} color={section === "private" ? Colors.game.gold : Colors.game.textMuted} />
             <Text style={[styles.sectionTabText, section === "private" && styles.sectionTabTextActive]}>PRIVATE</Text>
-            {unreadDmCount > 0 && (
-              <View style={styles.sectionBadge}>
-                <Text style={styles.sectionBadgeText}>{unreadDmCount}</Text>
-              </View>
-            )}
           </Pressable>
           <Pressable
             style={[styles.sectionTab, section === "friends" && styles.sectionTabActive]}
@@ -210,11 +202,6 @@ export function ChatModal({ visible, onClose }: ChatModalProps) {
           >
             <Feather name="users" size={14} color={section === "friends" ? Colors.game.gold : Colors.game.textMuted} />
             <Text style={[styles.sectionTabText, section === "friends" && styles.sectionTabTextActive]}>FRIENDS</Text>
-            {(friendRequests.length > 0 || incomingTradeRequest || activeTrades.length > 0) && (
-              <View style={styles.sectionBadge}>
-                <Text style={styles.sectionBadgeText}>{friendRequests.length + activeTrades.length + (incomingTradeRequest ? 1 : 0)}</Text>
-              </View>
-            )}
           </Pressable>
           <Pressable
             style={[styles.sectionTab, section === "trades" && styles.sectionTabActive]}
@@ -222,11 +209,6 @@ export function ChatModal({ visible, onClose }: ChatModalProps) {
           >
             <Feather name="repeat" size={14} color={section === "trades" ? Colors.game.gold : Colors.game.textMuted} />
             <Text style={[styles.sectionTabText, section === "trades" && styles.sectionTabTextActive]}>TRADES</Text>
-            {(incomingTradeRequest || activeTrades.length > 0) && (
-              <View style={styles.sectionBadge}>
-                <Text style={styles.sectionBadgeText}>{activeTrades.length + (incomingTradeRequest ? 1 : 0)}</Text>
-              </View>
-            )}
           </Pressable>
           <Pressable
             style={[styles.sectionTab, section === "history" && styles.sectionTabActive]}
@@ -234,11 +216,6 @@ export function ChatModal({ visible, onClose }: ChatModalProps) {
           >
             <Feather name="book-open" size={14} color={section === "history" ? Colors.game.gold : Colors.game.textMuted} />
             <Text style={[styles.sectionTabText, section === "history" && styles.sectionTabTextActive]}>HISTORY</Text>
-            {tradeHistory.length > 0 && (
-              <View style={styles.sectionBadge}>
-                <Text style={styles.sectionBadgeText}>{tradeHistory.length}</Text>
-              </View>
-            )}
           </Pressable>
         </View>
 
@@ -347,7 +324,6 @@ export function ChatModal({ visible, onClose }: ChatModalProps) {
                       </View>
                       <Text style={styles.threadPreview} numberOfLines={1}>{thread.last?.text}</Text>
                     </View>
-                    {thread.unread > 0 && <Text style={styles.threadCount}>{thread.unread}</Text>}
                   </Pressable>
                 ))
               )}

@@ -80,11 +80,6 @@ export function FriendsModal({ visible, onClose }: FriendsModalProps) {
 
           <View style={styles.headerRow}>
             <Text style={styles.title}>ALLIES</Text>
-            {friendRequests.length > 0 && (
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>{friendRequests.length}</Text>
-              </View>
-            )}
           </View>
 
           {/* Tabs */}
@@ -100,7 +95,7 @@ export function FriendsModal({ visible, onClose }: FriendsModalProps) {
               onPress={() => setTab("requests")}
             >
               <Text style={[styles.tabLabel, tab === "requests" && styles.tabLabelActive]}>
-                REQUESTS{friendRequests.length > 0 ? ` (${friendRequests.length})` : ""}
+            REQUESTS
               </Text>
             </Pressable>
           </View>

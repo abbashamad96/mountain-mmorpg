@@ -38,6 +38,7 @@ import { RubyShopModal } from "@/components/RubyShopModal";
 import { QuickPotionPicker } from "@/components/QuickPotionPicker";
 import { CraftingModal } from "@/components/CraftingModal";
 import { TradeModal } from "@/components/TradeModal";
+import { TradeSummaryModal } from "@/components/TradeSummaryModal";
 import { FriendsModal } from "@/components/FriendsModal";
 import { MapDetailsModal } from "@/components/MapDetailsModal";
 import { TimerBar } from "@/components/TimerBar";
@@ -810,7 +811,6 @@ interface BottomTabBarProps {
   onPressChat: () => void;
   onPressCraft: () => void;
   onPressMaps: () => void;
-  unreadCount: number;
   bottomPad: number;
 }
 
@@ -902,7 +902,6 @@ function BottomTabBar({
   onPressChat,
   onPressCraft,
   onPressMaps,
-  unreadCount,
   bottomPad,
 }: BottomTabBarProps) {
   return (
@@ -948,8 +947,6 @@ function BottomTabBar({
         label="Chat"
         color={Colors.game.greenLight}
         onPress={onPressChat}
-        badge={unreadCount}
-        badgeColor={Colors.game.red}
       />
     </LinearGradient>
   );
@@ -1064,16 +1061,12 @@ export default function GameScreen() {
     status,
     isOnline,
     unreadCount,
-    unreadDmCount,
+    completedTradeSummary,
+    clearCompletedTradeSummary,
     logout,
     fillBuyOrder,
     buyOrders,
     yourId,
-    markNotificationsRead,
-    incomingTradeRequest,
-    activeTrades,
-    friendRequests,
-    incomingFriendRequest,
   } = useMultiplayer();
 
   const hasEverConnectedRef = useRef(false);
@@ -2124,41 +2117,12 @@ export default function GameScreen() {
             </View>
           </View>
 
-          {/* Gold + activity badge + notification bell */}
+          {/* Gold + activity badge + the single notification entry point */}
           <View style={styles.charRight}>
             <View style={styles.goldRow}>
-              {(incomingTradeRequest !== null || activeTrades.length > 0) && (
-                <Pressable
-                  style={styles.notifBtn}
-                  onPress={() => setShowTradeModal(true)}
-                  hitSlop={4}
-                >
-                  <Text style={{ fontSize: 15 }}>🔁</Text>
-                  {incomingTradeRequest && (
-                    <View style={[styles.notifBadge, { backgroundColor: Colors.game.gold }]}>
-                      <Text style={styles.notifBadgeText}>!</Text>
-                    </View>
-                  )}
-                </Pressable>
-              )}
               <Pressable
                 style={styles.notifBtn}
-                onPress={() => setShowFriends(true)}
-                hitSlop={4}
-              >
-                <Text style={{ fontSize: 15 }}>🤝</Text>
-                {(friendRequests.length > 0 || incomingFriendRequest) && (
-                  <View style={[styles.notifBadge, { backgroundColor: Colors.game.green }]}>
-                    <Text style={styles.notifBadgeText}>{friendRequests.length || 1}</Text>
-                  </View>
-                )}
-              </Pressable>
-              <Pressable
-                style={styles.notifBtn}
-                onPress={() => {
-                  setShowNotifications(true);
-                  markNotificationsRead();
-                }}
+                onPress={() => setShowNotifications(true)}
                 hitSlop={4}
               >
                 <Feather
@@ -2378,7 +2342,6 @@ export default function GameScreen() {
         onPressChat={() => setShowChat(true)}
         onPressCraft={() => setShowCrafting(true)}
         onPressMaps={char.inDungeon ? () => {} : () => setShowMapPicker(true)}
-        unreadCount={unreadDmCount}
         bottomPad={bottomPad}
       />
 
@@ -2539,6 +2502,11 @@ export default function GameScreen() {
       <NotificationsModal
         visible={showNotifications}
         onClose={() => setShowNotifications(false)}
+        onOpenTrade={() => setShowTradeModal(true)}
+      />
+      <TradeSummaryModal
+        summary={completedTradeSummary}
+        onClose={clearCompletedTradeSummary}
       />
       <ProfileModal
         visible={showProfile}

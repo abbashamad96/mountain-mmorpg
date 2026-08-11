@@ -69,12 +69,13 @@ export type AhEvent =
 
 export interface NotificationEntry {
   id: string;
-  kind: AhEvent["kind"] | "trade_completed" | "friend_request" | "dm";
+  kind: AhEvent["kind"] | "trade_request" | "trade_update" | "trade_confirmation" | "trade_completed" | "friend_request" | "dm";
   title: string;
   body: string;
   ts: number;
   read: boolean;
   partnerUsername?: string;
+  relatedId?: string;
 }
 
 export interface PlayerProfile {
@@ -111,6 +112,13 @@ export interface Trade {
 export interface IncomingTradeRequest {
   trade: Trade;
   fromUsername: string;
+}
+
+export interface CompletedTradeSummary {
+  trade: Trade;
+  partnerUsername: string;
+  giveOffer: TradeOffer;
+  receiveOffer: TradeOffer;
 }
 
 export interface Friend {
@@ -153,7 +161,6 @@ interface MultiplayerContextType {
   consumeAhEvent: (id: string) => void;
   notifications: NotificationEntry[];
   unreadCount: number;
-  unreadDmCount: number;
   markNotificationsRead: () => void;
   isAuthenticated: boolean;
   authUsername: string | null;
@@ -197,6 +204,9 @@ interface MultiplayerContextType {
   refreshTrades: () => void;
   tradeHistoryByUser: Record<string, Trade[]>;
   getTradeHistory: (withUsername?: string) => void;
+  completedTradeSummary: CompletedTradeSummary | null;
+  clearCompletedTradeSummary: () => void;
+  markNotificationRead: (id: string) => void;
   friends: Friend[];
   friendRequests: Friend[];
   incomingFriendRequest: FriendRequest | null;
@@ -247,7 +257,9 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   const [activeTrades, setActiveTrades] = useState<Trade[]>([]);
   const [tradeHistoryByUser, setTradeHistoryByUser] = useState<Record<string, Trade[]>>({});
   const [incomingTradeRequest, setIncomingTradeRequest] = useState<IncomingTradeRequest | null>(null);
+  const [completedTradeSummary, setCompletedTradeSummary] = useState<CompletedTradeSummary | null>(null);
   const [tradeError, setTradeError] = useState<string | null>(null);
+  const tradeNotificationStateRef = useRef<Record<string, string>>({});
 
   const [friends, setFriends] = useState<Friend[]>([]);
   const [friendRequests, setFriendRequests] = useState<Friend[]>([]);
@@ -671,6 +683,9 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           setDmMessages({});
           setActiveTrades([]);
            setTradeHistoryByUser({});
+          setCompletedTradeSummary(null);
+          setNotifications([]);
+          tradeNotificationStateRef.current = {};
           setIncomingTradeRequest(null);
           setTradeError(null);
           setFriends([]);
@@ -781,6 +796,15 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         }
       } else if (msg.type === "trade_state") {
         const trade = msg.trade as Trade;
+        const tradeSignature = [
+          trade.status,
+          trade.initiatorConfirmed ? "i1" : "i0",
+          trade.recipientConfirmed ? "r1" : "r0",
+          JSON.stringify(trade.initiatorOffer ?? {}),
+          JSON.stringify(trade.recipientOffer ?? {}),
+        ].join("|");
+        const previousSignature = tradeNotificationStateRef.current[trade.id];
+        tradeNotificationStateRef.current[trade.id] = tradeSignature;
         if (
           incomingTradeRequest?.trade.id === trade.id &&
           trade.status !== "pending"
@@ -803,6 +827,33 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           }
           return prev;
         });
+        if (previousSignature && previousSignature !== tradeSignature) {
+          const previousParts = previousSignature.split("|");
+          const previousStatus = previousParts[0];
+          const confirmationsChanged =
+            previousParts[1] !== (trade.initiatorConfirmed ? "i1" : "i0") ||
+            previousParts[2] !== (trade.recipientConfirmed ? "r1" : "r0");
+          const me = nameRef.current.toLowerCase();
+          const partner = trade.initiator === me ? trade.recipient : trade.initiator;
+          const title = confirmationsChanged
+            ? "Trade Confirmation Updated"
+            : "Trade Updated";
+          const body = confirmationsChanged
+            ? `${partner} ${trade.initiatorConfirmed && trade.recipientConfirmed ? "confirmed the trade" : "updated their confirmation"}`
+            : trade.status === "active" && previousStatus === "pending"
+              ? `${partner} accepted the trade request`
+              : `${partner} updated the trade offer`;
+          setNotifications((prev) => [...prev, {
+            id: `trade-update-${trade.id}-${trade.updatedAt}`,
+            kind: confirmationsChanged ? "trade_confirmation" : "trade_update",
+            title,
+            body,
+            ts: trade.updatedAt ?? Date.now(),
+            read: false,
+            partnerUsername: partner,
+            relatedId: trade.id,
+          }]);
+        }
       } else if (msg.type === "trade_list") {
         const me = nameRef.current.toLowerCase();
         for (const trade of (msg.trades ?? []) as Trade[]) {
@@ -833,17 +884,50 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         }));
       } else if (msg.type === "trade_request_received") {
         const incoming: IncomingTradeRequest = { trade: msg.trade as Trade, fromUsername: msg.fromUsername };
+        tradeNotificationStateRef.current[incoming.trade.id] = [
+          incoming.trade.status,
+          incoming.trade.initiatorConfirmed ? "i1" : "i0",
+          incoming.trade.recipientConfirmed ? "r1" : "r0",
+          JSON.stringify(incoming.trade.initiatorOffer ?? {}),
+          JSON.stringify(incoming.trade.recipientOffer ?? {}),
+        ].join("|");
         setIncomingTradeRequest(incoming);
         setOnlineByUsername((prev) => ({ ...prev, [String(msg.fromUsername).toLowerCase()]: true }));
         setActiveTrades((prev) => {
           if (prev.find((t) => t.id === (msg.trade as Trade).id)) return prev;
           return [...prev, msg.trade as Trade];
         });
+        setNotifications((prev) => {
+          const notificationId = `trade-request-${incoming.trade.id}`;
+          if (prev.some((notification) => notification.id === notificationId)) return prev;
+          return [...prev, {
+            id: notificationId,
+            kind: "trade_request" as const,
+            title: "Trade Request",
+            body: `${incoming.fromUsername} is requesting a trade`,
+            ts: Date.now(),
+            read: false,
+            partnerUsername: incoming.fromUsername.toLowerCase(),
+            relatedId: incoming.trade.id,
+          }];
+        });
       } else if (msg.type === "trade_completed") {
         const completedTrade = msg.trade as Trade;
         setActiveTrades((prev) => prev.filter((t) => t.id !== completedTrade.id));
         const me = nameRef.current.toLowerCase();
         const partner = completedTrade.initiator === me ? completedTrade.recipient : completedTrade.initiator;
+        const giveOffer = completedTrade.initiator === me
+          ? completedTrade.initiatorOffer
+          : completedTrade.recipientOffer;
+        const receiveOffer = completedTrade.initiator === me
+          ? completedTrade.recipientOffer
+          : completedTrade.initiatorOffer;
+        setCompletedTradeSummary({
+          trade: completedTrade,
+          partnerUsername: partner,
+          giveOffer,
+          receiveOffer,
+        });
         setTradeHistoryByUser((prev) => ({
           ...prev,
           [partner]: [
@@ -854,9 +938,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         setNotifications((prev) => {
           const notificationId = `trade-${completedTrade.id}`;
           if (prev.some((notification) => notification.id === notificationId)) return prev;
-          const receivedOffer = completedTrade.initiator === me
-            ? completedTrade.recipientOffer
-            : completedTrade.initiatorOffer;
+          const receivedOffer = receiveOffer;
           const receivedItems = receivedOffer.items?.length ?? 0;
           const receivedGold = Number(receivedOffer.gold ?? 0);
           return [...prev, {
@@ -867,42 +949,18 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
             ts: completedTrade.updatedAt ?? Date.now(),
             read: false,
             partnerUsername: partner,
+            relatedId: completedTrade.id,
           }];
         });
-        const removeOffer = msg.removeOffer as { items?: any[]; gold?: number } | undefined;
-        const receiveOffer = msg.receiveOffer as { items?: any[]; gold?: number } | undefined;
-        const applyOffer = (offer: { items?: any[]; gold?: number } | undefined, removing: boolean) => {
-          for (const entry of (offer?.items ?? [])) {
-            const kind = entry?.kind ?? "item";
-            const item = entry?.item ?? entry;
-            if (kind === "material") {
-              const material = entry.material;
-              const count = Math.max(0, Number(entry.count ?? 0));
-              if (material && count > 0) {
-                const key = `${material.type}|${material.rarity}|${material.version}`;
-                if (removing) game.removeMaterial(key, count);
-                else game.addMaterialCount(material, count);
-              }
-            } else if (kind === "chest") {
-              if (removing) game.removeChestFromBag(item.id);
-              else game.addChestToBag(item);
-            } else if (kind === "potion") {
-              if (removing) game.removePotionFromBag(item.id);
-              else game.addPotionToBag(item);
-            } else if (kind === "tool") {
-              if (removing) game.removeToolFromBag(item.id);
-              else game.addToolToBag(item);
-            } else if (removing) {
-              game.removeItemFromBag(item.id);
-            } else {
-              game.addItemToBag(item);
-            }
-          }
-        };
-        applyOffer(removeOffer, true);
-        if ((removeOffer?.gold ?? 0) > 0) game.applyGoldXp(-(removeOffer!.gold!), 0);
-        applyOffer(receiveOffer, false);
-        if ((receiveOffer?.gold ?? 0) > 0) game.applyGoldXp(receiveOffer!.gold!, 0);
+        // The server has already removed the outgoing offer, added the
+        // incoming offer, recalculated gold, and persisted both players.
+        // Replace the local state with that authoritative snapshot instead of
+        // replaying deltas through several asynchronous GameContext updates.
+        if (msg.gameState && typeof msg.gameState === "object") {
+          game.loadState(msg.gameState as any);
+          const serverGold = (msg.gameState as any)?.character?.gold;
+          if (serverGold !== undefined) lastConfirmedGoldRef.current = Number(serverGold);
+        }
       } else if (msg.type === "trade_error") {
         setTradeError(msg.reason ?? "Trade error.");
       } else if (msg.type === "friend_list") {
@@ -941,6 +999,10 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
             return [...prev, friend];
           });
           setFriendRequests((prev) => prev.filter((f) => f.id !== friend.id));
+          setIncomingFriendRequest((prev) => prev?.friend.id === friend.id ? null : prev);
+          setNotifications((prev) => prev.map((notification) =>
+            notification.relatedId === String(friend.id) ? { ...notification, read: true } : notification
+          ));
         } else if (friend.status === "pending") {
           setFriendRequests((prev) => {
             const idx = prev.findIndex((f) => f.id === friend.id);
@@ -949,6 +1011,10 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           });
         } else if (friend.status === "rejected") {
           setFriendRequests((prev) => prev.filter((f) => f.id !== friend.id));
+          setIncomingFriendRequest((prev) => prev?.friend.id === friend.id ? null : prev);
+          setNotifications((prev) => prev.map((notification) =>
+            notification.relatedId === String(friend.id) ? { ...notification, read: true } : notification
+          ));
         }
       } else if (msg.type === "friend_request_received") {
         const req: FriendRequest = { friend: msg.friend as Friend, fromUsername: msg.fromUsername };
@@ -958,12 +1024,20 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           if (prev.find((f) => f.id === req.friend.id)) return prev;
           return [...prev, req.friend];
         });
-        setNotifications((prev) => [...prev, {
-          id: `friend-req-${req.friend.id}-${Date.now()}`, kind: "friend_request" as const,
-          title: "Friend Request",
-          body: `${req.fromUsername} sent you a friend request!`,
-          ts: Date.now(), read: false,
-        }]);
+        setNotifications((prev) => {
+          const notificationId = `friend-req-${req.friend.id}`;
+          if (prev.some((notification) => notification.id === notificationId)) return prev;
+          return [...prev, {
+            id: notificationId,
+            kind: "friend_request" as const,
+            title: "Friend Request",
+            body: `${req.fromUsername} sent you a friend request!`,
+            ts: Date.now(),
+            read: false,
+            partnerUsername: req.fromUsername.toLowerCase(),
+            relatedId: String(req.friend.id),
+          }];
+        });
       } else if (msg.type === "friend_removed") {
         const fid = Number(msg.friendId);
         setFriends((prev) => prev.filter((f) => f.id !== fid));
@@ -1101,19 +1175,36 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   }, [sendWs]);
 
   const sendFriendRequest = useCallback((toUsername: string) => sendWs({ type: "friend_request", to: toUsername }), [sendWs]);
-  const respondFriendRequest = useCallback((friendId: number, accept: boolean) => sendWs({ type: "friend_respond", friendId, accept }), [sendWs]);
+  const respondFriendRequest = useCallback((friendId: number, accept: boolean) => {
+    setFriendRequests((prev) => prev.filter((friend) => friend.id !== friendId));
+    setIncomingFriendRequest((prev) => prev?.friend.id === friendId ? null : prev);
+    setNotifications((prev) => prev.map((notification) =>
+      notification.relatedId === String(friendId) ? { ...notification, read: true } : notification
+    ));
+    sendWs({ type: "friend_respond", friendId, accept });
+  }, [sendWs]);
   const removeFriend = useCallback((friendId: number) => sendWs({ type: "friend_remove", friendId }), [sendWs]);
   const refreshFriends = useCallback(() => sendWs({ type: "friend_list" }), [sendWs]);
   const clearFriendError = useCallback(() => setFriendError(null), []);
   const markDmRead = useCallback((username?: string) => {
     const partner = username?.trim().toLowerCase();
     setNotifications((prev) => prev.map((notification) => {
-      if (notification.partnerUsername === undefined) return notification;
+      if (notification.kind !== "dm" || notification.partnerUsername === undefined) return notification;
       if (!partner || notification.partnerUsername === partner) {
         return { ...notification, read: true };
       }
       return notification;
     }));
+  }, []);
+
+  const markNotificationRead = useCallback((id: string) => {
+    setNotifications((prev) => prev.map((notification) =>
+      notification.id === id ? { ...notification, read: true } : notification
+    ));
+  }, []);
+
+  const clearCompletedTradeSummary = useCallback(() => {
+    setCompletedTradeSummary(null);
   }, []);
 
   const markNotificationsRead = useCallback(() => {
@@ -1162,6 +1253,9 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     setIncomingFriendRequest(null);
     setFriendError(null);
     setTradeHistoryByUser({});
+    setCompletedTradeSummary(null);
+    setNotifications([]);
+    tradeNotificationStateRef.current = {};
   }, [game]);
 
   const saveGameState = useCallback((state: unknown) => {
@@ -1214,8 +1308,8 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
       ahEvents, consumeAhEvent,
        notifications,
        unreadCount: notifications.filter((n) => !n.read).length,
-       unreadDmCount: notifications.filter((n) => !n.read && !!n.partnerUsername).length,
        markNotificationsRead,
+        markNotificationRead,
       isAuthenticated, authUsername, authError, authPending,
       serverGameState, clearServerGameState,
       accountSwitched, consumeAccountSwitch,
@@ -1230,6 +1324,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
       tradeError, clearTradeError,
        requestTrade, respondTrade, updateTradeOffer, confirmTrade, cancelTrade, refreshTrades,
        tradeHistoryByUser, getTradeHistory,
+       completedTradeSummary, clearCompletedTradeSummary,
       friends, friendRequests, incomingFriendRequest,
       friendError, clearFriendError,
       sendFriendRequest, respondFriendRequest, removeFriend, refreshFriends,
