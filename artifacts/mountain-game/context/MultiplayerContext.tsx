@@ -440,6 +440,44 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           ts: msg.ts,
           type: msg.type,
         }].slice(-200));
+      } else if (msg.type === "chat_history") {
+        setMessages((msg.messages ?? []).map((entry: any) => ({
+          id: entry.id,
+          senderId: entry.senderId ?? "system",
+          senderName: entry.senderName ?? "",
+          senderUsername: entry.senderUsername ?? null,
+          text: entry.text ?? "",
+          ts: Number(entry.ts ?? Date.now()),
+          type: "chat" as const,
+        })).slice(-200));
+      } else if (msg.type === "dm_history") {
+        const next: Record<string, DmMessage[]> = {};
+        for (const entry of (msg.messages ?? []) as any[]) {
+          const fromUsername = String(entry.fromUsername ?? entry.senderUsername ?? "").toLowerCase();
+          const toUsername = String(entry.toUsername ?? "").toLowerCase();
+          const partnerKey = fromUsername === nameRef.current.toLowerCase() ? toUsername : fromUsername;
+          if (!partnerKey) continue;
+          const dm: DmMessage = {
+            id: entry.id,
+            fromName: entry.fromName ?? entry.senderName ?? fromUsername,
+            fromUsername,
+            toUsername,
+            text: entry.text ?? "",
+            ts: Number(entry.ts ?? Date.now()),
+            echo: fromUsername === nameRef.current.toLowerCase(),
+          };
+          next[partnerKey] = [...(next[partnerKey] ?? []), dm];
+        }
+        setDmMessages((prev) => {
+          const merged = { ...prev };
+          for (const [partner, history] of Object.entries(next)) {
+            const existing = merged[partner] ?? [];
+            const byId = new Map(existing.map((message) => [message.id, message]));
+            for (const message of history) byId.set(message.id, message);
+            merged[partner] = Array.from(byId.values()).sort((a, b) => a.ts - b.ts).slice(-100);
+          }
+          return merged;
+        });
       } else if (msg.type === "ah_update") {
         setListings(msg.listings ?? []);
       } else if (msg.type === "bo_update") {
@@ -626,6 +664,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         if (switched) setAccountSwitched(true);
         if (switched) {
           setPlayerProfile(null);
+           setMessages([]);
           setDmMessages({});
           setActiveTrades([]);
           setIncomingTradeRequest(null);
@@ -795,13 +834,37 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         setActiveTrades((prev) => prev.filter((t) => t.id !== completedTrade.id));
         const removeOffer = msg.removeOffer as { items?: any[]; gold?: number } | undefined;
         const receiveOffer = msg.receiveOffer as { items?: any[]; gold?: number } | undefined;
-        for (const item of (removeOffer?.items ?? [])) {
-          game.removeItemFromBag((item as any).id);
-        }
+        const applyOffer = (offer: { items?: any[]; gold?: number } | undefined, removing: boolean) => {
+          for (const entry of (offer?.items ?? [])) {
+            const kind = entry?.kind ?? "item";
+            const item = entry?.item ?? entry;
+            if (kind === "material") {
+              const material = entry.material;
+              const count = Math.max(0, Number(entry.count ?? 0));
+              if (material && count > 0) {
+                const key = `${material.type}|${material.rarity}|${material.version}`;
+                if (removing) game.removeMaterial(key, count);
+                else game.addMaterialCount(material, count);
+              }
+            } else if (kind === "chest") {
+              if (removing) game.removeChestFromBag(item.id);
+              else game.addChestToBag(item);
+            } else if (kind === "potion") {
+              if (removing) game.removePotionFromBag(item.id);
+              else game.addPotionToBag(item);
+            } else if (kind === "tool") {
+              if (removing) game.removeToolFromBag(item.id);
+              else game.addToolToBag(item);
+            } else if (removing) {
+              game.removeItemFromBag(item.id);
+            } else {
+              game.addItemToBag(item);
+            }
+          }
+        };
+        applyOffer(removeOffer, true);
         if ((removeOffer?.gold ?? 0) > 0) game.applyGoldXp(-(removeOffer!.gold!), 0);
-        for (const item of (receiveOffer?.items ?? [])) {
-          game.addItemToBag(item as any);
-        }
+        applyOffer(receiveOffer, false);
         if ((receiveOffer?.gold ?? 0) > 0) game.applyGoldXp(receiveOffer!.gold!, 0);
       } else if (msg.type === "trade_error") {
         setTradeError(msg.reason ?? "Trade error.");
@@ -1048,6 +1111,8 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     // Wipe local game state immediately so the next login sees a clean slate
     game.resetGameState();
     setServerGameState(null);
+    // Keep public and direct message history in memory across logout. It is
+    // restored from the server after the next authentication as well.
     setFriends([]);
     setFriendRequests([]);
     setIncomingFriendRequest(null);

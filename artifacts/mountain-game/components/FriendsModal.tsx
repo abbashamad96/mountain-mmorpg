@@ -14,7 +14,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import Colors from "@/constants/colors";
 import { FantasyButton } from "@/components/ui";
 import { useMultiplayer, Friend, FriendRequest } from "@/context/MultiplayerContext";
-import { TradeModal } from "@/components/TradeModal";
 
 interface FriendsModalProps {
   visible: boolean;
@@ -33,15 +32,12 @@ export function FriendsModal({ visible, onClose }: FriendsModalProps) {
     removeFriend,
     refreshFriends,
     authUsername,
-    activeTrades,
-    incomingTradeRequest,
     onlineByUsername,
   } = useMultiplayer();
 
-  const [tab, setTab] = useState<"friends" | "requests" | "trading">("friends");
+  const [tab, setTab] = useState<"friends" | "requests">("friends");
   const [usernameInput, setUsernameInput] = useState("");
   const [requestSent, setRequestSent] = useState(false);
-  const [showTradeModal, setShowTradeModal] = useState(false);
 
   useEffect(() => {
     if (visible) {
@@ -58,8 +54,6 @@ export function FriendsModal({ visible, onClose }: FriendsModalProps) {
       setTab("requests");
     }
   }, [incomingFriendRequest]);
-
-  const tradeCount = (incomingTradeRequest ? 1 : 0) + activeTrades.length;
 
   function handleSendRequest() {
     const target = usernameInput.trim();
@@ -105,14 +99,6 @@ export function FriendsModal({ visible, onClose }: FriendsModalProps) {
             >
               <Text style={[styles.tabLabel, tab === "requests" && styles.tabLabelActive]}>
                 REQUESTS{friendRequests.length > 0 ? ` (${friendRequests.length})` : ""}
-              </Text>
-            </Pressable>
-            <Pressable
-              style={[styles.tabBtn, tab === "trading" && styles.tabBtnActive]}
-              onPress={() => setTab("trading")}
-            >
-              <Text style={[styles.tabLabel, tab === "trading" && styles.tabLabelActive]}>
-                TRADING{tradeCount > 0 ? ` (${tradeCount})` : ""}
               </Text>
             </Pressable>
           </View>
@@ -234,44 +220,10 @@ export function FriendsModal({ visible, onClose }: FriendsModalProps) {
             </>
           )}
 
-          {tab === "trading" && (
-            <View style={styles.tradingPreview}>
-              <Text style={styles.tradingTitle}>TRADE REQUESTS & OFFERS</Text>
-              <Text style={styles.tradingSub}>
-                Pending requests and active trades stay here until they are finished.
-              </Text>
-              {tradeCount === 0 && (
-                <View style={styles.emptyBlock}>
-                  <Text style={styles.emptyText}>No pending trades.</Text>
-                  <Text style={styles.emptySub}>Open another player's profile to send a trade request.</Text>
-                </View>
-              )}
-              {tradeCount > 0 && (
-                <View style={styles.tradeCountCard}>
-                  <Text style={styles.tradeCountValue}>{tradeCount}</Text>
-                  <Text style={styles.tradeCountLabel}>TRADE{tradeCount === 1 ? "" : "S"} NEEDING ATTENTION</Text>
-                </View>
-              )}
-              <FantasyButton
-                style={styles.openTradeBtn}
-                size="md"
-                fullWidth
-                variant="gold"
-                icon="repeat"
-                label={tradeCount > 0 ? "OPEN TRADING" : "VIEW TRADING"}
-                onPress={() => setShowTradeModal(true)}
-              />
-            </View>
-          )}
-
           <FantasyButton style={styles.closeBtn} size="md" fullWidth variant="dark" icon="close" label="CLOSE" onPress={onClose} />
           </LinearGradient>
         </View>
       </Modal>
-      <TradeModal
-        visible={showTradeModal}
-        onClose={() => setShowTradeModal(false)}
-      />
     </>
   );
 }

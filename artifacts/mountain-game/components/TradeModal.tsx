@@ -14,7 +14,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import Colors from "@/constants/colors";
 import { FantasyButton } from "@/components/ui";
 import { useMultiplayer, Trade, TradeOffer } from "@/context/MultiplayerContext";
-import { useGame, GameItem } from "@/context/GameContext";
+import { useGame, MaterialEntry } from "@/context/GameContext";
 
 interface TradeModalProps {
   visible: boolean;
@@ -40,7 +40,10 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
 
   const [selectedTradeId, setSelectedTradeId] = useState<string | null>(null);
   const [goldInput, setGoldInput] = useState("0");
-  const [myItems, setMyItems] = useState<GameItem[]>([]);
+  const [myItems, setMyItems] = useState<any[]>([]);
+  const [inventoryVisible, setInventoryVisible] = useState(false);
+  const [quantityEntry, setQuantityEntry] = useState<MaterialEntry | null>(null);
+  const [quantityInput, setQuantityInput] = useState("1");
 
   const myUsername = authUsername?.toLowerCase() ?? "";
   const allTrades = activeTrades;
@@ -63,7 +66,7 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
       const isInitiator = selectedTrade.initiator === myUsername;
       const myOffer = isInitiator ? selectedTrade.initiatorOffer : selectedTrade.recipientOffer;
       setGoldInput(String(myOffer.gold ?? 0));
-      setMyItems((myOffer.items ?? []) as GameItem[]);
+       setMyItems((myOffer.items ?? []) as any[]);
     }
   }, [selectedTrade?.id, selectedTrade?.updatedAt]);
 
@@ -88,31 +91,90 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
     : false;
 
   const char = gameState.character;
-  const bagItems = char.itemBag ?? [];
+  const inventoryEntries = [
+    ...(char.itemBag ?? []).filter((item) => item.tradable !== false).map((value) => ({ kind: "item", value })),
+    ...(char.chestBag ?? []).filter((item) => item.tradable !== false).map((value) => ({ kind: "chest", value })),
+    ...(char.potionBag ?? []).filter((item) => item.tradable !== false).map((value) => ({ kind: "potion", value })),
+    ...(char.toolBag ?? []).filter((item) => item.tradable !== false).map((value) => ({ kind: "tool", value })),
+    ...(char.materials ?? []).map((value) => ({ kind: "material", value })),
+  ];
 
-  function handleAddItem(item: GameItem) {
-    if (myItems.find((i) => i.id === item.id)) return;
-    const next = [...myItems, item];
+  function offerEntryKey(entry: any): string {
+    if (entry.kind === "material") {
+      return `material:${entry.material?.type}|${entry.material?.rarity}|${entry.material?.version}`;
+    }
+    const item = entry.item ?? entry;
+    return `${entry.kind ?? "item"}:${item?.id}`;
+  }
+
+  function entryName(entry: any): string {
+    if (entry.kind === "material") return `${entry.material.rarity} ${entry.material.type}`;
+    const item = entry.item ?? entry;
+    if (entry.kind === "chest") return `T${item.tier} ${item.rarity} Chest`;
+    if (entry.kind === "potion") return `${item.rarity} ${item.type} Potion`;
+    if (entry.kind === "tool") return `${item.rarity} ${item.type}`;
+    return item.name ?? "Item";
+  }
+
+  function entryRarity(entry: any): string {
+    if (entry.kind === "material") return `×${entry.count}`;
+    const item = entry.item ?? entry;
+    return item.rarity ?? "";
+  }
+
+  function sendOffer(items: any[], gold = Math.max(0, parseInt(goldInput, 10) || 0)) {
+    if (selectedTrade) updateTradeOffer(selectedTrade.id, { items, gold });
+  }
+
+  function handleAddInventoryEntry(entry: { kind: string; value: any }) {
+    if (entry.kind === "material") {
+      setQuantityEntry(entry.value as MaterialEntry);
+      setQuantityInput("1");
+      return;
+    }
+    const wrapped = { kind: entry.kind, item: entry.value };
+    if (myItems.some((existing) => offerEntryKey(existing) === offerEntryKey(wrapped))) return;
+    const next = [...myItems, wrapped];
     setMyItems(next);
+    sendOffer(next);
+    setInventoryVisible(false);
   }
 
-  function handleRemoveItem(id: string) {
-    setMyItems((prev) => prev.filter((i) => i.id !== id));
+  function handleAddMaterialQuantity() {
+    if (!quantityEntry) return;
+    const quantity = Math.max(1, Math.min(quantityEntry.count, parseInt(quantityInput, 10) || 1));
+    const materialEntry = { kind: "material", material: quantityEntry.material, count: quantity };
+    const existingIndex = myItems.findIndex((entry) => offerEntryKey(entry) === offerEntryKey(materialEntry));
+    const next = [...myItems];
+    if (existingIndex >= 0) {
+      next[existingIndex] = {
+        ...next[existingIndex],
+        count: Math.min(quantityEntry.count, Number(next[existingIndex].count ?? 0) + quantity),
+      };
+    } else {
+      next.push(materialEntry);
+    }
+    setMyItems(next);
+    sendOffer(next);
+    setQuantityEntry(null);
+    setInventoryVisible(false);
   }
 
-  function handleSaveOffer() {
-    if (!selectedTrade) return;
-    const gold = Math.max(0, parseInt(goldInput) || 0);
-    const offer: TradeOffer = { items: myItems, gold };
-    updateTradeOffer(selectedTrade.id, offer);
+  function handleRemoveItem(entry: any) {
+    const next = myItems.filter((item) => offerEntryKey(item) !== offerEntryKey(entry));
+    setMyItems(next);
+    sendOffer(next);
+  }
+
+  function handleGoldChange(value: string) {
+    const nextGold = Math.max(0, parseInt(value, 10) || 0);
+    setGoldInput(value);
+    sendOffer(myItems, nextGold);
   }
 
   function handleConfirm() {
     if (!selectedTrade) return;
-    const gold = Math.max(0, parseInt(goldInput) || 0);
-    const offer: TradeOffer = { items: myItems, gold };
-    updateTradeOffer(selectedTrade.id, offer);
-    setTimeout(() => confirmTrade(selectedTrade.id), 120);
+    confirmTrade(selectedTrade.id);
   }
 
   function handleCancel() {
@@ -241,9 +303,9 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
                       <Text style={styles.emptyOfferText}>Nothing offered yet</Text>
                     )}
                     {((theirOffer.items ?? []) as any[]).map((item: any, idx: number) => (
-                      <View key={item.id ?? idx} style={styles.offerItem}>
-                        <Text style={styles.offerItemName} numberOfLines={1}>{item.name ?? "Item"}</Text>
-                        <Text style={styles.offerItemRarity}>{item.rarity}</Text>
+                      <View key={offerEntryKey(item) || idx} style={styles.offerItem}>
+                        <Text style={styles.offerItemName} numberOfLines={1}>{entryName(item)}</Text>
+                        <Text style={styles.offerItemRarity}>{entryRarity(item)}</Text>
                       </View>
                     ))}
                     {theirConfirmed && (
@@ -261,7 +323,7 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
                       <TextInput
                         style={styles.goldInput}
                         value={goldInput}
-                        onChangeText={(v) => setGoldInput(v.replace(/[^0-9]/g, ""))}
+                        onChangeText={handleGoldChange}
                         keyboardType="numeric"
                         placeholder="0"
                         placeholderTextColor={Colors.game.textMuted}
@@ -271,14 +333,14 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
 
                     {myItems.length > 0 && (
                       <View style={styles.myItemsList}>
-                        {myItems.map((item) => (
+                        {myItems.map((item, idx) => (
                           <Pressable
-                            key={item.id}
+                            key={offerEntryKey(item) || idx}
                             style={styles.myOfferItem}
-                            onPress={() => handleRemoveItem(item.id)}
+                            onPress={() => handleRemoveItem(item)}
                           >
-                            <Text style={styles.offerItemName} numberOfLines={1}>{item.name ?? "Item"}</Text>
-                            <Text style={styles.offerItemRarity}>{item.rarity}</Text>
+                            <Text style={styles.offerItemName} numberOfLines={1}>{entryName(item)}</Text>
+                            <Text style={styles.offerItemRarity}>{entryRarity(item)}</Text>
                             <Text style={styles.removeItemText}>✕</Text>
                           </Pressable>
                         ))}
@@ -292,43 +354,26 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
                     )}
                   </View>
 
-                  {/* ── Add items from bag ─── */}
-                  <Text style={[styles.offerLabel, { marginTop: 12 }]}>ADD FROM BAG</Text>
-                  {bagItems.length === 0 && (
-                    <Text style={styles.emptyOfferText}>Your item bag is empty.</Text>
-                  )}
-                  <View style={styles.bagGrid}>
-                    {bagItems.filter((item) => !myItems.find((m) => m.id === item.id)).map((item) => (
-                      <Pressable
-                        key={item.id}
-                        style={styles.bagItem}
-                        onPress={() => handleAddItem(item)}
-                      >
-                        <Text style={styles.bagItemName} numberOfLines={1}>{item.name ?? "Item"}</Text>
-                        <Text style={styles.bagItemRarity}>{item.rarity}</Text>
-                        <Text style={styles.addItemText}>+ Add</Text>
-                      </Pressable>
-                    ))}
-                  </View>
+                  {/* Inventory stays behind a picker instead of filling the trade view. */}
+                  <FantasyButton
+                    size="sm"
+                    variant="dark"
+                    label="OPEN INVENTORY"
+                    onPress={() => setInventoryVisible(true)}
+                    fullWidth
+                    style={{ marginTop: 12 }}
+                  />
 
                   {/* ── Action buttons ─── */}
-                  <View style={styles.actionRow}>
-                    <FantasyButton
-                      size="sm"
-                      variant="dark"
-                      label="UPDATE OFFER"
-                      onPress={handleSaveOffer}
-                      style={{ flex: 1 }}
-                    />
-                    <FantasyButton
-                      size="sm"
-                      variant={myConfirmed ? "dark" : "gold"}
-                      label={myConfirmed ? "CONFIRMED ✓" : "CONFIRM TRADE"}
-                      onPress={handleConfirm}
-                      disabled={myConfirmed}
-                      style={{ flex: 1 }}
-                    />
-                  </View>
+                  <FantasyButton
+                    size="sm"
+                    variant={myConfirmed ? "dark" : "gold"}
+                    label={myConfirmed ? "CONFIRMED ✓" : "CONFIRM TRADE"}
+                    onPress={handleConfirm}
+                    disabled={myConfirmed}
+                    fullWidth
+                    style={{ marginTop: 12 }}
+                  />
                   <FantasyButton
                     size="sm"
                     variant="dark"
@@ -341,6 +386,69 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
                 </ScrollView>
               )}
             </>
+          )}
+
+          {inventoryVisible && (
+            <View style={styles.inventoryOverlay}>
+              <View style={styles.inventoryPanel}>
+                <Text style={styles.inventoryTitle}>SELECT FROM INVENTORY</Text>
+                <Text style={styles.inventoryHint}>Choose an item, chest, potion, tool, or material to add.</Text>
+                <ScrollView style={styles.inventoryScroll} showsVerticalScrollIndicator={false}>
+                  {inventoryEntries.length === 0 && (
+                    <Text style={styles.emptyOfferText}>No tradable inventory available.</Text>
+                  )}
+                  <View style={styles.bagGrid}>
+                    {inventoryEntries.map((entry, index) => {
+                      const value = entry.value as any;
+                      const key = entry.kind === "material"
+                        ? `material-${value.key}`
+                        : `${entry.kind}-${value.id}`;
+                      const alreadyOffered = myItems.some((item) => offerEntryKey(item) === offerEntryKey(
+                        entry.kind === "material"
+                          ? { kind: "material", material: value.material, count: 1 }
+                          : { kind: entry.kind, item: value },
+                      ));
+                      return (
+                        <Pressable
+                          key={key || String(index)}
+                          style={[styles.bagItem, alreadyOffered && styles.bagItemOffered]}
+                          disabled={alreadyOffered}
+                          onPress={() => handleAddInventoryEntry(entry)}
+                        >
+                          <Text style={styles.bagItemName} numberOfLines={2}>{entryName({ kind: entry.kind, ...(entry.kind === "material" ? value : { item: value }) })}</Text>
+                          <Text style={styles.bagItemRarity}>{entry.kind === "material" ? `Available ×${value.count}` : value.rarity ?? entry.kind}</Text>
+                          <Text style={styles.addItemText}>{alreadyOffered ? "Added" : "+ Add"}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </ScrollView>
+                <FantasyButton size="sm" variant="dark" label="BACK TO TRADE" onPress={() => setInventoryVisible(false)} fullWidth />
+              </View>
+            </View>
+          )}
+
+          {quantityEntry && (
+            <View style={styles.inventoryOverlay}>
+              <View style={styles.quantityPanel}>
+                <Text style={styles.inventoryTitle}>HOW MANY TO OFFER?</Text>
+                <Text style={styles.inventoryHint}>
+                  {quantityEntry.material.rarity} {quantityEntry.material.type} available: {quantityEntry.count}
+                </Text>
+                <TextInput
+                  style={styles.quantityInput}
+                  value={quantityInput}
+                  onChangeText={(value) => setQuantityInput(value.replace(/[^0-9]/g, ""))}
+                  keyboardType="numeric"
+                  selectTextOnFocus
+                  autoFocus
+                />
+                <View style={styles.pendingBtns}>
+                  <FantasyButton size="sm" variant="dark" label="CANCEL" onPress={() => setQuantityEntry(null)} style={{ flex: 1 }} />
+                  <FantasyButton size="sm" variant="gold" label="ADD TO TRADE" onPress={handleAddMaterialQuantity} style={{ flex: 1 }} />
+                </View>
+              </View>
+            </View>
           )}
 
           <FantasyButton
@@ -482,9 +590,63 @@ const styles = StyleSheet.create({
     width: "48%",
     gap: 2,
   },
+  bagItemOffered: {
+    opacity: 0.5,
+    borderColor: Colors.game.gold + "66",
+  },
   bagItemName: { fontSize: 11, fontFamily: "Inter_600SemiBold", color: Colors.game.text },
   bagItemRarity: { fontSize: 9, fontFamily: "Inter_400Regular", color: Colors.game.textMuted },
   addItemText: { fontSize: 10, fontFamily: "Inter_700Bold", color: Colors.game.gold, marginTop: 2 },
   actionRow: { flexDirection: "row", gap: 8, marginTop: 12 },
+  inventoryOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 5,
+    justifyContent: "center",
+    padding: 12,
+    backgroundColor: "rgba(7,4,9,0.92)",
+  },
+  inventoryPanel: {
+    maxHeight: "88%",
+    backgroundColor: Colors.game.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.game.gold + "66",
+    padding: 14,
+  },
+  inventoryTitle: {
+    fontSize: 13,
+    fontFamily: "Inter_700Bold",
+    color: Colors.game.gold,
+    letterSpacing: 1.2,
+    textAlign: "center",
+  },
+  inventoryHint: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    color: Colors.game.textMuted,
+    textAlign: "center",
+    marginTop: 5,
+    marginBottom: 10,
+  },
+  inventoryScroll: { maxHeight: 420 },
+  quantityPanel: {
+    backgroundColor: Colors.game.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.game.gold + "66",
+    padding: 16,
+  },
+  quantityInput: {
+    backgroundColor: Colors.game.background,
+    color: Colors.game.text,
+    borderColor: Colors.game.border,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontFamily: "Inter_500Medium",
+    marginBottom: 12,
+    textAlign: "center",
+  },
   closeBtn: { marginTop: 10 },
 });

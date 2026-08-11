@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { IncomingMessage, Server } from "http";
 import { WebSocket, WebSocketServer } from "ws";
-import { eq, or, and } from "drizzle-orm";
+import { eq, or, and, desc } from "drizzle-orm";
 import {
   db,
   usersTable,
@@ -9,6 +9,7 @@ import {
   auctionListingsTable,
   buyOrdersTable,
   pendingDeliveriesTable,
+  chatMessagesTable,
   tradesTable,
   friendsTable,
 } from "@workspace/db";
@@ -67,6 +68,7 @@ const players = new Map<string, Player>();
 const userIdMap = new Map<string, string>();         // usernameLower → playerId
 const auctionListings = new Map<string, AuctionListing>();
 const buyOrders = new Map<string, BuyOrder>();
+const tradeExecutionLocks = new Set<string>();
 let counter = 0;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -477,6 +479,179 @@ async function dbFlushDeliveries(usernameLower: string) {
   return rows;
 }
 
+type StoredChatMessage = {
+  id: string;
+  senderId: string;
+  senderUsername: string | null;
+  senderName: string;
+  recipientUsername?: string | null;
+  text: string;
+  ts: number;
+};
+
+async function dbSaveChatMessage(message: StoredChatMessage, channel: "public" | "dm") {
+  await db.insert(chatMessagesTable).values({
+    id: message.id,
+    channel,
+    senderId: message.senderId,
+    senderUsername: message.senderUsername,
+    senderName: message.senderName,
+    recipientUsername: message.recipientUsername ?? null,
+    text: message.text,
+    createdAt: message.ts,
+  }).onConflictDoNothing();
+}
+
+async function dbGetMessageHistory(usernameLower: string) {
+  const [publicRows, dmRows] = await Promise.all([
+    db.select().from(chatMessagesTable)
+      .where(eq(chatMessagesTable.channel, "public"))
+      .orderBy(desc(chatMessagesTable.createdAt))
+      .limit(200),
+    db.select().from(chatMessagesTable)
+      .where(and(
+        eq(chatMessagesTable.channel, "dm"),
+        or(
+          eq(chatMessagesTable.senderUsername, usernameLower),
+          eq(chatMessagesTable.recipientUsername, usernameLower),
+        ),
+      ))
+      .orderBy(desc(chatMessagesTable.createdAt))
+      .limit(500),
+  ]);
+
+  const toMessage = (row: typeof publicRows[number]) => ({
+    id: row.id,
+    senderId: row.senderId,
+    senderUsername: row.senderUsername,
+    senderName: row.senderName,
+    text: row.text,
+    ts: Number(row.createdAt),
+  });
+
+  return {
+    publicMessages: publicRows.reverse().map(toMessage),
+    directMessages: dmRows.reverse().map((row) => ({
+      ...toMessage(row),
+      toUsername: row.recipientUsername,
+    })),
+  };
+}
+
+async function sendMessageHistory(ws: WebSocket, usernameLower: string) {
+  try {
+    const history = await dbGetMessageHistory(usernameLower);
+    send(ws, { type: "chat_history", messages: history.publicMessages });
+    send(ws, { type: "dm_history", messages: history.directMessages });
+  } catch (err) {
+    logger.error({ err, username: usernameLower }, "Failed to load message history");
+  }
+}
+
+function normalizeTradeEntries(offer: Record<string, unknown> | undefined): any[] {
+  return Array.isArray(offer?.items) ? offer!.items as any[] : [];
+}
+
+function tradeEntryKind(entry: any): "item" | "chest" | "potion" | "tool" | "material" {
+  if (entry?.kind === "chest" || entry?.kind === "potion" || entry?.kind === "tool" || entry?.kind === "material") {
+    return entry.kind;
+  }
+  return "item";
+}
+
+function validateTradeOffer(char: Record<string, unknown>, offer: Record<string, unknown>) {
+  const itemBag = Array.isArray(char.itemBag) ? char.itemBag as any[] : [];
+  const chestBag = Array.isArray(char.chestBag) ? char.chestBag as any[] : [];
+  const potionBag = Array.isArray(char.potionBag) ? char.potionBag as any[] : [];
+  const toolBag = Array.isArray(char.toolBag) ? char.toolBag as any[] : [];
+  const materials = Array.isArray(char.materials) ? char.materials as any[] : [];
+  const used = new Set<string>();
+  const materialCounts = new Map<string, number>();
+
+  for (const entry of normalizeTradeEntries(offer)) {
+    const kind = tradeEntryKind(entry);
+    if (kind === "material") {
+      const material = entry.material;
+      const count = Math.floor(Number(entry.count));
+      if (!material || count < 1) return `Invalid material offer.`;
+      const key = `${material.type}|${material.rarity}|${material.version}`;
+      const available = materials.find((m) => m.key === key)?.count ?? 0;
+      const nextCount = (materialCounts.get(key) ?? 0) + count;
+      if (nextCount > Number(available)) {
+        return `You don't have enough ${material.rarity} ${material.type} to make that offer.`;
+      }
+      materialCounts.set(key, nextCount);
+      continue;
+    }
+
+    const offeredItem = entry.item ?? entry;
+    const id = String(offeredItem?.id ?? "");
+    if (!id || used.has(`${kind}:${id}`)) return "An item was offered more than once.";
+    if (offeredItem?.tradable === false) return `"${offeredItem?.name ?? offeredItem?.type ?? "This item"}" cannot be traded.`;
+    used.add(`${kind}:${id}`);
+    const bag = kind === "chest" ? chestBag : kind === "potion" ? potionBag : kind === "tool" ? toolBag : itemBag;
+    if (!bag.some((item) => String(item.id) === id)) {
+      return `Item "${offeredItem?.name ?? offeredItem?.type ?? "Unknown"}" is no longer in your inventory.`;
+    }
+  }
+
+  const gold = Math.floor(Number(offer.gold ?? 0));
+  if (!Number.isFinite(gold) || gold < 0) return "Gold offer is invalid.";
+  return null;
+}
+
+function removeTradeOfferFromState(char: Record<string, unknown>, offer: Record<string, unknown>) {
+  const next = {
+    itemBag: Array.isArray(char.itemBag) ? [...char.itemBag as any[]] : [],
+    chestBag: Array.isArray(char.chestBag) ? [...char.chestBag as any[]] : [],
+    potionBag: Array.isArray(char.potionBag) ? [...char.potionBag as any[]] : [],
+    toolBag: Array.isArray(char.toolBag) ? [...char.toolBag as any[]] : [],
+    materials: Array.isArray(char.materials) ? [...char.materials as any[]] : [],
+  };
+  for (const entry of normalizeTradeEntries(offer)) {
+    const kind = tradeEntryKind(entry);
+    if (kind === "material") {
+      const material = entry.material;
+      const count = Math.floor(Number(entry.count));
+      const key = `${material.type}|${material.rarity}|${material.version}`;
+      next.materials = next.materials
+        .map((m) => m.key === key ? { ...m, count: m.count - count } : m)
+        .filter((m) => m.count > 0);
+      continue;
+    }
+    const offeredItem = entry.item ?? entry;
+    const bagKey = kind === "chest" ? "chestBag" : kind === "potion" ? "potionBag" : kind === "tool" ? "toolBag" : "itemBag";
+    next[bagKey] = next[bagKey].filter((item: any) => String(item.id) !== String(offeredItem.id));
+  }
+  return next;
+}
+
+function addTradeOfferToState(char: Record<string, unknown>, offer: Record<string, unknown>) {
+  const next = {
+    itemBag: Array.isArray(char.itemBag) ? [...char.itemBag as any[]] : [],
+    chestBag: Array.isArray(char.chestBag) ? [...char.chestBag as any[]] : [],
+    potionBag: Array.isArray(char.potionBag) ? [...char.potionBag as any[]] : [],
+    toolBag: Array.isArray(char.toolBag) ? [...char.toolBag as any[]] : [],
+    materials: Array.isArray(char.materials) ? [...char.materials as any[]] : [],
+  };
+  for (const entry of normalizeTradeEntries(offer)) {
+    const kind = tradeEntryKind(entry);
+    if (kind === "material") {
+      const material = entry.material;
+      const count = Math.floor(Number(entry.count));
+      const key = `${material.type}|${material.rarity}|${material.version}`;
+      const idx = next.materials.findIndex((m) => m.key === key);
+      if (idx >= 0) next.materials[idx] = { ...next.materials[idx], count: next.materials[idx].count + count };
+      else next.materials.push({ key, material, count });
+      continue;
+    }
+    const offeredItem = entry.item ?? entry;
+    const bagKey = kind === "chest" ? "chestBag" : kind === "potion" ? "potionBag" : kind === "tool" ? "toolBag" : "itemBag";
+    next[bagKey].push(offeredItem);
+  }
+  return next;
+}
+
 // ─── Startup: load AH data from DB ───────────────────────────────────────────
 
 async function loadFromDb() {
@@ -664,12 +839,12 @@ async function dbUpdateLastSeen(usernameLower: string): Promise<void> {
 
 // ─── Offline-capable trade execution ─────────────────────────────────────────────────────────
 
-async function tryExecuteTrade(tradeId: string, trade: ServerTrade): Promise<boolean> {
+async function executeTradeUnlocked(tradeId: string, trade: ServerTrade): Promise<boolean> {
   // Idempotency guard: if trade is already completed, skip
   if (trade.status === "completed") return true;
 
-  const aOffer = trade.initiatorOffer as any;
-  const bOffer = trade.recipientOffer as any;
+  const aOffer = trade.initiatorOffer as Record<string, unknown>;
+  const bOffer = trade.recipientOffer as Record<string, unknown>;
 
   // Load both game states from DB (offline-safe)
   const aUser = await dbGetUser(trade.initiator);
@@ -684,63 +859,54 @@ async function tryExecuteTrade(tradeId: string, trade: ServerTrade): Promise<boo
   const aGold = Math.max(0, Number(aChar.gold ?? 0));
   const bGold = Math.max(0, Number(bChar.gold ?? 0));
 
-  if ((aOffer.gold ?? 0) > 0 && aGold < (aOffer.gold ?? 0)) {
+  const aGoldOffer = Math.floor(Number(aOffer.gold ?? 0));
+  const bGoldOffer = Math.floor(Number(bOffer.gold ?? 0));
+  const aOfferError = validateTradeOffer(aChar, aOffer);
+  const bOfferError = validateTradeOffer(bChar, bOffer);
+  if (aOfferError) {
+    const aPlayer = getPlayerByStableId(trade.initiator);
+    if (aPlayer) send(aPlayer.ws, { type: "trade_error", reason: aOfferError });
+    else await dbQueueDelivery(trade.initiator, "trade_error", { reason: aOfferError });
+    return false;
+  }
+  if (bOfferError) {
+    const bPlayer = getPlayerByStableId(trade.recipient);
+    if (bPlayer) send(bPlayer.ws, { type: "trade_error", reason: bOfferError });
+    else await dbQueueDelivery(trade.recipient, "trade_error", { reason: bOfferError });
+    return false;
+  }
+
+  if (aGoldOffer > 0 && aGold < aGoldOffer) {
     const aPlayer = getPlayerByStableId(trade.initiator);
     if (aPlayer) send(aPlayer.ws, { type: "trade_error", reason: "You don't have enough gold for your offer." });
     else await dbQueueDelivery(trade.initiator, "trade_error", { reason: "You don't have enough gold for your offer." });
     return false;
   }
-  if ((bOffer.gold ?? 0) > 0 && bGold < (bOffer.gold ?? 0)) {
+  if (bGoldOffer > 0 && bGold < bGoldOffer) {
     const bPlayer = getPlayerByStableId(trade.recipient);
     if (bPlayer) send(bPlayer.ws, { type: "trade_error", reason: "The other player doesn't have enough gold." });
     else await dbQueueDelivery(trade.recipient, "trade_error", { reason: "The other player doesn't have enough gold." });
     return false;
   }
 
-  const aItemBag = Array.isArray(aChar.itemBag) ? [...aChar.itemBag] : [];
-  const bItemBag = Array.isArray(bChar.itemBag) ? [...bChar.itemBag] : [];
+  // Execute only after both offers have been validated against the latest
+  // database state. This handles equipment and all inventory categories.
+  const aRemoved = removeTradeOfferFromState(aChar, aOffer);
+  const bRemoved = removeTradeOfferFromState(bChar, bOffer);
+  const aReceived = addTradeOfferToState(aRemoved, bOffer);
+  const bReceived = addTradeOfferToState(bRemoved, aOffer);
 
-  for (const item of (aOffer.items ?? [])) {
-    const itemId = (item as any).id;
-    if (!aItemBag.find((i: any) => i.id === itemId)) {
-      const aPlayer = getPlayerByStableId(trade.initiator);
-      if (aPlayer) send(aPlayer.ws, { type: "trade_error", reason: `Item "${(item as any).name ?? "Unknown"}" is no longer in your bag.` });
-      else await dbQueueDelivery(trade.initiator, "trade_error", { reason: `Item "${(item as any).name ?? "Unknown"}" is no longer in your bag.` });
-      return false;
-    }
-  }
-  for (const item of (bOffer.items ?? [])) {
-    const itemId = (item as any).id;
-    if (!bItemBag.find((i: any) => i.id === itemId)) {
-      const bPlayer = getPlayerByStableId(trade.recipient);
-      if (bPlayer) send(bPlayer.ws, { type: "trade_error", reason: `Item "${(item as any).name ?? "Unknown"}" is no longer in the other player's bag.` });
-      else await dbQueueDelivery(trade.recipient, "trade_error", { reason: `Item "${(item as any).name ?? "Unknown"}" is no longer in the other player's bag.` });
-      return false;
-    }
-  }
+  const aNewGold = Math.max(0, aGold - aGoldOffer + bGoldOffer);
+  const bNewGold = Math.max(0, bGold - bGoldOffer + aGoldOffer);
 
-  // Execute: remove offered items/gold, add received items/gold
-  for (const item of (aOffer.items ?? [])) {
-    const idx = aItemBag.findIndex((i: any) => i.id === (item as any).id);
-    if (idx >= 0) aItemBag.splice(idx, 1);
-  }
-  for (const item of (bOffer.items ?? [])) {
-    const idx = bItemBag.findIndex((i: any) => i.id === (item as any).id);
-    if (idx >= 0) bItemBag.splice(idx, 1);
-  }
-
-  for (const item of (bOffer.items ?? [])) {
-    aItemBag.push(item as any);
-  }
-  for (const item of (aOffer.items ?? [])) {
-    bItemBag.push(item as any);
-  }
-
-  const aNewGold = Math.max(0, aGold - (aOffer.gold ?? 0) + (bOffer.gold ?? 0));
-  const bNewGold = Math.max(0, bGold - (bOffer.gold ?? 0) + (aOffer.gold ?? 0));
-
-  const aNewState = { ...aState, character: { ...aChar, gold: aNewGold, itemBag: aItemBag } };
-  const bNewState = { ...bState, character: { ...bChar, gold: bNewGold, itemBag: bItemBag } };
+  const aNewState = {
+    ...aState,
+    character: { ...aChar, ...aReceived, gold: aNewGold },
+  };
+  const bNewState = {
+    ...bState,
+    character: { ...bChar, ...bReceived, gold: bNewGold },
+  };
 
   await dbUpdateGameState(trade.initiator, aNewState);
   await dbUpdateGameState(trade.recipient, bNewState);
@@ -771,6 +937,18 @@ async function tryExecuteTrade(tradeId: string, trade: ServerTrade): Promise<boo
 
   logger.info({ tradeId, initiator: trade.initiator, recipient: trade.recipient }, "Trade completed (offline-safe)");
   return true;
+}
+
+async function tryExecuteTrade(tradeId: string, trade: ServerTrade): Promise<boolean> {
+  // Both confirmation messages can arrive at nearly the same time. Only one
+  // request may validate, transfer, and finalize a given trade.
+  if (tradeExecutionLocks.has(tradeId)) return true;
+  tradeExecutionLocks.add(tradeId);
+  try {
+    return await executeTradeUnlocked(tradeId, trade);
+  } finally {
+    tradeExecutionLocks.delete(tradeId);
+  }
 }
 
 // ─── Message handler ──────────────────────────────────────────────────────────
@@ -848,6 +1026,7 @@ async function handleMessage(player: Player, raw: string) {
 
       player.cachedGameState = msg.gameState ?? null;
       send(player.ws, { type: "auth_ok", username, token, gameState: msg.gameState ?? null, yourId: username });
+      await sendMessageHistory(player.ws, username.toLowerCase());
       dbUpdateLastSeen(username.toLowerCase()).catch(() => {});
       logger.info({ username, email }, "User registered and logged in");
     } catch (err) {
@@ -891,6 +1070,7 @@ async function handleMessage(player: Player, raw: string) {
       const pending = await dbFlushDeliveries(uname);
       const ws = player.ws;
       send(ws, { type: "auth_ok", username: user.username, token, gameState: user.gameState, yourId: user.username });
+      await sendMessageHistory(ws, uname);
       dbUpdateLastSeen(uname).catch(() => {});
       for (const d of pending) {
         send(ws, { type: d.deliveryType, ...d.payload });
@@ -952,6 +1132,7 @@ async function handleMessage(player: Player, raw: string) {
       const pending = await dbFlushDeliveries(session.usernameLower);
       const ws = player.ws;
       send(ws, { type: "auth_ok", username: user.username, token: newToken, gameState: user.gameState, yourId: user.username });
+       await sendMessageHistory(ws, session.usernameLower);
       for (const d of pending) {
         send(ws, { type: d.deliveryType, ...d.payload });
       }
@@ -1033,15 +1214,19 @@ async function handleMessage(player: Player, raw: string) {
   } else if (msg.type === "chat") {
     const text = String(msg.text || "").trim().slice(0, 300);
     if (!text || !player.name) return;
-    broadcastAll({
+    const chatPayload = {
       type: "chat",
       id: `msg-${Date.now()}-${player.id}`,
-      senderId: player.id,
+      senderId: stableId(player),
       senderName: player.name,
       senderUsername: player.username?.toLowerCase() ?? null,
       text,
       ts: Date.now(),
-    });
+    };
+    await dbSaveChatMessage(chatPayload, "public").catch((err) =>
+      logger.error({ err }, "Failed to persist public chat message"),
+    );
+    broadcastAll(chatPayload);
 
   // ── dm ───────────────────────────────────────────────────────────────────────
   } else if (msg.type === "dm") {
@@ -1053,6 +1238,15 @@ async function handleMessage(player: Player, raw: string) {
     const fromUsername = (player.username ?? "").toLowerCase();
     const dmId = `dm-${ts}-${player.id}`;
     const dmPayload = { type: "dm", id: dmId, fromName, fromUsername, toUsername, text, ts };
+    await dbSaveChatMessage({
+      id: dmId,
+      senderId: stableId(player),
+      senderUsername: fromUsername,
+      senderName: fromName,
+      recipientUsername: toUsername,
+      text,
+      ts,
+    }, "dm").catch((err) => logger.error({ err }, "Failed to persist direct message"));
     // Deliver to target if they are online
     const target = getOnlineUser(toUsername);
     if (target) {

@@ -18,6 +18,7 @@ import { BannerLabel, FantasyButton } from "@/components/ui";
 import { ChatMessage, useMultiplayer } from "@/context/MultiplayerContext";
 import { PlayerProfileModal } from "@/components/PlayerProfileModal";
 import { FriendsModal } from "@/components/FriendsModal";
+import { TradeModal } from "@/components/TradeModal";
 
 function MessageBubble({ msg, isOwn, onPressPlayer }: { msg: ChatMessage; isOwn: boolean; onPressPlayer: (username: string) => void }) {
   const time = new Date(msg.ts).toLocaleTimeString([], {
@@ -87,11 +88,12 @@ export function ChatModal({ visible, onClose }: ChatModalProps) {
   const bottomPad = Platform.OS === "web" ? 12 : insets.bottom;
 
   const [draft, setDraft] = React.useState("");
-  const [section, setSection] = useState<"public" | "private" | "friends">("public");
+  const [section, setSection] = useState<"public" | "private" | "friends" | "trades">("public");
   const [privatePartner, setPrivatePartner] = useState<string | null>(null);
   const [privatePartnerInput, setPrivatePartnerInput] = useState("");
   const [privateDraft, setPrivateDraft] = useState("");
   const [showFriendsModal, setShowFriendsModal] = useState(false);
+  const [showTradeModal, setShowTradeModal] = useState(false);
   const inputRef = useRef<TextInput>(null);
   const [profileUsername, setProfileUsername] = useState<string | null>(null);
 
@@ -204,6 +206,18 @@ export function ChatModal({ visible, onClose }: ChatModalProps) {
             {(friendRequests.length > 0 || incomingTradeRequest || activeTrades.length > 0) && (
               <View style={styles.sectionBadge}>
                 <Text style={styles.sectionBadgeText}>{friendRequests.length + activeTrades.length + (incomingTradeRequest ? 1 : 0)}</Text>
+              </View>
+            )}
+          </Pressable>
+          <Pressable
+            style={[styles.sectionTab, section === "trades" && styles.sectionTabActive]}
+            onPress={() => setSection("trades")}
+          >
+            <Feather name="repeat" size={14} color={section === "trades" ? Colors.game.gold : Colors.game.textMuted} />
+            <Text style={[styles.sectionTabText, section === "trades" && styles.sectionTabTextActive]}>TRADES</Text>
+            {(incomingTradeRequest || activeTrades.length > 0) && (
+              <View style={styles.sectionBadge}>
+                <Text style={styles.sectionBadgeText}>{activeTrades.length + (incomingTradeRequest ? 1 : 0)}</Text>
               </View>
             )}
           </Pressable>
@@ -370,9 +384,9 @@ export function ChatModal({ visible, onClose }: ChatModalProps) {
         {section === "friends" && (
           <View style={styles.friendsSection}>
             <Feather name="users" size={34} color={Colors.game.gold} />
-            <Text style={styles.sectionTitle}>FRIENDS & TRADING</Text>
+            <Text style={styles.sectionTitle}>FRIENDS</Text>
             <Text style={styles.sectionHint}>
-              Friends, pending requests, and trading offers are managed together in one place.
+              Manage your allies and friend requests here.
             </Text>
             <View style={styles.friendsSummary}>
               <View style={styles.summaryItem}><Text style={styles.summaryValue}>{friends.length}</Text><Text style={styles.summaryLabel}>FRIENDS</Text></View>
@@ -389,7 +403,32 @@ export function ChatModal({ visible, onClose }: ChatModalProps) {
               label="OPEN FRIENDS"
               onPress={() => setShowFriendsModal(true)}
             />
-            <Text style={styles.friendsHint}>The Friends panel includes a Trading tab for pending and active trades.</Text>
+            <Text style={styles.friendsHint}>Trading has its own section in this chat window.</Text>
+          </View>
+        )}
+
+        {section === "trades" && (
+          <View style={styles.friendsSection}>
+            <Feather name="repeat" size={34} color={Colors.game.gold} />
+            <Text style={styles.sectionTitle}>TRADES</Text>
+            <Text style={styles.sectionHint}>
+              Review trade requests, choose inventory items, and confirm when both sides are ready.
+            </Text>
+            <View style={styles.friendsSummary}>
+              <View style={styles.summaryItem}>
+                <Text style={styles.summaryValue}>{activeTrades.length + (incomingTradeRequest ? 1 : 0)}</Text>
+                <Text style={styles.summaryLabel}>OPEN TRADES</Text>
+              </View>
+            </View>
+            <FantasyButton
+              icon="repeat"
+              variant="gold"
+              size="md"
+              fullWidth
+              label="OPEN TRADING"
+              onPress={() => setShowTradeModal(true)}
+            />
+            <Text style={styles.friendsHint}>Trade changes automatically reset both confirmations.</Text>
           </View>
         )}
       </LinearGradient>
@@ -402,6 +441,10 @@ export function ChatModal({ visible, onClose }: ChatModalProps) {
       <FriendsModal
         visible={showFriendsModal}
         onClose={() => setShowFriendsModal(false)}
+      />
+      <TradeModal
+        visible={showTradeModal}
+        onClose={() => setShowTradeModal(false)}
       />
     </Modal>
   );

@@ -64,6 +64,17 @@ export const pendingDeliveriesTable = pgTable("pending_deliveries", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const chatMessagesTable = pgTable("chat_messages", {
+  id: text("id").primaryKey(),
+  channel: text("channel").notNull(),
+  senderId: text("sender_id").notNull(),
+  senderUsername: text("sender_username"),
+  senderName: text("sender_name").notNull(),
+  recipientUsername: text("recipient_username"),
+  text: text("text").notNull(),
+  createdAt: bigint("created_at", { mode: "number" }).notNull(),
+});
+
 export const tradesTable = pgTable("trades", {
   id: text("id").primaryKey(),
   initiator: text("initiator").notNull(),

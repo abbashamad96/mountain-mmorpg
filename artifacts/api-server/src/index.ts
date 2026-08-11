@@ -29,6 +29,17 @@ async function ensureSocialTables() {
       created_at BIGINT NOT NULL,
       updated_at BIGINT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS chat_messages (
+      id TEXT PRIMARY KEY,
+      channel TEXT NOT NULL,
+      sender_id TEXT NOT NULL,
+      sender_username TEXT,
+      sender_name TEXT NOT NULL,
+      recipient_username TEXT,
+      text TEXT NOT NULL,
+      created_at BIGINT NOT NULL
+    );
   `);
   logger.info("Social tables verified");
 }
