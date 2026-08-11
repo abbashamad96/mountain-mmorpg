@@ -20,15 +20,29 @@ export const DUNGEON_HP_REGEN_PCT = 0.005; // 0.5% per explore
 export const DUNGEON_K = 32;
 
 // ─── Rarity Rolling with dungeon-level scaling ────────────────────────────────
-// Common stays fixed; all higher rarities scale up by (1 + 0.02*level)
-// making rarer encounters proportionally more common deeper in.
+// Higher rarities scale up by (1 + 0.02*level). The extra weight is taken from
+// Common, Uncommon, and Rare in a 60/30/10 split. If a source reaches zero,
+// its remaining deduction cascades to the next source.
 
 const BASE_RARITY_WEIGHTS = [55, 25, 10, 5.9, 2.9, 0.98, 0.2, 0.02];
+const RARITY_REDUCTION_SHARES = [0.6, 0.3, 0.1];
 
 export function rollDungeonRarity(dungeonLevel: number): RarityName {
-  const weights = BASE_RARITY_WEIGHTS.map((w, i) =>
+  const scaledWeights = BASE_RARITY_WEIGHTS.map((w, i) =>
     i === 0 ? w : w * (1 + 0.02 * dungeonLevel),
   );
+  const extraWeight = scaledWeights
+    .slice(1)
+    .reduce((sum, weight, i) => sum + weight - BASE_RARITY_WEIGHTS[i + 1], 0);
+
+  let overflow = 0;
+  const sourceWeights = scaledWeights.slice(0, 3).map((weight, i) => {
+    const requestedReduction = extraWeight * RARITY_REDUCTION_SHARES[i] + overflow;
+    const reduction = Math.min(weight, requestedReduction);
+    overflow = requestedReduction - reduction;
+    return weight - reduction;
+  });
+  const weights = [...sourceWeights, ...scaledWeights.slice(3)];
   const total = weights.reduce((a, b) => a + b, 0);
   let r = Math.random() * total;
   for (let i = 0; i < RARITIES.length; i++) {
