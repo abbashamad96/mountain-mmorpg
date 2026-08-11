@@ -92,12 +92,27 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
     : false;
 
   const char = gameState.character;
+  const itemBag = Array.isArray(char.itemBag) ? char.itemBag : [];
+  const chestBag = Array.isArray(char.chestBag) ? char.chestBag : [];
+  const potionBag = Array.isArray(char.potionBag) ? char.potionBag : [];
+  const toolBag = Array.isArray(char.toolBag) ? char.toolBag : [];
+  const materials = Array.isArray(char.materials) ? char.materials : [];
   const inventoryEntries = [
-    ...(char.itemBag ?? []).filter((item) => item.tradable !== false).map((value) => ({ kind: "item", value })),
-    ...(char.chestBag ?? []).filter((item) => item.tradable !== false).map((value) => ({ kind: "chest", value })),
-    ...(char.potionBag ?? []).filter((item) => item.tradable !== false).map((value) => ({ kind: "potion", value })),
-    ...(char.toolBag ?? []).filter((item) => item.tradable !== false).map((value) => ({ kind: "tool", value })),
-    ...(char.materials ?? []).map((value) => ({ kind: "material", value })),
+    ...itemBag
+      .filter((item) => item && typeof item === "object" && item.tradable !== false)
+      .map((value) => ({ kind: "item", value })),
+    ...chestBag
+      .filter((item) => item && typeof item === "object" && item.tradable !== false)
+      .map((value) => ({ kind: "chest", value })),
+    ...potionBag
+      .filter((item) => item && typeof item === "object" && item.tradable !== false)
+      .map((value) => ({ kind: "potion", value })),
+    ...toolBag
+      .filter((item) => item && typeof item === "object" && item.tradable !== false)
+      .map((value) => ({ kind: "tool", value })),
+    ...materials
+      .filter((value) => value && typeof value === "object" && value.material && typeof value.material === "object")
+      .map((value) => ({ kind: "material", value })),
   ];
 
   function offerEntryKey(entry: any): string {

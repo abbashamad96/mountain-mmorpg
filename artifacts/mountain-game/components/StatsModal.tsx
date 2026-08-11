@@ -128,26 +128,6 @@ const EMPTY_MATERIAL_COUNTS: Record<MaterialType, number> = {
   RubyShard: 0,
 };
 
-const INVENTORY_GLYPHS: Record<InventoryCategory, string> = {
-  equipment: "⚔",
-  potions: "⚗",
-  leather: "🔪",
-  ores: "⛏",
-  wood: "🪵",
-  herbs: "🌿",
-  ruby: "💎",
-  chests: "📦",
-  tools: "🛠",
-};
-
-const MATERIAL_GLYPHS: Record<MaterialType, string> = {
-  Ore: "⛏",
-  Wood: "🪵",
-  Herb: "🌿",
-  Leather: "🔪",
-  RubyShard: "💎",
-};
-
 const ITEM_SLOTS: ItemSlot[] = ["Weapon", "Armor", "Boots", "Helmet", "Amulet", "Ring"];
 const POTION_TYPES: PotionType[] = ["Gold", "XP", "Exploration", "Energy", "Heal"];
 const POTION_RARITIES: PotionRarity[] = ["Common", "Uncommon", "Rare", "Epic", "Elite", "Legendary"];
@@ -599,11 +579,64 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     return materialCounts[materialType[category as keyof typeof materialType]];
   };
 
-  // Keep the legacy, unreachable renderer's data inert. In particular, do not
-  // build duplicate arrays for a multi-thousand bag during the open render.
-  const groupedInventory: Record<MaterialType, MaterialEntry[]> = { Ore: [], Wood: [], Herb: [], Leather: [], RubyShard: [] };
-  const chestStacks: ChestStack[] = [];
-  const potionStacks: PotionStack[] = [];
+  const validItemBag = itemBag.filter((item) =>
+    item &&
+    typeof item.id === "string" &&
+    typeof item.name === "string" &&
+    isItemRarity(item.rarity) &&
+    isItemSlot(item.slot) &&
+    isItemTier(item.tier) &&
+    isItemQuality(item.quality) &&
+    isItemStats(item.stats),
+  );
+  const groupedInventory = useMemo(() => {
+    const grouped: Record<MaterialType, MaterialEntry[]> = {
+      Ore: [], Wood: [], Herb: [], Leather: [], RubyShard: [],
+    };
+    for (const entry of materials) {
+      if (
+        entry?.material &&
+        Object.prototype.hasOwnProperty.call(grouped, entry.material.type) &&
+        isItemRarity(entry.material.rarity) &&
+        isItemTier(entry.material.version) &&
+        typeof entry.key === "string" &&
+        typeof entry.count === "number" &&
+        Number.isFinite(entry.count)
+      ) {
+        grouped[entry.material.type].push(entry);
+      }
+    }
+    return grouped;
+  }, [materials]);
+  const chestStacks = useMemo(() => {
+    const stacks = new Map<string, ChestStack>();
+    for (const chest of chestBag) {
+      if (!chest || !isItemRarity(chest.rarity) || !isItemTier(chest.tier)) continue;
+      const key = `${chest.rarity}|${chest.tier}`;
+      const existing = stacks.get(key);
+      if (existing) existing.count++;
+      else stacks.set(key, { rep: chest, count: 1 });
+    }
+    return Array.from(stacks.values());
+  }, [chestBag]);
+  const potionStacks = useMemo(() => {
+    const stacks = new Map<string, PotionStack>();
+    for (const potion of potionBag) {
+      if (
+        !potion ||
+        typeof potion.id !== "string" ||
+        !isPotionType(potion.type) ||
+        !isPotionRarity(potion.rarity) ||
+        !isItemTier(potion.tier) ||
+        typeof potion.effectPercent !== "number"
+      ) continue;
+      const key = `${potion.type}|${potion.rarity}|${potion.tier}`;
+      const existing = stacks.get(key);
+      if (existing) existing.count++;
+      else stacks.set(key, { rep: potion, count: 1 });
+    }
+    return Array.from(stacks.values());
+  }, [potionBag]);
 
   const inventoryCells = useMemo(() => {
     if (!inventoryReady || activeTab !== "inventory") return [];
@@ -791,7 +824,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
           )}
 
           {/* ── Inventory tab ───────────────────────────────────────────── */}
-          {activeTab === "inventory" && (
+          {false && activeTab === "inventory" && (
             <View style={styles.virtualInventory}>
               <ScrollView
                 horizontal
@@ -889,19 +922,6 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
                       onPress={selectEquipment}
                     >
                       <RivetFrame color={selected ? Colors.game.green : color}>
-                        <View style={[styles.virtualGlyph, { borderColor: color }]}>
-                          <Text style={[styles.virtualGlyphText, { color }]}>
-                            {cell.kind === "material"
-                              ? MATERIAL_GLYPHS[value.material.type as MaterialType]
-                              : cell.kind === "equipment"
-                                ? INVENTORY_GLYPHS.equipment
-                                : cell.kind === "potion"
-                                  ? INVENTORY_GLYPHS.potions
-                                  : cell.kind === "chest"
-                                    ? INVENTORY_GLYPHS.chests
-                                    : INVENTORY_GLYPHS.tools}
-                          </Text>
-                        </View>
                         {selected && <View style={styles.virtualSelected}><Text style={styles.checkMark}>✓</Text></View>}
                       </RivetFrame>
                       <Text style={[styles.virtualName, { color }]} numberOfLines={2}>
@@ -954,13 +974,13 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
               )}
               {batchResult?.open && (
                 <BatchResultModal
-                  result={batchResult}
+                  result={batchResult!}
                   onClose={() => setBatchResult(null)}
                 />
               )}
             </View>
           )}
-          {false && activeTab === "inventory" && (
+          {activeTab === "inventory" && (
             <View style={{ flex: 1 }}>
 
             {/* ── Batch action bar (multi-select mode) ── */}
@@ -1128,13 +1148,13 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
                   )}
 
                   {/* ── Equipment ── */}
-                  {(char.itemBag?.length ?? 0) > 0 && (() => {
+                  {validItemBag.length > 0 && (() => {
                     const slots = ["Weapon", "Armor", "Boots", "Helmet", "Amulet", "Ring"];
                     const slotIcons: Record<string, string> = { Weapon: "⚔", Armor: "🛡", Boots: "👢", Helmet: "⛑", Amulet: "📿", Ring: "💍" };
                     const slotColors: Record<string, string> = { Weapon: Colors.game.red, Armor: Colors.game.blue, Boots: "#D4A574", Helmet: "#A0A0A0", Amulet: Colors.game.purpleLight, Ring: Colors.game.gold };
                     const bySlot = new Map<string, GameItem[]>();
                     for (const s of slots) bySlot.set(s, []);
-                    for (const item of char.itemBag!) bySlot.get(item.slot)!.push(item);
+                    for (const item of validItemBag) bySlot.get(item.slot)!.push(item);
                     for (const items of bySlot.values()) {
                       items.sort((a, b) => {
                         const ra = ITEM_RARITIES.indexOf(a.rarity);
@@ -1213,7 +1233,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
             </ScrollView>
 
             {/* ── Select toggle button ── */}
-            {(char.itemBag?.length ?? 0) > 0 && (
+            {validItemBag.length > 0 && (
               <FantasyButton
                 style={styles.selectToggleBtn}
                 textStyle={styles.selectToggleTxt}
