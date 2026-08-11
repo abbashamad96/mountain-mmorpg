@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from "react";
 import {
+  InteractionManager,
   Modal,
   FlatList,
   Pressable,
@@ -107,6 +108,10 @@ const INVENTORY_CATEGORIES: { key: InventoryCategory; label: string; icon: strin
   { key: "tools", label: "Tools", icon: "🛠", color: Colors.game.blueLight },
 ];
 
+const MAX_INVENTORY_CELLS = 120;
+
+type PotionStack = { rep: Potion; count: number };
+type ChestStack = { rep: ItemChest; count: number };
 // ─── Item detail modal ────────────────────────────────────────────────────────
 
 function ItemDetailModal({
@@ -389,10 +394,22 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
   const [selectedPotion, setSelectedPotion] = useState<Potion | null>(null);
   const [activeTab, setActiveTab] = useState<"inventory" | "equipment" | "tools" | "odds">("inventory");
   const [inventoryCategory, setInventoryCategory] = useState<InventoryCategory>("equipment");
+  const [inventoryReady, setInventoryReady] = useState(false);
 
   // Sync tab when modal opens with a new defaultTab
   useEffect(() => {
     if (visible && defaultTab) setActiveTab(defaultTab);
+  }, [visible, defaultTab]);
+  useEffect(() => {
+    if (!visible || defaultTab !== "inventory") {
+      setInventoryReady(false);
+      return;
+    }
+    setInventoryReady(false);
+    const interaction = InteractionManager.runAfterInteractions(() => {
+      setInventoryReady(true);
+    });
+    return () => interaction.cancel();
   }, [visible, defaultTab]);
   const [expandedSlots, setExpandedSlots] = useState<Set<string>>(new Set(["Wood", "Ore", "Herb", "Leather", "Chests", "Potions", "Weapon", "Armor", "Boots", "Helmet", "Amulet", "Ring"]));
   const [multiSelectMode, setMultiSelectMode] = useState(false);
@@ -476,109 +493,116 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     setSelectedItemIds(new Set((char.itemBag ?? []).map(i => i.id)));
   };
 
-  // Group inventory by material type, sort each group by rarity (highest first)
-  const groupedInventory = useMemo(() => {
-    const groups: Record<MaterialType, MaterialEntry[]> = {
-      Ore: [], Wood: [], Herb: [], Leather: [], RubyShard: [],
-    };
-    for (const entry of char.materials) {
-      groups[entry.material.type]?.push(entry);
+  const materials = Array.isArray(char.materials) ? char.materials : [];
+  const itemBag = Array.isArray(char.itemBag) ? char.itemBag : [];
+  const chestBag = Array.isArray(char.chestBag) ? char.chestBag : [];
+  const potionBag = Array.isArray(char.potionBag) ? char.potionBag : [];
+  const toolBag = Array.isArray(char.toolBag) ? char.toolBag : [];
+  const totalItems = materials.length + chestBag.length + itemBag.length + potionBag.length;
+  const materialCounts = useMemo(() => {
+    const counts: Record<MaterialType, number> = { Ore: 0, Wood: 0, Herb: 0, Leather: 0, RubyShard: 0 };
+    for (const entry of materials) {
+      if (entry?.material && entry.material.type in counts) counts[entry.material.type] += entry.count || 0;
     }
-    for (const type of Object.keys(groups) as MaterialType[]) {
-      groups[type].sort((a, b) => {
-        const aIdx = RARITIES.indexOf(a.material.rarity);
-        const bIdx = RARITIES.indexOf(b.material.rarity);
-        return bIdx - aIdx;
-      });
-    }
-    return groups;
-  }, [char.materials]);
-
-  const totalItems = char.materials.length + (char.chestBag?.length ?? 0) + (char.itemBag?.length ?? 0) + (char.potionBag?.length ?? 0);
-  const chestStacks = useMemo(() => {
-    const stacks = new Map<string, { rep: ItemChest; count: number }>();
-    for (const c of char.chestBag ?? []) {
-      const key = `${c.rarity}-${c.tier}`;
-      if (!stacks.has(key)) stacks.set(key, { rep: c, count: 0 });
-      stacks.get(key)!.count++;
-    }
-    return Array.from(stacks.values());
-  }, [char.chestBag]);
-
-  const potionStacks = useMemo(() => {
-    const stacks = new Map<string, { rep: Potion; count: number }>();
-    for (const p of char.potionBag ?? []) {
-      // Guard: skip any non-Potion objects that may have ended up in potionBag
-      if (!("effectPercent" in p)) continue;
-      const key = `${p.type}|${p.rarity}|${p.tier}`;
-      if (!stacks.has(key)) stacks.set(key, { rep: p as Potion, count: 0 });
-      stacks.get(key)!.count++;
-    }
-    return Array.from(stacks.values());
-  }, [char.potionBag]);
-  const inventoryCells = useMemo(() => {
-    const rarityIndex = (rarity: string) => {
-      const index = (ITEM_RARITIES as readonly string[]).indexOf(rarity);
-      return index >= 0 ? index : RARITIES.indexOf(rarity as any);
-    };
-    const sortByRarity = (a: any, b: any) =>
-      rarityIndex(b.rarity ?? b.material?.rarity) - rarityIndex(a.rarity ?? a.material?.rarity);
-
-    if (inventoryCategory === "equipment") {
-      return [...(char.itemBag ?? [])].sort((a, b) => {
-        const rarityDiff = sortByRarity(a, b);
-        return rarityDiff || b.tier - a.tier;
-      }).map((value) => ({ kind: "equipment" as const, key: value.id, value }));
-    }
-    if (inventoryCategory === "potions") {
-      return [...potionStacks].sort((a, b) => sortByRarity(a.rep, b.rep))
-        .map((stack) => ({ kind: "potion" as const, key: `${stack.rep.type}|${stack.rep.rarity}|${stack.rep.tier}`, value: stack.rep, count: stack.count }));
-    }
-    if (inventoryCategory === "chests") {
-      return [...chestStacks].sort((a, b) => sortByRarity(a.rep, b.rep) || b.rep.tier - a.rep.tier)
-        .map((stack) => ({ kind: "chest" as const, key: `${stack.rep.rarity}|${stack.rep.tier}`, value: stack.rep, count: stack.count }));
-    }
-    if (inventoryCategory === "tools") {
-      return [...(char.toolBag ?? [])].sort((a, b) => sortByRarity(a, b))
-        .map((value) => ({ kind: "tool" as const, key: value.id, value }));
-    }
-    const materialType: Record<InventoryCategory, MaterialType | null> = {
-      leather: "Leather",
-      ores: "Ore",
-      wood: "Wood",
-      herbs: "Herb",
-      ruby: "RubyShard",
-      equipment: null,
-      potions: null,
-      chests: null,
-      tools: null,
-    };
-    const type = materialType[inventoryCategory];
-    return [...(char.materials ?? [])]
-      .filter((entry) => entry.material.type === type)
-      .sort((a, b) => sortByRarity(a.material, b.material))
-      .map((value) => ({ kind: "material" as const, key: value.key, value, count: value.count }));
-  }, [char.itemBag, char.materials, char.toolBag, chestStacks, inventoryCategory, potionStacks]);
+    return counts;
+  }, [materials]);
 
   const inventoryCount = (category: InventoryCategory) => {
     if (category === "equipment") return char.itemBag?.length ?? 0;
     if (category === "potions") return char.potionBag?.length ?? 0;
     if (category === "chests") return char.chestBag?.length ?? 0;
     if (category === "tools") return char.toolBag?.length ?? 0;
-    const materialType: Record<InventoryCategory, MaterialType | null> = {
+    const materialType: Record<Exclude<InventoryCategory, "equipment" | "potions" | "chests" | "tools">, MaterialType> = {
       leather: "Leather", ores: "Ore", wood: "Wood", herbs: "Herb", ruby: "RubyShard",
-      equipment: null, potions: null, chests: null, tools: null,
     };
-    return (char.materials ?? [])
-      .filter((entry) => entry.material.type === materialType[category])
-      .reduce((total, entry) => total + entry.count, 0);
+    return materialCounts[materialType[category as keyof typeof materialType]];
   };
+
+  // Keep the legacy, unreachable renderer's data inert. In particular, do not
+  // build duplicate arrays for a multi-thousand bag during the open render.
+  const groupedInventory: Record<MaterialType, MaterialEntry[]> = { Ore: [], Wood: [], Herb: [], Leather: [], RubyShard: [] };
+  const chestStacks: ChestStack[] = [];
+  const potionStacks: PotionStack[] = [];
+
+  const inventoryCells = useMemo(() => {
+    if (!inventoryReady || activeTab !== "inventory") return [];
+    const rarityIndex = (rarity: unknown) => {
+      const value = typeof rarity === "string" ? rarity : "";
+      const itemIndex = ITEM_RARITIES.indexOf(value as typeof ITEM_RARITIES[number]);
+      return itemIndex >= 0 ? itemIndex : RARITIES.indexOf(value as typeof RARITIES[number]);
+    };
+    const insertTop = <T,>(list: T[], value: T, compare: (a: T, b: T) => number) => {
+      let index = 0;
+      while (index < list.length && compare(value, list[index]) >= 0) index++;
+      list.splice(index, 0, value);
+      if (list.length > MAX_INVENTORY_CELLS) list.pop();
+    };
+    const compareRarity = (a: { rarity?: unknown }, b: { rarity?: unknown }) => {
+      const rarityDiff = rarityIndex(b.rarity) - rarityIndex(a.rarity);
+      return rarityDiff;
+    };
+
+    if (inventoryCategory === "equipment") {
+      const sorted: GameItem[] = [];
+      for (const item of itemBag) {
+        if (!item || typeof item.id !== "string" || !item.rarity || !item.slot) continue;
+        insertTop(sorted, item, (a, b) => compareRarity(a, b) || (b.tier ?? 0) - (a.tier ?? 0) || a.id.localeCompare(b.id));
+      }
+      return sorted.map((value) => ({ kind: "equipment" as const, key: value.id, value }));
+    }
+    if (inventoryCategory === "tools") {
+      const sorted: GatheringTool[] = [];
+      for (const tool of toolBag) {
+        if (!tool || typeof tool.id !== "string" || !tool.rarity || !tool.type || typeof tool.effectChance !== "number") continue;
+        insertTop(sorted, tool, (a, b) => compareRarity(a, b) || a.id.localeCompare(b.id));
+      }
+      return sorted.map((value) => ({ kind: "tool" as const, key: value.id, value }));
+    }
+    if (inventoryCategory === "potions") {
+      const stacks = new Map<string, PotionStack>();
+      for (const potion of potionBag) {
+        if (!potion || typeof potion.id !== "string" || !potion.type || !potion.rarity || typeof potion.tier !== "number" || typeof potion.effectPercent !== "number") continue;
+        const key = `${potion.type}|${potion.rarity}|${potion.tier}`;
+        const existing = stacks.get(key);
+        if (existing) existing.count++;
+        else stacks.set(key, { rep: potion, count: 1 });
+      }
+      return Array.from(stacks.values())
+        .sort((a, b) => compareRarity(a.rep, b.rep) || b.rep.tier - a.rep.tier)
+        .slice(0, MAX_INVENTORY_CELLS)
+        .map((value) => ({ kind: "potion" as const, key: `${value.rep.type}|${value.rep.rarity}|${value.rep.tier}`, value: value.rep, count: value.count }));
+    }
+    if (inventoryCategory === "chests") {
+      const stacks = new Map<string, ChestStack>();
+      for (const chest of chestBag) {
+        if (!chest || !chest.rarity) continue;
+        const key = `${chest.rarity}|${chest.tier}`;
+        const existing = stacks.get(key);
+        if (existing) existing.count++;
+        else stacks.set(key, { rep: chest, count: 1 });
+      }
+      return Array.from(stacks.values())
+        .sort((a, b) => compareRarity(a.rep, b.rep) || b.rep.tier - a.rep.tier)
+        .slice(0, MAX_INVENTORY_CELLS)
+        .map((value) => ({ kind: "chest" as const, key: `${value.rep.rarity}|${value.rep.tier}`, value: value.rep, count: value.count }));
+    }
+    const materialType: Record<Exclude<InventoryCategory, "equipment" | "potions" | "chests" | "tools">, MaterialType> = {
+      leather: "Leather", ores: "Ore", wood: "Wood", herbs: "Herb", ruby: "RubyShard",
+    };
+    const type = materialType[inventoryCategory as keyof typeof materialType];
+    const sorted: MaterialEntry[] = [];
+    for (const entry of materials) {
+      if (!entry?.material || entry.material.type !== type || typeof entry.key !== "string") continue;
+      insertTop(sorted, entry, (a, b) => compareRarity(a.material, b.material) || (b.material.version ?? 0) - (a.material.version ?? 0) || a.key.localeCompare(b.key));
+    }
+    return sorted.map((value) => ({ kind: "material" as const, key: value.key, value, count: value.count }));
+  }, [activeTab, chestBag, inventoryCategory, inventoryReady, itemBag, materials, potionBag, toolBag]);
 
   useEffect(() => {
     if (!visible || defaultTab !== "inventory") return;
     const firstPopulated = INVENTORY_CATEGORIES.find((category) => inventoryCount(category.key) > 0);
     setInventoryCategory(firstPopulated?.key ?? "equipment");
-  }, [visible, defaultTab, char.itemBag, char.materials, char.potionBag, char.chestBag, char.toolBag]);
+  }, [visible, defaultTab, materialCounts, itemBag, chestBag, potionBag, toolBag]);
   const handleListOnAhFromDetail = (entry: MaterialEntry) => {
     setSelectedEntry(null);
     onListOnAh?.(entry);
@@ -699,7 +723,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
                 key={inventoryCategory}
                 data={inventoryCells as any[]}
                 numColumns={3}
-                keyExtractor={(cell) => cell.key}
+                keyExtractor={(cell, index) => `${cell.key}-${index}`}
                 style={styles.virtualList}
                 contentContainerStyle={styles.virtualGrid}
                 columnWrapperStyle={styles.virtualRow}
@@ -780,10 +804,10 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
                       </Text>
                       {cell.kind === "equipment" && (
                         <Text style={[styles.virtualStats, { color: quality ? ITEM_QUALITY_COLORS[quality] : Colors.game.textMuted }]} numberOfLines={1}>
-                          {value.stats.strength > 0 && `⚔${value.stats.strength} `}
-                          {value.stats.health > 0 && `♥${value.stats.health} `}
-                          {value.stats.defence > 0 && `🛡${value.stats.defence} `}
-                          {value.stats.speed > 0 && `⚡${value.stats.speed}`}
+                          {(value.stats?.strength ?? 0) > 0 && `⚔${value.stats.strength} `}
+                          {(value.stats?.health ?? 0) > 0 && `♥${value.stats.health} `}
+                          {(value.stats?.defence ?? 0) > 0 && `🛡${value.stats.defence} `}
+                          {(value.stats?.speed ?? 0) > 0 && `⚡${value.stats.speed}`}
                         </Text>
                       )}
                     </Pressable>
