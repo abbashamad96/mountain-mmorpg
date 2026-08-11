@@ -605,20 +605,44 @@ async function dbCreateFriendRequest(user1: string, user2: string): Promise<Frie
 }
 
 async function dbGetFriendRequests(username: string): Promise<FriendRow[]> {
-  const rows = await db.select().from(friendsTable).where(
-    or(
-      eq(friendsTable.user1, username.toLowerCase()),
-      eq(friendsTable.user2, username.toLowerCase()),
-    )
-  );
-  return rows.filter(r => r.status === "pending") as unknown as FriendRow[];
+  try {
+    const rows = await db.select({
+      id: friendsTable.id,
+      user1: friendsTable.user1,
+      user2: friendsTable.user2,
+      status: friendsTable.status,
+      createdAt: friendsTable.createdAt,
+      updatedAt: friendsTable.updatedAt,
+    }).from(friendsTable).where(
+      or(
+        eq(friendsTable.user1, username.toLowerCase()),
+        eq(friendsTable.user2, username.toLowerCase()),
+      )
+    );
+    return rows.filter(r => r.status === "pending") as unknown as FriendRow[];
+  } catch (err) {
+    logger.error({ err, username }, "Failed to load friend requests");
+    return [];
+  }
 }
 
 async function dbGetFriends(username: string): Promise<FriendRow[]> {
-  const rows = await db.select().from(friendsTable).where(
-    or(eq(friendsTable.user1, username.toLowerCase()), eq(friendsTable.user2, username.toLowerCase()))
-  );
-  return rows.filter(r => r.status === "accepted") as unknown as FriendRow[];
+  try {
+    const rows = await db.select({
+      id: friendsTable.id,
+      user1: friendsTable.user1,
+      user2: friendsTable.user2,
+      status: friendsTable.status,
+      createdAt: friendsTable.createdAt,
+      updatedAt: friendsTable.updatedAt,
+    }).from(friendsTable).where(
+      or(eq(friendsTable.user1, username.toLowerCase()), eq(friendsTable.user2, username.toLowerCase()))
+    );
+    return rows.filter(r => r.status === "accepted") as unknown as FriendRow[];
+  } catch (err) {
+    logger.error({ err, username }, "Failed to load friends");
+    return [];
+  }
 }
 
 async function dbGetFriendBetween(user1: string, user2: string): Promise<FriendRow | null> {
