@@ -2,7 +2,6 @@ import React, { useState, useMemo, useEffect } from "react";
 import {
   InteractionManager,
   Modal,
-  FlatList,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,8 +15,19 @@ import { FantasyButton, OrnatePanel, RivetFrame, GemBar } from "@/components/ui"
 import { MaterialEntry, RARITY_COLORS, RARITIES, useGame, MaterialType, ItemChest } from "@/context/GameContext";
 import { SALVAGE_XP_REWARDS } from "@/lib/salvaging";
 import { useMultiplayer } from "@/context/MultiplayerContext";
-import { Potion, GameItem, ITEM_RARITIES, ITEM_RARITY_COLORS, ITEM_QUALITY_COLORS } from "@/lib/items";
-import { GatheringTool } from "@/lib/tools";
+import {
+  Potion,
+  GameItem,
+  ITEM_RARITIES,
+  ITEM_RARITY_COLORS,
+  ITEM_QUALITY_COLORS,
+  ItemRarity,
+  ItemSlot,
+  ItemTier,
+  PotionRarity,
+  PotionType,
+} from "@/lib/items";
+import { GatheringTool, TOOL_TYPES, ToolType } from "@/lib/tools";
 import { MaterialImage } from "./MaterialImage";
 import { RarityText } from "./RarityText";
 import { EquipmentTab } from "./EquipmentTab";
@@ -108,7 +118,8 @@ const INVENTORY_CATEGORIES: { key: InventoryCategory; label: string; icon: strin
   { key: "tools", label: "Tools", icon: "🛠", color: Colors.game.blueLight },
 ];
 
-const MAX_INVENTORY_CELLS = 120;
+const MAX_INVENTORY_CELLS = 36;
+const MAX_INVENTORY_SCAN = 72;
 const EMPTY_MATERIAL_COUNTS: Record<MaterialType, number> = {
   Ore: 0,
   Wood: 0,
@@ -116,6 +127,35 @@ const EMPTY_MATERIAL_COUNTS: Record<MaterialType, number> = {
   Leather: 0,
   RubyShard: 0,
 };
+
+const ITEM_SLOTS: ItemSlot[] = ["Weapon", "Armor", "Boots", "Helmet", "Amulet", "Ring"];
+const POTION_TYPES: PotionType[] = ["Gold", "XP", "Exploration", "Energy", "Heal"];
+const POTION_RARITIES: PotionRarity[] = ["Common", "Uncommon", "Rare", "Epic", "Elite", "Legendary"];
+const ITEM_TIERS: ItemTier[] = [0, 1, 2, 3];
+
+function isItemRarity(value: unknown): value is ItemRarity {
+  return typeof value === "string" && ITEM_RARITIES.includes(value as ItemRarity);
+}
+
+function isItemSlot(value: unknown): value is ItemSlot {
+  return typeof value === "string" && ITEM_SLOTS.includes(value as ItemSlot);
+}
+
+function isItemTier(value: unknown): value is ItemTier {
+  return typeof value === "number" && ITEM_TIERS.includes(value as ItemTier);
+}
+
+function isPotionType(value: unknown): value is PotionType {
+  return typeof value === "string" && POTION_TYPES.includes(value as PotionType);
+}
+
+function isPotionRarity(value: unknown): value is PotionRarity {
+  return typeof value === "string" && POTION_RARITIES.includes(value as PotionRarity);
+}
+
+function isToolType(value: unknown): value is ToolType {
+  return typeof value === "string" && TOOL_TYPES.includes(value as ToolType);
+}
 
 type PotionStack = { rep: Potion; count: number };
 type ChestStack = { rep: ItemChest; count: number };
@@ -419,13 +459,8 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     let active = true;
     const interaction = InteractionManager.runAfterInteractions(() => {
       if (!active) return;
-      const counts = { ...EMPTY_MATERIAL_COUNTS };
-      for (const entry of Array.isArray(gameState.character.materials) ? gameState.character.materials : []) {
-        if (entry?.material && entry.material.type in counts) {
-          counts[entry.material.type] += Number(entry.count) || 0;
-        }
-      }
-      setMaterialCounts(counts);
+      // Do not walk the complete persisted material bag while opening the
+      // modal. Large legacy bags can contain many thousands of entries.
       setInventoryReady(true);
     });
     return () => {
@@ -557,25 +592,46 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     };
 
     if (inventoryCategory === "equipment") {
-      const sorted: GameItem[] = [];
-      for (const item of itemBag) {
-        if (!item || typeof item.id !== "string" || !item.rarity || !item.slot) continue;
-        insertTop(sorted, item, (a, b) => compareRarity(a, b) || (b.tier ?? 0) - (a.tier ?? 0) || a.id.localeCompare(b.id));
+      const candidates: GameItem[] = [];
+      for (const item of itemBag.slice(0, MAX_INVENTORY_SCAN)) {
+        if (
+          !item ||
+          typeof item.id !== "string" ||
+          !isItemRarity(item.rarity) ||
+          !isItemSlot(item.slot) ||
+          !isItemTier(item.tier)
+        ) continue;
+        candidates.push(item);
+        if (candidates.length >= MAX_INVENTORY_CELLS) break;
       }
-      return sorted.map((value) => ({ kind: "equipment" as const, key: value.id, value }));
+      return candidates.map((value) => ({ kind: "equipment" as const, key: value.id, value }));
     }
     if (inventoryCategory === "tools") {
-      const sorted: GatheringTool[] = [];
-      for (const tool of toolBag) {
-        if (!tool || typeof tool.id !== "string" || !tool.rarity || !tool.type || typeof tool.effectChance !== "number") continue;
-        insertTop(sorted, tool, (a, b) => compareRarity(a, b) || a.id.localeCompare(b.id));
+      const candidates: GatheringTool[] = [];
+      for (const tool of toolBag.slice(0, MAX_INVENTORY_SCAN)) {
+        if (
+          !tool ||
+          typeof tool.id !== "string" ||
+          !isItemRarity(tool.rarity) ||
+          !isToolType(tool.type) ||
+          typeof tool.effectChance !== "number"
+        ) continue;
+        candidates.push(tool);
+        if (candidates.length >= MAX_INVENTORY_CELLS) break;
       }
-      return sorted.map((value) => ({ kind: "tool" as const, key: value.id, value }));
+      return candidates.map((value) => ({ kind: "tool" as const, key: value.id, value }));
     }
     if (inventoryCategory === "potions") {
       const stacks = new Map<string, PotionStack>();
-      for (const potion of potionBag) {
-        if (!potion || typeof potion.id !== "string" || !potion.type || !potion.rarity || typeof potion.tier !== "number" || typeof potion.effectPercent !== "number") continue;
+      for (const potion of potionBag.slice(0, MAX_INVENTORY_SCAN)) {
+        if (
+          !potion ||
+          typeof potion.id !== "string" ||
+          !isPotionType(potion.type) ||
+          !isPotionRarity(potion.rarity) ||
+          !isItemTier(potion.tier) ||
+          typeof potion.effectPercent !== "number"
+        ) continue;
         const key = `${potion.type}|${potion.rarity}|${potion.tier}`;
         const existing = stacks.get(key);
         if (existing) existing.count++;
@@ -588,8 +644,8 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     }
     if (inventoryCategory === "chests") {
       const stacks = new Map<string, ChestStack>();
-      for (const chest of chestBag) {
-        if (!chest || !chest.rarity) continue;
+      for (const chest of chestBag.slice(0, MAX_INVENTORY_SCAN)) {
+        if (!chest || !isItemRarity(chest.rarity) || !isItemTier(chest.tier)) continue;
         const key = `${chest.rarity}|${chest.tier}`;
         const existing = stacks.get(key);
         if (existing) existing.count++;
@@ -605,9 +661,16 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     };
     const type = materialType[inventoryCategory as keyof typeof materialType];
     const sorted: MaterialEntry[] = [];
-    for (const entry of materials) {
-      if (!entry?.material || entry.material.type !== type || typeof entry.key !== "string") continue;
-      insertTop(sorted, entry, (a, b) => compareRarity(a.material, b.material) || (b.material.version ?? 0) - (a.material.version ?? 0) || a.key.localeCompare(b.key));
+    for (const entry of materials.slice(0, MAX_INVENTORY_SCAN)) {
+      if (
+        !entry?.material ||
+        entry.material.type !== type ||
+        !isItemRarity(entry.material.rarity) ||
+        !isItemTier(entry.material.version) ||
+        typeof entry.key !== "string"
+      ) continue;
+      sorted.push(entry);
+      if (sorted.length >= MAX_INVENTORY_CELLS) break;
     }
     return sorted.map((value) => ({ kind: "material" as const, key: value.key, value, count: value.count }));
   }, [activeTab, chestBag, inventoryCategory, inventoryReady, itemBag, materials, potionBag, toolBag]);
@@ -638,7 +701,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
   };
 
   return (
-    <Modal transparent visible={visible} animationType="slide">
+    <Modal transparent visible={visible} animationType="none" onRequestClose={onClose}>
       <View style={styles.overlay}>
         <LinearGradient
           colors={Colors.grad.panel}
@@ -663,7 +726,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
               textStyle={styles.tabTxt}
               size="sm"
               variant={activeTab === "equipment" ? "gold" : "dark"}
-              label={`GEAR ${Object.keys(char.equippedItems).length > 0 ? `(${Object.keys(char.equippedItems).length})` : ""}`}
+              label={`GEAR ${Object.keys(char.equippedItems ?? {}).length > 0 ? `(${Object.keys(char.equippedItems ?? {}).length})` : ""}`}
               onPress={() => setActiveTab("equipment")}
             />
             <FantasyButton
@@ -748,26 +811,20 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
                   <FantasyButton size="sm" variant="dark" icon="close" onPress={exitMultiSelect} />
                 </View>
               )}
-              <FlatList
-                key={inventoryCategory}
-                data={inventoryCells as any[]}
-                numColumns={3}
-                keyExtractor={(cell, index) => `${cell.key}-${index}`}
+              <ScrollView
                 style={styles.virtualList}
                 contentContainerStyle={styles.virtualGrid}
-                columnWrapperStyle={styles.virtualRow}
                 showsVerticalScrollIndicator={false}
-                initialNumToRender={18}
-                maxToRenderPerBatch={18}
-                windowSize={5}
-                removeClippedSubviews
-                ListEmptyComponent={
+                scrollEnabled={inventoryCells.length > 0}
+              >
+                {inventoryCells.length === 0 ? (
                   <View style={styles.emptyInv}>
                     <Text style={styles.emptyInvText}>Nothing in this category.</Text>
                     <Text style={styles.emptyInvSub}>Explore the mountain to find more.</Text>
                   </View>
-                }
-                renderItem={({ item: cell }: { item: any }) => {
+                ) : (
+                  <View style={styles.virtualRows}>
+                    {inventoryCells.map((cell) => {
                   const value = cell.value as any;
                   const rarity = value.rarity ?? value.material?.rarity ?? "Common";
                   const quality = value.quality as keyof typeof ITEM_QUALITY_COLORS | undefined;
@@ -792,20 +849,21 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
                   };
                   return (
                     <Pressable
+                      key={cell.key}
                       style={[styles.virtualCell, selected && styles.invSlotWrapSelected]}
                       onPress={selectEquipment}
                     >
                       <RivetFrame color={selected ? Colors.game.green : color}>
                         {cell.kind === "equipment" && (
-                          <ItemImage slot={value.slot} rarity={value.rarity} quality={value.quality} tier={value.tier} size={58} compact />
+                          <ItemImage slot={value.slot} rarity={value.rarity} quality={value.quality} tier={0} size={58} compact />
                         )}
                         {cell.kind === "material" && (
-                          <MaterialImage type={value.material.type} rarity={value.material.rarity} version={value.material.version} size={58} compact animateParticles={false} />
+                          <MaterialImage type={value.material.type} rarity={value.material.rarity} version={0} size={58} compact animateParticles={false} />
                         )}
                         {cell.kind === "potion" && (
-                          <PotionImage type={value.type} rarity={value.rarity} tier={value.tier} size={58} compact />
+                          <PotionImage type={value.type} rarity={value.rarity} tier={0} size={58} compact />
                         )}
-                        {cell.kind === "chest" && <ChestImage rarity={value.rarity} tier={value.tier} size={58} compact />}
+                        {cell.kind === "chest" && <ChestImage rarity={value.rarity} tier={0} size={58} compact />}
                         {cell.kind === "tool" && <ToolImage type={value.type} rarity={value.rarity} size={58} compact />}
                         {selected && <View style={styles.virtualSelected}><Text style={styles.checkMark}>✓</Text></View>}
                       </RivetFrame>
@@ -841,8 +899,10 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
                       )}
                     </Pressable>
                   );
-                }}
-              />
+                    })}
+                  </View>
+                )}
+              </ScrollView>
               {(char.itemBag?.length ?? 0) > 0 && (
                 <FantasyButton
                   style={styles.selectToggleBtn}
@@ -1364,6 +1424,11 @@ const styles = StyleSheet.create({
   },
   virtualList: { flex: 1, minHeight: 0 },
   virtualGrid: { paddingBottom: 14, gap: 8 },
+  virtualRows: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
   virtualRow: { gap: 8 },
   virtualCell: {
     flex: 1,
