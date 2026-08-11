@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "export NODE_ENV=development && pnpm run start",
     "build": "node ./build.mjs",
+    "build:render": "pnpm --filter @workspace/mountain-game exec expo export --platform web --output-dir ../api-server/web-build && pnpm run build",
     "start": "pnpm run build && node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },

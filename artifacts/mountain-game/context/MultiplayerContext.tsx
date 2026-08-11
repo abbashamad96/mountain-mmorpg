@@ -320,6 +320,39 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   }, []);
 
   const connect = useCallback(() => {
+    const configuredWsUrl = process.env.EXPO_PUBLIC_API_WS_URL?.trim();
+    const configuredApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+    const configuredApiDomain = process.env.EXPO_PUBLIC_API_DOMAIN?.trim();
+
+    // Render commonly hosts the static Expo frontend and the WebSocket API as
+    // separate services. Prefer an explicit API endpoint when one is supplied
+    // so the client does not accidentally connect to the frontend service.
+    const configuredEndpoint = configuredWsUrl || configuredApiUrl;
+    if (configuredEndpoint) {
+      const existing = wsRef.current;
+      if (existing && (existing.readyState === WebSocket.OPEN || existing.readyState === WebSocket.CONNECTING)) return;
+      if (existing) wsRef.current = null;
+      setStatus("connecting");
+      let wsUrl = configuredEndpoint;
+      try {
+        const parsed = new URL(configuredEndpoint);
+        if (parsed.protocol === "http:") parsed.protocol = "ws:";
+        if (parsed.protocol === "https:") parsed.protocol = "wss:";
+        if (parsed.protocol === "ws:" || parsed.protocol === "wss:") {
+          parsed.pathname = parsed.pathname.endsWith("/api/ws")
+            ? parsed.pathname
+            : `${parsed.pathname.replace(/\/+$/, "").replace(/\/api$/, "")}/api/ws`;
+          wsUrl = parsed.toString();
+        }
+      } catch {
+        wsUrl = `wss://${configuredEndpoint.replace(/^https?:\/\//, "").replace(/\/+$/, "")}/api/ws`;
+      }
+      const ws = new WebSocket(wsUrl);
+      wsRef.current = ws;
+      attachSocketHandlers(ws);
+      return;
+    }
+
     // Domain selection for WebSocket:
     // - In the Replit dev preview the Expo server runs on a *.expo.* subdomain
     //   which does NOT serve /api/ws. Use the baked-in EXPO_PUBLIC_DOMAIN in
@@ -335,11 +368,12 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         // Dev/preview: Expo subdomain does not serve /api/ws
         domain = bakedIn;
       } else {
-        // Production: API served on same domain as page
-        domain = currentHost;
+        // Production: use the dedicated Render API service when configured;
+        // otherwise preserve the same-domain deployment behavior.
+        domain = configuredApiDomain || currentHost;
       }
     } else {
-      domain = process.env.EXPO_PUBLIC_DOMAIN ?? "";
+      domain = configuredApiDomain || process.env.EXPO_PUBLIC_DOMAIN || "";
     }
     if (!domain) return;
     const existing = wsRef.current;
@@ -347,9 +381,13 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     // Dead socket blocking reconnection — clear it
     if (existing) wsRef.current = null;
     setStatus("connecting");
-    const ws = new WebSocket(`wss://${domain}/api/ws`);
+    const ws = new WebSocket(`wss://${domain.replace(/^https?:\/\//, "").replace(/\/+$/, "")}/api/ws`);
     wsRef.current = ws;
 
+    attachSocketHandlers(ws);
+  }, []);
+
+  const attachSocketHandlers = useCallback((ws: WebSocket) => {
     ws.onopen = () => {
       if (!mountedRef.current) return;
       setStatus("connected");
@@ -854,7 +892,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     };
 
     ws.onerror = () => { ws.close(); };
-  }, []);
+  }, [sendWs]);
 
   connectRef.current = connect;
 
