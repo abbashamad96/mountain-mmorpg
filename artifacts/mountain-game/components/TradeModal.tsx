@@ -48,6 +48,7 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
   const [expandedInventorySections, setExpandedInventorySections] = useState<Set<string>>(
     new Set(["equipment", "chests", "potions", "tools", "materials"]),
   );
+  const [collapsedInventorySubgroups, setCollapsedInventorySubgroups] = useState<Set<string>>(new Set());
 
   const myUsername = authUsername?.toLowerCase() ?? "";
   const allTrades = activeTrades;
@@ -198,6 +199,15 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
       const next = new Set(previous);
       if (next.has(sectionId)) next.delete(sectionId);
       else next.add(sectionId);
+      return next;
+    });
+  }
+
+  function toggleInventorySubgroup(subgroupId: string) {
+    setCollapsedInventorySubgroups((previous) => {
+      const next = new Set(previous);
+      if (next.has(subgroupId)) next.delete(subgroupId);
+      else next.add(subgroupId);
       return next;
     });
   }
@@ -546,13 +556,23 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
                           <View style={styles.inventoryCategoryBody}>
                             {subgroupKeys.map((subgroupKey) => (
                               <View key={`${section.id}-${subgroupKey}`} style={styles.inventorySubgroup}>
-                                <View style={styles.inventorySubgroupHeader}>
+                                <Pressable
+                                  style={styles.inventorySubgroupHeader}
+                                  onPress={() => toggleInventorySubgroup(`${section.id}:${subgroupKey}`)}
+                                >
                                   <Text style={styles.inventorySubgroupTitle}>{subgroupKey.toUpperCase()}</Text>
-                                  <Text style={styles.inventorySubgroupCount}>{subgroups.get(subgroupKey)?.length ?? 0}</Text>
-                                </View>
-                                <View style={styles.bagGrid}>
-                                  {subgroups.get(subgroupKey)?.map(renderInventoryEntry)}
-                                </View>
+                                  <View style={styles.inventorySubgroupMeta}>
+                                    <Text style={styles.inventorySubgroupCount}>{subgroups.get(subgroupKey)?.length ?? 0}</Text>
+                                    <Text style={styles.inventorySubgroupChevron}>
+                                      {collapsedInventorySubgroups.has(`${section.id}:${subgroupKey}`) ? "›" : "⌄"}
+                                    </Text>
+                                  </View>
+                                </Pressable>
+                                {!collapsedInventorySubgroups.has(`${section.id}:${subgroupKey}`) && (
+                                  <View style={styles.bagGrid}>
+                                    {subgroups.get(subgroupKey)?.map(renderInventoryEntry)}
+                                  </View>
+                                )}
                               </View>
                             ))}
                           </View>
@@ -771,6 +791,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3,
     marginBottom: 4,
   },
+  inventorySubgroupMeta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
   inventorySubgroupTitle: {
     fontSize: 9,
     fontFamily: "Inter_700Bold",
@@ -787,6 +812,13 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontFamily: "Inter_600SemiBold",
     textAlign: "center",
+  },
+  inventorySubgroupChevron: {
+    width: 16,
+    textAlign: "center",
+    fontSize: 17,
+    lineHeight: 17,
+    color: Colors.game.textMuted,
   },
   bagGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
   bagItem: {
