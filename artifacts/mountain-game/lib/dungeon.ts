@@ -189,12 +189,32 @@ export function rollDungeonGoldXp(
 
 // ─── Dungeon NPC Drop ─────────────────────────────────────────────────────────
 // Every NPC always drops something: 65% material, 35% chest.
-// (1% chance to upgrade chest rarity, 5% chance chest is collectible)
+// Materials and chests inherit the NPC rarity/tier, with a 1% chance to
+// upgrade rarity. A tier-3 upgrade rolls back to tier 0 of the new rarity.
 
 export type DungeonDropResult =
   | { type: "material"; material: Material; count: number }
   | { type: "chest"; chest: ItemChest; collectible: boolean }
   | { type: "tool"; tool: GatheringTool };
+
+function rollNpcLootRarityAndTier(npc: NpcBattleStats): {
+  rarity: RarityName;
+  tier: ItemTier;
+} {
+  let rarity = npc.rarity;
+  let tier = npc.version as ItemTier;
+
+  // Keep material and chest upgrades on the same rule.
+  if (Math.random() < 0.01) {
+    const idx = ITEM_RARITIES.indexOf(rarity as any);
+    if (idx >= 0 && idx < ITEM_RARITIES.length - 1) {
+      rarity = ITEM_RARITIES[idx + 1] as RarityName;
+      if (tier === 3) tier = 0;
+    }
+  }
+
+  return { rarity, tier };
+}
 
 export function rollDungeonNpcDrop(
   npc: NpcBattleStats,
@@ -211,24 +231,12 @@ export function rollDungeonNpcDrop(
   if (r < 65) {
     // 65% — material drop
     const matType = DUNGEON_MATERIAL_TYPES[Math.floor(Math.random() * DUNGEON_MATERIAL_TYPES.length)];
-    const rarity = rollDungeonRarity(dungeonLevel);
-    let version = npc.version as VersionNum;
-    if (version < 3 && Math.random() * 100 < 4) version = (version + 1) as VersionNum;
-    return { type: "material", material: { type: matType, rarity, version }, count: 1 };
+    const { rarity, tier } = rollNpcLootRarityAndTier(npc);
+    return { type: "material", material: { type: matType, rarity, version: tier as VersionNum }, count: 1 };
   }
 
   // 35% — chest drop
-  let rarity = npc.rarity;
-  let tier   = npc.version as ItemTier;
-
-  // 1% chance: upgrade chest rarity by one tier
-  if (Math.random() < 0.01) {
-    const idx = ITEM_RARITIES.indexOf(rarity as any);
-    if (idx >= 0 && idx < ITEM_RARITIES.length - 1) {
-      rarity = ITEM_RARITIES[idx + 1] as any;
-      if (tier === 3) tier = 0;
-    }
-  }
+  const { rarity, tier } = rollNpcLootRarityAndTier(npc);
 
   const chest: ItemChest = {
     id: `d-chest-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
