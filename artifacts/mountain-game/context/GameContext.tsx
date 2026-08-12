@@ -8,11 +8,9 @@ import {
 } from "@/lib/items";
 import { GatheringTool, ToolType, rollToolDrop } from "@/lib/tools";
 import {
-  ACHIEVEMENTS,
   BestiaryEntry,
   CodexState,
   createDefaultCodexState,
-  getAchievementProgress,
   normalizeCodexState,
 } from "@/lib/codex";
 import {
@@ -812,8 +810,6 @@ interface GameContextType {
   useSweepCharge: () => boolean;
   incrementEnemiesDefeated: () => void;
   recordNpcVictory: (npc: Pick<NpcBattleStats, "mapId" | "name" | "rarity" | "version">, dungeonLevel?: number) => void;
-  recordTradeCompleted: (tradeId?: string) => void;
-  claimAchievement: (achievementId: string) => { ok: boolean; reason?: string };
   purchaseEnergyWithRubies: () => boolean;
   purchaseEnergyLimitExtender: () => boolean;
   convertRubyShards: () => { success: boolean; rubiesGained: number; shardsConsumed: number };
@@ -1484,77 +1480,6 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const recordTradeCompleted = useCallback((tradeId?: string) => {
-    setGameState((prev) => {
-      const codex = normalizeCodexState(prev.character.codex);
-      if (tradeId && codex.completedTradeIds.includes(tradeId)) return prev;
-      const next = {
-        ...prev,
-        character: {
-          ...prev.character,
-          codex: {
-            ...codex,
-            completedTrades: codex.completedTrades + 1,
-            completedTradeIds: tradeId
-              ? [...codex.completedTradeIds, tradeId]
-              : codex.completedTradeIds,
-          },
-        },
-      };
-      stateRef.current = next;
-      return next;
-    });
-  }, []);
-
-  const claimAchievement = useCallback((achievementId: string): { ok: boolean; reason?: string } => {
-    let result: { ok: boolean; reason?: string } = { ok: false, reason: "Achievement is not complete" };
-    setGameState((prev) => {
-      const achievement = ACHIEVEMENTS.find((item) => item.id === achievementId);
-      if (!achievement) {
-        result = { ok: false, reason: "Achievement not found" };
-        return prev;
-      }
-      const codex = normalizeCodexState(prev.character.codex);
-      if (codex.claimedAchievements.includes(achievementId)) {
-        result = { ok: false, reason: "Achievement already claimed" };
-        return prev;
-      }
-      const progress = getAchievementProgress(achievement, codex, prev.enemiesDefeated ?? 0);
-      if (progress < achievement.target) {
-        result = { ok: false, reason: "Achievement is not complete" };
-        return prev;
-      }
-
-      let nextCharacter = prev.character;
-      if (achievement.reward.type === "gold") {
-        nextCharacter = { ...nextCharacter, gold: nextCharacter.gold + achievement.reward.amount };
-      } else if (achievement.reward.type === "xp") {
-        nextCharacter = applyXpGold(nextCharacter, achievement.reward.amount, 0).updatedChar;
-      } else {
-        nextCharacter = {
-          ...nextCharacter,
-          codex: {
-            ...codex,
-            unlockedTitles: Array.from(new Set([...codex.unlockedTitles, achievement.reward.title])),
-          },
-        };
-      }
-
-      const nextCodex = {
-        ...(normalizeCodexState(nextCharacter.codex)),
-        claimedAchievements: Array.from(new Set([...codex.claimedAchievements, achievementId])),
-      };
-      const next = {
-        ...prev,
-        character: { ...nextCharacter, codex: nextCodex },
-      };
-      stateRef.current = next;
-      result = { ok: true };
-      return next;
-    });
-    return result;
-  }, []);
-
   const useSweepCharge = useCallback((): boolean => {
     let success = false;
     setGameState((prev) => {
@@ -2052,7 +1977,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <GameContext.Provider
-      value={{ gameState, setScene, setCurrentMap, applyGoldXp, addMaterials, addMaterialCount, removeMaterial, allocateStat, addLogEntry, incrementEvents, incrementEnemiesDefeated, recordNpcVictory, recordTradeCompleted, claimAchievement, loadState, resetGameState, equipItem, unequipItem, addItemToBag, removeItemFromBag, addChestToBag, removeChestFromBag, addPotionToBag, removePotionFromBag, consumePotion, getActiveBuffMultiplier, addToolToBag, removeToolFromBag, equipGatheringTool, unequipGatheringTool, craftItem, salvageItem, sellItemToNpc, startCraftingJob, collectCraftBatch, regenCraftingEnergy, checkCraftingJobs, useSweepCharge, purchaseEnergyWithRubies, purchaseEnergyLimitExtender, convertRubyShards, enterDungeon, exitDungeon, setDungeonHp, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonItem, addDungeonChest, addDungeonPotion, addDungeonTool, consumeDungeonPotion, incrementDungeonExplore, setDungeonHpAndRegen, getDungeonHp }}
+      value={{ gameState, setScene, setCurrentMap, applyGoldXp, addMaterials, addMaterialCount, removeMaterial, allocateStat, addLogEntry, incrementEvents, incrementEnemiesDefeated, recordNpcVictory, loadState, resetGameState, equipItem, unequipItem, addItemToBag, removeItemFromBag, addChestToBag, removeChestFromBag, addPotionToBag, removePotionFromBag, consumePotion, getActiveBuffMultiplier, addToolToBag, removeToolFromBag, equipGatheringTool, unequipGatheringTool, craftItem, salvageItem, sellItemToNpc, startCraftingJob, collectCraftBatch, regenCraftingEnergy, checkCraftingJobs, useSweepCharge, purchaseEnergyWithRubies, purchaseEnergyLimitExtender, convertRubyShards, enterDungeon, exitDungeon, setDungeonHp, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonItem, addDungeonChest, addDungeonPotion, addDungeonTool, consumeDungeonPotion, incrementDungeonExplore, setDungeonHpAndRegen, getDungeonHp }}
     >
       {children}
     </GameContext.Provider>
