@@ -8,6 +8,14 @@ import {
 } from "@/lib/items";
 import { GatheringTool, ToolType, rollToolDrop } from "@/lib/tools";
 import {
+  ACHIEVEMENTS,
+  BestiaryEntry,
+  CodexState,
+  createDefaultCodexState,
+  getAchievementProgress,
+  normalizeCodexState,
+} from "@/lib/codex";
+import {
   CraftingSkill, CraftResult, rollCraftResult,
   CRAFTING_MATERIALS_NEEDED, CRAFTING_XP_REWARDS, getCraftingXpReward, applyXpToCraftingSkill,
   CRAFTING_ENERGY_COST, CRAFTING_DURATION_MS, CRAFTING_MAX_ENERGY, CRAFTING_ENERGY_REGEN_MS,
@@ -173,6 +181,7 @@ export interface Character {
   dungeonPotionBag: Potion[];
   dungeonToolBag: GatheringTool[];
   bestDungeonDepth: number;
+  codex: CodexState;
 }
 
 export function getEffectiveStats(char: Character): CharacterStats {
@@ -301,6 +310,56 @@ export function rollNpcDrop(npc: NpcBattleStats): NpcDropResult {
 
 function materialKey(m: Material): string {
   return `${m.type}|${m.rarity}|${m.version}`;
+}
+
+function addCodexDiscovery(
+  codex: CodexState,
+  category: keyof CodexState["discoveries"],
+  value: string,
+): CodexState {
+  const current = codex.discoveries[category];
+  if (current.includes(value)) return codex;
+  return {
+    ...codex,
+    discoveries: {
+      ...codex.discoveries,
+      [category]: [...current, value],
+    },
+  };
+}
+
+function hydrateCodexFromCharacter(char: Character, rawCodex?: Partial<CodexState> | null): CodexState {
+  let codex = normalizeCodexState(rawCodex);
+  codex = {
+    ...codex,
+    bestDungeonDepth: Math.max(codex.bestDungeonDepth, char.bestDungeonDepth ?? 0),
+  };
+  for (const entry of char.materials ?? []) {
+    codex = addCodexDiscovery(codex, "materials", entry.key || materialKey(entry.material));
+  }
+  for (const item of [
+    ...Object.values(char.equippedItems ?? {}),
+    ...(char.itemBag ?? []),
+    ...(char.dungeonItemBag ?? []),
+  ]) {
+    if (!item) continue;
+    codex = addCodexDiscovery(codex, "equipment", `${item.slot}|${item.rarity}|${item.tier}|${item.quality}`);
+  }
+  for (const chest of [
+    ...(char.chestBag ?? []),
+    ...(char.dungeonChestBag ?? []),
+  ]) {
+    codex = addCodexDiscovery(codex, "chests", `${chest.rarity}|${chest.tier}`);
+  }
+  for (const tool of [
+    ...Object.values(char.equippedTools ?? {}),
+    ...(char.toolBag ?? []),
+    ...(char.dungeonToolBag ?? []),
+  ]) {
+    if (!tool) continue;
+    codex = addCodexDiscovery(codex, "tools", `${tool.type}|${tool.rarity}`);
+  }
+  return codex;
 }
 
 export function addMaterialToList(materials: MaterialEntry[], mat: Material): MaterialEntry[] {
@@ -700,6 +759,7 @@ const defaultCharacter: Character = {
   dungeonPotionBag: [],
   dungeonToolBag: [],
   bestDungeonDepth: 0,
+  codex: createDefaultCodexState(),
 };
 
 const defaultGameState: GameState = {
@@ -751,6 +811,9 @@ interface GameContextType {
   checkCraftingJobs: () => void;
   useSweepCharge: () => boolean;
   incrementEnemiesDefeated: () => void;
+  recordNpcVictory: (npc: Pick<NpcBattleStats, "mapId" | "name" | "rarity" | "version">, dungeonLevel?: number) => void;
+  recordTradeCompleted: (tradeId?: string) => void;
+  claimAchievement: (achievementId: string) => { ok: boolean; reason?: string };
   purchaseEnergyWithRubies: () => boolean;
   purchaseEnergyLimitExtender: () => boolean;
   convertRubyShards: () => { success: boolean; rubiesGained: number; shardsConsumed: number };
@@ -822,6 +885,15 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           dungeonChestBag: saved.character?.dungeonChestBag ?? [],
           dungeonPotionBag: saved.character?.dungeonPotionBag ?? [],
           dungeonToolBag: saved.character?.dungeonToolBag ?? [],
+          codex: normalizeCodexState(saved.character?.codex),
+        };
+        const hydratedCodex = hydrateCodexFromCharacter(char, char.codex);
+        char.codex = {
+          ...hydratedCodex,
+          visitedMaps: Array.from(new Set([
+            ...hydratedCodex.visitedMaps,
+            saved.currentMap ?? "m1",
+          ])),
         };
         // Apply offline energy regen
         const now = Date.now();
@@ -875,7 +947,17 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       const next = {
         ...prev,
         currentMap: mapId,
-        character: { ...prev.character, gold: prev.character.gold - map.cost },
+        character: {
+          ...prev.character,
+          gold: prev.character.gold - map.cost,
+          codex: {
+            ...normalizeCodexState(prev.character.codex),
+            visitedMaps: Array.from(new Set([
+              ...normalizeCodexState(prev.character.codex).visitedMaps,
+              mapId,
+            ])),
+          },
+        },
       };
       stateRef.current = next;
       return next;
@@ -896,8 +978,12 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const addMaterials = useCallback((mats: Material[]) => {
     setGameState((prev) => {
       let materials = prev.character.materials;
-      for (const m of mats) materials = addMaterialToList(materials, m);
-      const next = { ...prev, character: { ...prev.character, materials } };
+      let codex = normalizeCodexState(prev.character.codex);
+      for (const m of mats) {
+        materials = addMaterialToList(materials, m);
+        codex = addCodexDiscovery(codex, "materials", materialKey(m));
+      }
+      const next = { ...prev, character: { ...prev.character, materials, codex } };
       stateRef.current = next;
       return next;
     });
@@ -914,7 +1000,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       } else {
         materials.push({ key, material, count });
       }
-      const next = { ...prev, character: { ...prev.character, materials } };
+      const codex = addCodexDiscovery(normalizeCodexState(prev.character.codex), "materials", key);
+      const next = { ...prev, character: { ...prev.character, materials, codex } };
       stateRef.current = next;
       return next;
     });
@@ -968,10 +1055,19 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addItemToBag = useCallback((item: GameItem) => {
-    setGameState((prev) => ({
-      ...prev,
-      character: { ...prev.character, itemBag: [...prev.character.itemBag, item] },
-    }));
+    setGameState((prev) => {
+      const codex = addCodexDiscovery(
+        normalizeCodexState(prev.character.codex),
+        "equipment",
+        `${item.slot}|${item.rarity}|${item.tier}|${item.quality}`,
+      );
+      const next = {
+        ...prev,
+        character: { ...prev.character, itemBag: [...prev.character.itemBag, item], codex },
+      };
+      stateRef.current = next;
+      return next;
+    });
   }, []);
 
   const removeItemFromBag = useCallback((id: string) => {
@@ -982,10 +1078,19 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addChestToBag = useCallback((chest: ItemChest) => {
-    setGameState((prev) => ({
-      ...prev,
-      character: { ...prev.character, chestBag: [...prev.character.chestBag, chest] },
-    }));
+    setGameState((prev) => {
+      const codex = addCodexDiscovery(
+        normalizeCodexState(prev.character.codex),
+        "chests",
+        `${chest.rarity}|${chest.tier}`,
+      );
+      const next = {
+        ...prev,
+        character: { ...prev.character, chestBag: [...prev.character.chestBag, chest], codex },
+      };
+      stateRef.current = next;
+      return next;
+    });
   }, []);
 
   const removeChestFromBag = useCallback((id: string) => {
@@ -1010,10 +1115,19 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addToolToBag = useCallback((tool: GatheringTool) => {
-    setGameState((prev) => ({
-      ...prev,
-      character: { ...prev.character, toolBag: [...prev.character.toolBag, tool] },
-    }));
+    setGameState((prev) => {
+      const codex = addCodexDiscovery(
+        normalizeCodexState(prev.character.codex),
+        "tools",
+        `${tool.type}|${tool.rarity}`,
+      );
+      const next = {
+        ...prev,
+        character: { ...prev.character, toolBag: [...prev.character.toolBag, tool], codex },
+      };
+      stateRef.current = next;
+      return next;
+    });
   }, []);
 
   const removeToolFromBag = useCallback((id: string) => {
@@ -1057,10 +1171,18 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
       const newSkill = applyXpToCraftingSkill(prev.character.craftingSkill, xpGained);
       let c = { ...prev.character, materials, craftingSkill: newSkill };
+      let codex = normalizeCodexState(c.codex);
       if (result.kind === "equipment" && result.item)   c = { ...c, itemBag: [...c.itemBag, result.item] };
       if (result.kind === "potion"    && result.potion) c = { ...c, potionBag: [...c.potionBag, result.potion] };
       if (result.kind === "energyStone" && result.potion) c = { ...c, potionBag: [...c.potionBag, result.potion] };
       if (result.kind === "tool"      && result.tool)   c = { ...c, toolBag: [...c.toolBag, result.tool] };
+      if (result.kind === "equipment" && result.item) {
+        codex = addCodexDiscovery(codex, "equipment", `${result.item.slot}|${result.item.rarity}|${result.item.tier}|${result.item.quality}`);
+      }
+      if (result.kind === "tool" && result.tool) {
+        codex = addCodexDiscovery(codex, "tools", `${result.tool.type}|${result.tool.rarity}`);
+      }
+      c = { ...c, codex };
       return { ...prev, character: c };
     });
 
@@ -1093,7 +1215,11 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      return { ...prev, character: { ...prev.character, itemBag, materials, salvagingSkill: newSkill } };
+      let codex = normalizeCodexState(prev.character.codex);
+      for (const mat of result.materials) {
+        codex = addCodexDiscovery(codex, "materials", `${mat.type}|${mat.rarity}|${mat.tier}`);
+      }
+      return { ...prev, character: { ...prev.character, itemBag, materials, salvagingSkill: newSkill, codex } };
     });
 
     return result;
@@ -1218,13 +1344,20 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       const pendingCraftBatches = prev.character.pendingCraftBatches.filter(b => b.id !== batchId);
       const newSkill = applyXpToCraftingSkill(prev.character.craftingSkill, xpGained);
       let c = { ...prev.character, pendingCraftBatches, craftingSkill: newSkill };
+      let codex = normalizeCodexState(c.codex);
       for (const r of results) {
         if (r.kind === "equipment" && r.item)   c = { ...c, itemBag:   [...c.itemBag,   r.item]   };
         if (r.kind === "potion"    && r.potion) c = { ...c, potionBag: [...c.potionBag, r.potion] };
         if (r.kind === "energyStone" && r.potion) c = { ...c, potionBag: [...c.potionBag, r.potion] };
         if (r.kind === "tool"      && r.tool)   c = { ...c, toolBag:   [...c.toolBag,   r.tool]   };
+        if (r.kind === "equipment" && r.item) {
+          codex = addCodexDiscovery(codex, "equipment", `${r.item.slot}|${r.item.rarity}|${r.item.tier}|${r.item.quality}`);
+        }
+        if (r.kind === "tool" && r.tool) {
+          codex = addCodexDiscovery(codex, "tools", `${r.tool.type}|${r.tool.rarity}`);
+        }
       }
-      const next = { ...prev, character: c };
+      const next = { ...prev, character: { ...c, codex } };
       stateRef.current = next;
       return next;
     });
@@ -1318,6 +1451,108 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   const incrementEnemiesDefeated = useCallback(() => {
     setGameState((prev) => ({ ...prev, enemiesDefeated: (prev.enemiesDefeated ?? 0) + 1 }));
+  }, []);
+
+  const recordNpcVictory = useCallback((
+    npc: Pick<NpcBattleStats, "mapId" | "name" | "rarity" | "version">,
+    dungeonLevel = 0,
+  ) => {
+    setGameState((prev) => {
+      const codex = normalizeCodexState(prev.character.codex);
+      const key = `${npc.mapId}|${npc.name}|${npc.rarity}`;
+      const existing = codex.bestiary[key];
+      const entry: BestiaryEntry = {
+        mapId: npc.mapId,
+        name: npc.name,
+        rarity: npc.rarity,
+        kills: (existing?.kills ?? 0) + 1,
+        highestTier: Math.max(existing?.highestTier ?? 0, npc.version),
+        highestDungeonLevel: Math.max(existing?.highestDungeonLevel ?? 0, dungeonLevel),
+      };
+      const next = {
+        ...prev,
+        character: {
+          ...prev.character,
+          codex: {
+            ...codex,
+            bestiary: { ...codex.bestiary, [key]: entry },
+          },
+        },
+      };
+      stateRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const recordTradeCompleted = useCallback((tradeId?: string) => {
+    setGameState((prev) => {
+      const codex = normalizeCodexState(prev.character.codex);
+      if (tradeId && codex.completedTradeIds.includes(tradeId)) return prev;
+      const next = {
+        ...prev,
+        character: {
+          ...prev.character,
+          codex: {
+            ...codex,
+            completedTrades: codex.completedTrades + 1,
+            completedTradeIds: tradeId
+              ? [...codex.completedTradeIds, tradeId]
+              : codex.completedTradeIds,
+          },
+        },
+      };
+      stateRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const claimAchievement = useCallback((achievementId: string): { ok: boolean; reason?: string } => {
+    let result: { ok: boolean; reason?: string } = { ok: false, reason: "Achievement is not complete" };
+    setGameState((prev) => {
+      const achievement = ACHIEVEMENTS.find((item) => item.id === achievementId);
+      if (!achievement) {
+        result = { ok: false, reason: "Achievement not found" };
+        return prev;
+      }
+      const codex = normalizeCodexState(prev.character.codex);
+      if (codex.claimedAchievements.includes(achievementId)) {
+        result = { ok: false, reason: "Achievement already claimed" };
+        return prev;
+      }
+      const progress = getAchievementProgress(achievement, codex, prev.enemiesDefeated ?? 0);
+      if (progress < achievement.target) {
+        result = { ok: false, reason: "Achievement is not complete" };
+        return prev;
+      }
+
+      let nextCharacter = prev.character;
+      if (achievement.reward.type === "gold") {
+        nextCharacter = { ...nextCharacter, gold: nextCharacter.gold + achievement.reward.amount };
+      } else if (achievement.reward.type === "xp") {
+        nextCharacter = applyXpGold(nextCharacter, achievement.reward.amount, 0).updatedChar;
+      } else {
+        nextCharacter = {
+          ...nextCharacter,
+          codex: {
+            ...codex,
+            unlockedTitles: Array.from(new Set([...codex.unlockedTitles, achievement.reward.title])),
+          },
+        };
+      }
+
+      const nextCodex = {
+        ...(normalizeCodexState(nextCharacter.codex)),
+        claimedAchievements: Array.from(new Set([...codex.claimedAchievements, achievementId])),
+      };
+      const next = {
+        ...prev,
+        character: { ...nextCharacter, codex: nextCodex },
+      };
+      stateRef.current = next;
+      result = { ok: true };
+      return next;
+    });
+    return result;
   }, []);
 
   const useSweepCharge = useCallback((): boolean => {
@@ -1575,6 +1810,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       // HP is set exactly to post-battle value — no regen here
       const newHp = Math.max(0, hp);
       const nextBestDepth = Math.max(char.bestDungeonDepth ?? 0, nextLevel);
+      const codex = normalizeCodexState(char.codex);
       const next = {
         ...prev,
         character: {
@@ -1583,6 +1819,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           dungeonExploreCount: newCount,
           dungeonLevel: nextLevel,
           bestDungeonDepth: nextBestDepth,
+          codex: { ...codex, bestDungeonDepth: Math.max(codex.bestDungeonDepth, nextLevel) },
         },
       };
       stateRef.current = next;
@@ -1633,22 +1870,43 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       } else {
         existing.push({ key, material, count });
       }
-      return { ...prev, character: { ...prev.character, dungeonMaterials: existing } };
+      const codex = addCodexDiscovery(normalizeCodexState(prev.character.codex), "materials", key);
+      const next = { ...prev, character: { ...prev.character, dungeonMaterials: existing, codex } };
+      stateRef.current = next;
+      return next;
     });
   }, []);
 
   const addDungeonItem = useCallback((item: GameItem): void => {
-    setGameState((prev) => ({
-      ...prev,
-      character: { ...prev.character, dungeonItemBag: [...(prev.character.dungeonItemBag ?? []), item] },
-    }));
+    setGameState((prev) => {
+      const codex = addCodexDiscovery(
+        normalizeCodexState(prev.character.codex),
+        "equipment",
+        `${item.slot}|${item.rarity}|${item.tier}|${item.quality}`,
+      );
+      const next = {
+        ...prev,
+        character: { ...prev.character, dungeonItemBag: [...(prev.character.dungeonItemBag ?? []), item], codex },
+      };
+      stateRef.current = next;
+      return next;
+    });
   }, []);
 
   const addDungeonChest = useCallback((chest: ItemChest): void => {
-    setGameState((prev) => ({
-      ...prev,
-      character: { ...prev.character, dungeonChestBag: [...(prev.character.dungeonChestBag ?? []), chest] },
-    }));
+    setGameState((prev) => {
+      const codex = addCodexDiscovery(
+        normalizeCodexState(prev.character.codex),
+        "chests",
+        `${chest.rarity}|${chest.tier}`,
+      );
+      const next = {
+        ...prev,
+        character: { ...prev.character, dungeonChestBag: [...(prev.character.dungeonChestBag ?? []), chest], codex },
+      };
+      stateRef.current = next;
+      return next;
+    });
   }, []);
 
   const addDungeonPotion = useCallback((potion: Potion): void => {
@@ -1659,10 +1917,19 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addDungeonTool = useCallback((tool: GatheringTool): void => {
-    setGameState((prev) => ({
-      ...prev,
-      character: { ...prev.character, dungeonToolBag: [...(prev.character.dungeonToolBag ?? []), tool] },
-    }));
+    setGameState((prev) => {
+      const codex = addCodexDiscovery(
+        normalizeCodexState(prev.character.codex),
+        "tools",
+        `${tool.type}|${tool.rarity}`,
+      );
+      const next = {
+        ...prev,
+        character: { ...prev.character, dungeonToolBag: [...(prev.character.dungeonToolBag ?? []), tool], codex },
+      };
+      stateRef.current = next;
+      return next;
+    });
   }, []);
 
   const consumeDungeonPotion = useCallback((potion: Potion): void => {
@@ -1708,6 +1975,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       const maxHp = Math.max(1, Math.floor(getEffectiveStats(char).health * 10));
       const regenAmt = Math.max(1, Math.round(maxHp * 0.005));
       const newHp = Math.min(maxHp, (char.dungeonCurrentHp ?? 0) + regenAmt);
+      const codex = normalizeCodexState(char.codex);
       const next = {
         ...prev,
         character: {
@@ -1715,6 +1983,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           dungeonExploreCount: newCount,
           dungeonLevel: nextLevel,
           dungeonCurrentHp: newHp,
+          codex: { ...codex, bestDungeonDepth: Math.max(codex.bestDungeonDepth, nextLevel) },
         },
       };
       stateRef.current = next;
@@ -1758,6 +2027,15 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       dungeonPotionBag: saved.character?.dungeonPotionBag ?? [],
       dungeonToolBag: saved.character?.dungeonToolBag ?? [],
       bestDungeonDepth: saved.character?.bestDungeonDepth ?? 0,
+      codex: normalizeCodexState(saved.character?.codex),
+    };
+    const hydratedCodex = hydrateCodexFromCharacter(char, char.codex);
+    char.codex = {
+      ...hydratedCodex,
+      visitedMaps: Array.from(new Set([
+        ...hydratedCodex.visitedMaps,
+        saved.currentMap ?? "m1",
+      ])),
     };
     didLoadRef.current = true;
     const newState = { ...defaultGameState, ...saved, character: char };
@@ -1774,7 +2052,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <GameContext.Provider
-      value={{ gameState, setScene, setCurrentMap, applyGoldXp, addMaterials, addMaterialCount, removeMaterial, allocateStat, addLogEntry, incrementEvents, incrementEnemiesDefeated, loadState, resetGameState, equipItem, unequipItem, addItemToBag, removeItemFromBag, addChestToBag, removeChestFromBag, addPotionToBag, removePotionFromBag, consumePotion, getActiveBuffMultiplier, addToolToBag, removeToolFromBag, equipGatheringTool, unequipGatheringTool, craftItem, salvageItem, sellItemToNpc, startCraftingJob, collectCraftBatch, regenCraftingEnergy, checkCraftingJobs, useSweepCharge, purchaseEnergyWithRubies, purchaseEnergyLimitExtender, convertRubyShards, enterDungeon, exitDungeon, setDungeonHp, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonItem, addDungeonChest, addDungeonPotion, addDungeonTool, consumeDungeonPotion, incrementDungeonExplore, setDungeonHpAndRegen, getDungeonHp }}
+      value={{ gameState, setScene, setCurrentMap, applyGoldXp, addMaterials, addMaterialCount, removeMaterial, allocateStat, addLogEntry, incrementEvents, incrementEnemiesDefeated, recordNpcVictory, recordTradeCompleted, claimAchievement, loadState, resetGameState, equipItem, unequipItem, addItemToBag, removeItemFromBag, addChestToBag, removeChestFromBag, addPotionToBag, removePotionFromBag, consumePotion, getActiveBuffMultiplier, addToolToBag, removeToolFromBag, equipGatheringTool, unequipGatheringTool, craftItem, salvageItem, sellItemToNpc, startCraftingJob, collectCraftBatch, regenCraftingEnergy, checkCraftingJobs, useSweepCharge, purchaseEnergyWithRubies, purchaseEnergyLimitExtender, convertRubyShards, enterDungeon, exitDungeon, setDungeonHp, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonItem, addDungeonChest, addDungeonPotion, addDungeonTool, consumeDungeonPotion, incrementDungeonExplore, setDungeonHpAndRegen, getDungeonHp }}
     >
       {children}
     </GameContext.Provider>

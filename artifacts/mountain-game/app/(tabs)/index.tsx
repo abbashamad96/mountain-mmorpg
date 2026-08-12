@@ -41,6 +41,7 @@ import { TradeModal } from "@/components/TradeModal";
 import { TradeSummaryModal } from "@/components/TradeSummaryModal";
 import { FriendsModal } from "@/components/FriendsModal";
 import { MapDetailsModal } from "@/components/MapDetailsModal";
+import { CodexModal } from "@/components/CodexModal";
 import { TimerBar } from "@/components/TimerBar";
 import Colors from "@/constants/colors";
 import {
@@ -1013,6 +1014,7 @@ export default function GameScreen() {
     addLogEntry,
     incrementEvents,
     incrementEnemiesDefeated,
+    recordNpcVictory,
     loadState,
     resetGameState,
     addItemToBag,
@@ -1086,6 +1088,7 @@ export default function GameScreen() {
     "inventory" | "equipment" | "tools"
   >("inventory");
   const [showProfile, setShowProfile] = useState(false);
+  const [showCodex, setShowCodex] = useState(false);
   const [showChat, setShowChat] = useState(false);
   const [showAuction, setShowAuction] = useState(false);
   const [showTradeModal, setShowTradeModal] = useState(false);
@@ -1717,6 +1720,7 @@ export default function GameScreen() {
           // Gold and XP updates that follow will chain from this correct base via
           // React's functional-update batching, so they preserve dungeonCurrentHp.
           const { leveledUp: dungeonLeveledUp, newLevel: dungeonNewLevel } = setDungeonHpAndRegen(remainingHp);
+          recordNpcVictory(npc, Math.max(char.dungeonLevel ?? 0, dungeonNewLevel));
           const goldMult = getActiveBuffMultiplier("Gold");
           const rawGold = npc.goldReward;
           const boostedGold = goldMult > 1 ? Math.floor(rawGold * goldMult) : rawGold;
@@ -1776,6 +1780,7 @@ export default function GameScreen() {
       }
       const npc = battleNpcRef.current;
       if (npc) {
+        if (victory) recordNpcVictory(npc);
         let drops: BattleDrop[] = [];
         let droppedMat: Material | null = null;
         let dropCount = 0;
@@ -1869,7 +1874,7 @@ export default function GameScreen() {
         cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
       }
     },
-    [applyGoldXp, addLogEntry, char, handleDungeonExit, incrementEnemiesDefeated, setDungeonHpAndRegen, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonChest, addDungeonPotion, rollDungeonNpcDrop, pushToast, getActiveBuffMultiplier],
+    [applyGoldXp, addLogEntry, char, handleDungeonExit, incrementEnemiesDefeated, recordNpcVictory, setDungeonHpAndRegen, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonChest, addDungeonPotion, rollDungeonNpcDrop, pushToast, getActiveBuffMultiplier],
   );
 
   const handleCollectBattleDrops = useCallback(
@@ -2120,6 +2125,14 @@ export default function GameScreen() {
           {/* Gold + activity badge + the single notification entry point */}
           <View style={styles.charRight}>
             <View style={styles.goldRow}>
+              <Pressable
+                style={styles.notifBtn}
+                onPress={() => setShowCodex(true)}
+                hitSlop={4}
+                accessibilityLabel="Open codex"
+              >
+                <Feather name="book-open" size={16} color={Colors.game.goldLight} />
+              </Pressable>
               <Pressable
                 style={styles.notifBtn}
                 onPress={() => setShowNotifications(true)}
@@ -2511,6 +2524,10 @@ export default function GameScreen() {
       <ProfileModal
         visible={showProfile}
         onClose={() => setShowProfile(false)}
+      />
+      <CodexModal
+        visible={showCodex}
+        onClose={() => setShowCodex(false)}
       />
       <RubyShopModal
         visible={showRubyShop}

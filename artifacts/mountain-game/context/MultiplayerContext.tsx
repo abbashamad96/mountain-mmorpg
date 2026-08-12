@@ -1019,6 +1019,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           const serverGold = (msg.gameState as any)?.character?.gold;
           if (serverGold !== undefined) lastConfirmedGoldRef.current = Number(serverGold);
         }
+        game.recordTradeCompleted(completedTrade.id);
       } else if (msg.type === "trade_error") {
         setTradeError(msg.reason ?? "Trade error.");
       } else if (msg.type === "friend_list") {
