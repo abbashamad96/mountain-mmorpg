@@ -45,6 +45,9 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
   const [inventoryVisible, setInventoryVisible] = useState(false);
   const [quantityEntry, setQuantityEntry] = useState<MaterialEntry | null>(null);
   const [quantityInput, setQuantityInput] = useState("1");
+  const [expandedInventorySections, setExpandedInventorySections] = useState<Set<string>>(
+    new Set(["equipment", "chests", "potions", "tools", "materials"]),
+  );
 
   const myUsername = authUsername?.toLowerCase() ?? "";
   const allTrades = activeTrades;
@@ -136,6 +139,95 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
     if (entry.kind === "material") return `×${entry.count}`;
     const item = entry.item ?? entry;
     return item.rarity ?? "";
+  }
+
+  const inventorySections = [
+    {
+      id: "equipment",
+      label: "EQUIPMENT",
+      icon: "⚔",
+      color: Colors.game.gold,
+      entries: inventoryEntries.filter((entry) => entry.kind === "item"),
+      subgroup: (entry: any) => {
+        const item = entry.value;
+        return item?.slot ?? "Other";
+      },
+      subgroupOrder: ["Weapon", "Armor", "Boots", "Helmet", "Amulet", "Ring"],
+    },
+    {
+      id: "chests",
+      label: "CHESTS",
+      icon: "▣",
+      color: Colors.game.purple,
+      entries: inventoryEntries.filter((entry) => entry.kind === "chest"),
+      subgroup: (entry: any) => {
+        const item = entry.value;
+        return `T${item?.tier ?? "?"} ${item?.rarity ?? "Unknown"}`;
+      },
+    },
+    {
+      id: "potions",
+      label: "POTIONS",
+      icon: "⚗",
+      color: Colors.game.blue,
+      entries: inventoryEntries.filter((entry) => entry.kind === "potion"),
+      subgroup: (entry: any) => entry.value?.type ?? "Other",
+      subgroupOrder: ["Heal", "Energy", "Gold", "XP", "Exploration"],
+    },
+    {
+      id: "tools",
+      label: "GATHERING TOOLS",
+      icon: "⚒",
+      color: Colors.game.green,
+      entries: inventoryEntries.filter((entry) => entry.kind === "tool"),
+      subgroup: (entry: any) => entry.value?.type ?? "Other",
+    },
+    {
+      id: "materials",
+      label: "MATERIALS",
+      icon: "◆",
+      color: Colors.game.ember,
+      entries: inventoryEntries.filter((entry) => entry.kind === "material"),
+      subgroup: (entry: any) => entry.value?.material?.type ?? "Other",
+      subgroupOrder: ["Ore", "Wood", "Herb", "Leather", "RubyShard"],
+    },
+  ].filter((section) => section.entries.length > 0);
+
+  function toggleInventorySection(sectionId: string) {
+    setExpandedInventorySections((previous) => {
+      const next = new Set(previous);
+      if (next.has(sectionId)) next.delete(sectionId);
+      else next.add(sectionId);
+      return next;
+    });
+  }
+
+  function renderInventoryEntry(entry: { kind: string; value: any }, index: number) {
+    const value = entry.value as any;
+    const key = entry.kind === "material"
+      ? `material-${value.key}`
+      : `${entry.kind}-${value.id}`;
+    const offeredEntry = entry.kind === "material"
+      ? { kind: "material", material: value.material, count: 1 }
+      : { kind: entry.kind, item: value };
+    const alreadyOffered = myItems.some((item) => offerEntryKey(item) === offerEntryKey(offeredEntry));
+
+    return (
+      <Pressable
+        key={key || String(index)}
+        style={[styles.bagItem, alreadyOffered && styles.bagItemOffered]}
+        disabled={alreadyOffered}
+        onPress={() => handleAddInventoryEntry(entry)}
+      >
+        <TradeEntryCard
+          entry={entry.kind === "material"
+            ? { kind: "material", material: value.material, count: value.count }
+            : { kind: entry.kind, item: value }}
+          compact
+        />
+        <Text style={styles.addItemText}>{alreadyOffered ? "Added" : "+ Add"}</Text>
+      </Pressable>
+    );
   }
 
   function sendOffer(items: any[], gold = Math.max(0, parseInt(goldInput, 10) || 0)) {
@@ -406,40 +498,68 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
             <View style={styles.inventoryOverlay}>
               <View style={styles.inventoryPanel}>
                 <Text style={styles.inventoryTitle}>SELECT FROM INVENTORY</Text>
-                <Text style={styles.inventoryHint}>Choose an item, chest, potion, tool, or material to add.</Text>
+                <Text style={styles.inventoryHint}>
+                  Pick a category below to quickly find something to add.
+                </Text>
                 <ScrollView style={styles.inventoryScroll} showsVerticalScrollIndicator={false}>
                   {inventoryEntries.length === 0 && (
                     <Text style={styles.emptyOfferText}>No tradable inventory available.</Text>
                   )}
-                  <View style={styles.bagGrid}>
-                    {inventoryEntries.map((entry, index) => {
-                      const value = entry.value as any;
-                      const key = entry.kind === "material"
-                        ? `material-${value.key}`
-                        : `${entry.kind}-${value.id}`;
-                      const alreadyOffered = myItems.some((item) => offerEntryKey(item) === offerEntryKey(
-                        entry.kind === "material"
-                          ? { kind: "material", material: value.material, count: 1 }
-                          : { kind: entry.kind, item: value },
-                      ));
-                      return (
+                  {inventorySections.map((section) => {
+                    const isExpanded = expandedInventorySections.has(section.id);
+                    const subgroups = new Map<string, typeof section.entries>();
+                    section.entries.forEach((entry) => {
+                      const key = section.subgroup(entry);
+                      const entries = subgroups.get(key) ?? [];
+                      entries.push(entry);
+                      subgroups.set(key, entries);
+                    });
+                    const subgroupKeys = Array.from(subgroups.keys()).sort((a, b) => {
+                      const order = section.subgroupOrder ?? [];
+                      const aIndex = order.indexOf(a);
+                      const bIndex = order.indexOf(b);
+                      if (aIndex !== -1 || bIndex !== -1) {
+                        return (aIndex === -1 ? Number.MAX_SAFE_INTEGER : aIndex) -
+                          (bIndex === -1 ? Number.MAX_SAFE_INTEGER : bIndex);
+                      }
+                      return a.localeCompare(b);
+                    });
+
+                    return (
+                      <View key={section.id} style={styles.inventoryCategory}>
                         <Pressable
-                          key={key || String(index)}
-                          style={[styles.bagItem, alreadyOffered && styles.bagItemOffered]}
-                          disabled={alreadyOffered}
-                          onPress={() => handleAddInventoryEntry(entry)}
+                          style={[styles.inventoryCategoryHeader, { borderColor: `${section.color}66` }]}
+                          onPress={() => toggleInventorySection(section.id)}
                         >
-                          <TradeEntryCard
-                            entry={entry.kind === "material"
-                              ? { kind: "material", material: value.material, count: value.count }
-                              : { kind: entry.kind, item: value }}
-                            compact
-                          />
-                          <Text style={styles.addItemText}>{alreadyOffered ? "Added" : "+ Add"}</Text>
+                          <View style={[styles.inventoryCategoryIcon, { backgroundColor: `${section.color}22` }]}>
+                            <Text style={[styles.inventoryCategoryIconText, { color: section.color }]}>{section.icon}</Text>
+                          </View>
+                          <View style={styles.inventoryCategoryCopy}>
+                            <Text style={[styles.inventoryCategoryTitle, { color: section.color }]}>{section.label}</Text>
+                            <Text style={styles.inventoryCategoryCount}>
+                              {section.entries.length} {section.entries.length === 1 ? "entry" : "entries"}
+                            </Text>
+                          </View>
+                          <Text style={styles.inventoryChevron}>{isExpanded ? "⌄" : "›"}</Text>
                         </Pressable>
-                      );
-                    })}
-                  </View>
+                        {isExpanded && (
+                          <View style={styles.inventoryCategoryBody}>
+                            {subgroupKeys.map((subgroupKey) => (
+                              <View key={`${section.id}-${subgroupKey}`} style={styles.inventorySubgroup}>
+                                <View style={styles.inventorySubgroupHeader}>
+                                  <Text style={styles.inventorySubgroupTitle}>{subgroupKey.toUpperCase()}</Text>
+                                  <Text style={styles.inventorySubgroupCount}>{subgroups.get(subgroupKey)?.length ?? 0}</Text>
+                                </View>
+                                <View style={styles.bagGrid}>
+                                  {subgroups.get(subgroupKey)?.map(renderInventoryEntry)}
+                                </View>
+                              </View>
+                            ))}
+                          </View>
+                        )}
+                      </View>
+                    );
+                  })}
                 </ScrollView>
                 <FantasyButton size="sm" variant="dark" label="BACK TO TRADE" onPress={() => setInventoryVisible(false)} fullWidth />
               </View>
@@ -599,6 +719,75 @@ const styles = StyleSheet.create({
   myOfferItem: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: Colors.game.background, borderRadius: 8, padding: 8 },
   myOfferCardContent: { flex: 1, minWidth: 0 },
   removeItemText: { fontSize: 12, color: Colors.game.red, fontFamily: "Inter_600SemiBold" },
+  inventoryCategory: {
+    marginBottom: 8,
+    borderRadius: 10,
+    backgroundColor: Colors.game.background,
+    overflow: "hidden",
+  },
+  inventoryCategoryHeader: {
+    minHeight: 54,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderRadius: 10,
+  },
+  inventoryCategoryIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 9,
+  },
+  inventoryCategoryIconText: { fontSize: 17, fontFamily: "Inter_700Bold" },
+  inventoryCategoryCopy: { flex: 1 },
+  inventoryCategoryTitle: {
+    fontSize: 11,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 1,
+  },
+  inventoryCategoryCount: {
+    fontSize: 10,
+    fontFamily: "Inter_400Regular",
+    color: Colors.game.textMuted,
+    marginTop: 2,
+  },
+  inventoryChevron: {
+    width: 24,
+    textAlign: "center",
+    fontSize: 22,
+    lineHeight: 22,
+    color: Colors.game.textMuted,
+  },
+  inventoryCategoryBody: { padding: 8, paddingTop: 2 },
+  inventorySubgroup: { marginTop: 7 },
+  inventorySubgroupHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 3,
+    marginBottom: 4,
+  },
+  inventorySubgroupTitle: {
+    fontSize: 9,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 0.8,
+    color: Colors.game.textDim,
+  },
+  inventorySubgroupCount: {
+    minWidth: 18,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 8,
+    backgroundColor: Colors.game.surface,
+    color: Colors.game.textMuted,
+    fontSize: 9,
+    fontFamily: "Inter_600SemiBold",
+    textAlign: "center",
+  },
   bagGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
   bagItem: {
     backgroundColor: Colors.game.surface,
