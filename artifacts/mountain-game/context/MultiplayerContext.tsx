@@ -225,7 +225,16 @@ const NAME_KEY = "@mountain_player_name";
 const AUTH_TOKEN_KEY = "@mountain_auth_token_v1";
 const AUTH_USER_KEY = "@mountain_auth_user_v1";
 const NOTIFICATIONS_KEY_PREFIX = "@mountain_notifications_v1:";
-const MAX_PERSISTED_NOTIFICATIONS = 100;
+const MAX_NOTIFICATION_HISTORY = 20;
+
+function stableNotificationHash(value: string): string {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36);
+}
 
 // ─── Provider ───────────────────────────────────────────────────────────────────
 
@@ -292,6 +301,15 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   const HEARTBEAT_INTERVAL_MS = 2_500; // ping frequently to keep proxy alive
   const HEARTBEAT_DEADLINE_MS = 45_000; // wait longer than server 30s native ping + proxy 60s idle timeout
 
+  const addNotification = useCallback((notification: NotificationEntry) => {
+    setNotifications((prev) => {
+      if (prev.some((entry) => entry.id === notification.id)) return prev;
+      return [...prev, notification]
+        .sort((a, b) => a.ts - b.ts)
+        .slice(-MAX_NOTIFICATION_HISTORY);
+    });
+  }, []);
+
   // ── Load from storage, then connect ────────────────────────────────────────
   useEffect(() => {
     let cancelled = false;
@@ -347,14 +365,14 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
               typeof entry.body === "string" &&
               typeof entry.ts === "number" &&
               typeof entry.read === "boolean",
-            ).slice(-MAX_PERSISTED_NOTIFICATIONS)
+            ).slice(-MAX_NOTIFICATION_HISTORY)
           : [];
         setNotifications((current) => {
           const byId = new Map(restored.map((entry) => [entry.id, entry]));
           for (const entry of current) byId.set(entry.id, entry);
           return Array.from(byId.values())
             .sort((a, b) => a.ts - b.ts)
-            .slice(-MAX_PERSISTED_NOTIFICATIONS);
+            .slice(-MAX_NOTIFICATION_HISTORY);
         });
       } catch {
         setNotifications([]);
@@ -371,7 +389,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   useEffect(() => {
     const username = authUsername?.trim().toLowerCase();
     if (!username || hydratedNotificationsUserRef.current !== username) return;
-    const history = notifications.slice(-MAX_PERSISTED_NOTIFICATIONS);
+    const history = notifications.slice(-MAX_NOTIFICATION_HISTORY);
     AsyncStorage.setItem(`${NOTIFICATIONS_KEY_PREFIX}${username}`, JSON.stringify(history)).catch(() => {});
   }, [authUsername, notifications]);
 
@@ -588,12 +606,12 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           : `Bought \u00d7${msg.listing.count} ${msg.listing.material.rarity} ${msg.listing.material.type}`;
         const entry = { id: `ahev-${Date.now()}-${Math.random()}`, kind: "bought" as const, listing: msg.listing };
         setAhEvents((prev) => [...prev, entry]);
-        setNotifications((prev) => [...prev, {
+        addNotification({
           id: entry.id, kind: "bought",
           title: "Auction Purchase",
           body: boughtBody,
           ts: Date.now(), read: false,
-        }]);
+        });
       } else if (msg.type === "ah_sale" && msg.listing) {
         const matType = msg.listing.material?.type;
         const isEquip = matType === "Equipment";
@@ -609,12 +627,12 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           : `Your ${msg.listing.material.rarity} ${msg.listing.material.type} sold for ${msg.listing.price.toLocaleString()}G${msg.buyerName ? ` to ${msg.buyerName}` : ""}`;
         const entry = { id: `ahev-${Date.now()}-${Math.random()}`, kind: "sale" as const, listing: msg.listing, buyerName: msg.buyerName };
         setAhEvents((prev) => [...prev, entry]);
-        setNotifications((prev) => [...prev, {
+        addNotification({
           id: entry.id, kind: "sale",
           title: "Listing Sold",
           body: soldBody,
           ts: Date.now(), read: false,
-        }]);
+        });
       } else if (msg.type === "ah_cancelled" && msg.listing) {
         const matType = msg.listing.material?.type;
         const isEquip = matType === "Equipment";
@@ -646,12 +664,12 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           : `Returned \u00d7${msg.listing.count} ${msg.listing.material.rarity} ${msg.listing.material.type} to inventory`;
         const entry = { id: `ahev-${Date.now()}-${Math.random()}`, kind: "cancelled" as const, listing: msg.listing };
         setAhEvents((prev) => [...prev, entry]);
-        setNotifications((prev) => [...prev, {
+        addNotification({
           id: entry.id, kind: "cancelled",
           title: "Listing Cancelled",
           body: retBody,
           ts: Date.now(), read: false,
-        }]);
+        });
       } else if (msg.type === "bo_sold") {
         const mType = msg.material?.type;
         if (mType === "Equipment" && msg.item) {
@@ -671,12 +689,12 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         }
         const entry = { id: `ahev-${Date.now()}-${Math.random()}`, kind: "bo_sold" as const, boOrderId: msg.orderId, boCount: msg.count, boGoldEarned: msg.goldEarned };
         setAhEvents((prev) => [...prev, entry]);
-        setNotifications((prev) => [...prev, {
+        addNotification({
           id: entry.id, kind: "bo_sold",
           title: "Buy Order Filled",
           body: `Earned ${msg.goldEarned.toLocaleString()}G for filling a buy order`,
           ts: Date.now(), read: false,
-        }]);
+        });
       } else if (msg.type === "bo_received") {
         const mType = msg.material?.type;
         const rcvName = (msg.item as any)?.name ?? (msg.chest as any)?.name ?? (msg.potion as any)?.type ?? (msg.tool as any)?.type ?? `${msg.material.rarity} ${msg.material.type}`;
@@ -693,23 +711,23 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         }
         const entry = { id: `ahev-${Date.now()}-${Math.random()}`, kind: "bo_received" as const, boOrderId: msg.orderId, boCount: msg.count, boMaterial: msg.material };
         setAhEvents((prev) => [...prev, entry]);
-        setNotifications((prev) => [...prev, {
+        addNotification({
           id: entry.id, kind: "bo_received",
           title: "Buy Order Received",
           body: mType === "Potion"
             ? `Received ${rcvName} from your buy order`
             : `Received \u00d7${msg.count} ${msg.material.rarity} ${msg.material.type} from your buy order`,
           ts: Date.now(), read: false,
-        }]);
+        });
       } else if (msg.type === "bo_cancelled") {
         const entry = { id: `ahev-${Date.now()}-${Math.random()}`, kind: "bo_cancelled" as const, boOrderId: msg.orderId, boGoldReturn: msg.goldReturn };
         setAhEvents((prev) => [...prev, entry]);
-        setNotifications((prev) => [...prev, {
+        addNotification({
           id: entry.id, kind: "bo_cancelled",
           title: "Buy Order Cancelled",
           body: `${msg.goldReturn.toLocaleString()}G refunded from cancelled buy order`,
           ts: Date.now(), read: false,
-        }]);
+        });
       } else if (msg.type === "state_saved") {
         // Server confirmed the save and echoes back the gold it actually stored.
         // Record this as the new baseline for the next save's delta check.
@@ -873,7 +891,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           return { ...prev, [partnerKey]: [...existing, dm].slice(-100) };
         });
         if (!dm.echo) {
-          setNotifications((prev) => [...prev, {
+          addNotification({
             id: `dm-${dm.id}`,
             kind: "dm" as const,
             title: `Message from ${dm.fromName}`,
@@ -881,7 +899,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
             ts: dm.ts,
             read: false,
             partnerUsername: dm.fromUsername.toLowerCase(),
-          }]);
+          });
         }
       } else if (msg.type === "trade_state") {
         const trade = msg.trade as Trade;
@@ -932,8 +950,8 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
             : trade.status === "active" && previousStatus === "pending"
               ? `${partner} accepted the trade request`
               : `${partner} updated the trade offer`;
-          setNotifications((prev) => [...prev, {
-            id: `trade-update-${trade.id}-${trade.updatedAt}`,
+          addNotification({
+            id: `trade-update-${trade.id}-${stableNotificationHash(tradeSignature)}`,
             kind: confirmationsChanged ? "trade_confirmation" : "trade_update",
             title,
             body,
@@ -941,7 +959,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
             read: false,
             partnerUsername: partner,
             relatedId: trade.id,
-          }]);
+          });
         }
       } else if (msg.type === "trade_list") {
         const me = nameRef.current.toLowerCase();
@@ -986,19 +1004,15 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           if (prev.find((t) => t.id === (msg.trade as Trade).id)) return prev;
           return [...prev, msg.trade as Trade];
         });
-        setNotifications((prev) => {
-          const notificationId = `trade-request-${incoming.trade.id}`;
-          if (prev.some((notification) => notification.id === notificationId)) return prev;
-          return [...prev, {
-            id: notificationId,
-            kind: "trade_request" as const,
-            title: "Trade Request",
-            body: `${incoming.fromUsername} is requesting a trade`,
-            ts: Date.now(),
-            read: false,
-            partnerUsername: incoming.fromUsername.toLowerCase(),
-            relatedId: incoming.trade.id,
-          }];
+        addNotification({
+          id: `trade-request-${incoming.trade.id}`,
+          kind: "trade_request" as const,
+          title: "Trade Request",
+          body: `${incoming.fromUsername} is requesting a trade`,
+          ts: Date.now(),
+          read: false,
+          partnerUsername: incoming.fromUsername.toLowerCase(),
+          relatedId: incoming.trade.id,
         });
       } else if (msg.type === "trade_completed") {
         const completedTrade = msg.trade as Trade;
@@ -1024,22 +1038,18 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
             ...(prev[partner] ?? []).filter((trade) => trade.id !== completedTrade.id),
           ].sort((a, b) => b.updatedAt - a.updatedAt),
         }));
-        setNotifications((prev) => {
-          const notificationId = `trade-${completedTrade.id}`;
-          if (prev.some((notification) => notification.id === notificationId)) return prev;
-          const receivedOffer = receiveOffer;
-          const receivedItems = receivedOffer.items?.length ?? 0;
-          const receivedGold = Number(receivedOffer.gold ?? 0);
-          return [...prev, {
-            id: notificationId,
-            kind: "trade_completed" as const,
-            title: "Trade Completed",
-            body: `Trade with ${partner} completed${receivedItems ? ` · received ${receivedItems} item${receivedItems === 1 ? "" : "s"}` : ""}${receivedGold ? ` · received ${receivedGold.toLocaleString()}G` : ""}`,
-            ts: completedTrade.updatedAt ?? Date.now(),
-            read: false,
-            partnerUsername: partner,
-            relatedId: completedTrade.id,
-          }];
+        const receivedOffer = receiveOffer;
+        const receivedItems = receivedOffer.items?.length ?? 0;
+        const receivedGold = Number(receivedOffer.gold ?? 0);
+        addNotification({
+          id: `trade-${completedTrade.id}`,
+          kind: "trade_completed" as const,
+          title: "Trade Completed",
+          body: `Trade with ${partner} completed${receivedItems ? ` · received ${receivedItems} item${receivedItems === 1 ? "" : "s"}` : ""}${receivedGold ? ` · received ${receivedGold.toLocaleString()}G` : ""}`,
+          ts: completedTrade.updatedAt ?? Date.now(),
+          read: false,
+          partnerUsername: partner,
+          relatedId: completedTrade.id,
         });
         // The server has already removed the outgoing offer, added the
         // incoming offer, recalculated gold, and persisted both players.
@@ -1118,19 +1128,15 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           if (prev.find((f) => f.id === req.friend.id)) return prev;
           return [...prev, req.friend];
         });
-        setNotifications((prev) => {
-          const notificationId = `friend-req-${req.friend.id}`;
-          if (prev.some((notification) => notification.id === notificationId)) return prev;
-          return [...prev, {
-            id: notificationId,
-            kind: "friend_request" as const,
-            title: "Friend Request",
-            body: `${req.fromUsername} sent you a friend request!`,
-            ts: Date.now(),
-            read: false,
-            partnerUsername: req.fromUsername.toLowerCase(),
-            relatedId: String(req.friend.id),
-          }];
+        addNotification({
+          id: `friend-req-${req.friend.id}`,
+          kind: "friend_request" as const,
+          title: "Friend Request",
+          body: `${req.fromUsername} sent you a friend request!`,
+          ts: Date.now(),
+          read: false,
+          partnerUsername: req.fromUsername.toLowerCase(),
+          relatedId: String(req.friend.id),
         });
       } else if (msg.type === "friend_removed") {
         const fid = Number(msg.friendId);
@@ -1354,7 +1360,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     setCompletedTradeSummary(null);
     setNotifications([]);
     tradeNotificationStateRef.current = {};
-  }, [game]);
+  }, [game, addNotification]);
 
   const saveGameState = useCallback((
     state: unknown,
