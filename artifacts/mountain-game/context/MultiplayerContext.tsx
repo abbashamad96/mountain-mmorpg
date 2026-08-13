@@ -179,7 +179,8 @@ interface MultiplayerContextType {
   register: (username: string, password: string, gameState: unknown, email: string) => void;
   login: (username: string, password: string) => void;
   logout: () => void;
-  saveGameState: (state: unknown) => void;
+  saveGameState: (state: unknown, expectedRevision?: number, expectedUsername?: string) => void;
+  stateRevision: number;
   forgotPassword: (email: string) => Promise<void>;
   clearForgotState: () => void;
   playerProfile: PlayerProfile | null;
@@ -243,6 +244,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   const [authError, setAuthError] = useState<string | null>(null);
   const [authPending, setAuthPending] = useState(false);
   const [serverGameState, setServerGameState] = useState<unknown | null>(null);
+  const [stateRevision, setStateRevision] = useState(0);
   const [accountSwitched, setAccountSwitched] = useState(false);
   const [sessionExpired, setSessionExpired] = useState(false);
   const [kicked, setKicked] = useState(false);
@@ -273,6 +275,9 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   const authReadyRef = useRef(false);
   const nameRef = useRef(playerName);
   nameRef.current = playerName;
+  const authUsernameRef = useRef<string | null>(null);
+  authUsernameRef.current = authUsername;
+  const stateRevisionRef = useRef(0);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
   const authTokenRef = useRef<string | null>(null);
@@ -711,6 +716,28 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         if (msg.confirmedGold !== undefined) {
           lastConfirmedGoldRef.current = Number(msg.confirmedGold);
         }
+        if (msg.stateRevision !== undefined) {
+          const revision = Number(msg.stateRevision);
+          if (Number.isFinite(revision)) {
+            stateRevisionRef.current = revision;
+            setStateRevision(revision);
+          }
+        }
+      } else if (msg.type === "state_conflict") {
+        // A stale autosave must never overwrite the authoritative account state.
+        // Replace the local snapshot and revision so the next save starts fresh.
+        if (msg.stateRevision !== undefined) {
+          const revision = Number(msg.stateRevision);
+          if (Number.isFinite(revision)) {
+            stateRevisionRef.current = revision;
+            setStateRevision(revision);
+          }
+        }
+        if (msg.gameState && typeof msg.gameState === "object") {
+          game.loadState(msg.gameState as any);
+          const serverGold = (msg.gameState as any)?.character?.gold;
+          if (serverGold !== undefined) lastConfirmedGoldRef.current = Number(serverGold);
+        }
       } else if (msg.type === "auth_ok") {
         const newUserLower = msg.username.toLowerCase();
         const switched = prevAuthUsernameRef.current !== null &&
@@ -726,6 +753,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         setAuthPending(false);
         setPlayerNameState(msg.username);
         nameRef.current = msg.username;
+        authUsernameRef.current = msg.username;
         AsyncStorage.setItem(AUTH_TOKEN_KEY, msg.token);
         AsyncStorage.setItem(AUTH_USER_KEY, msg.username);
         authTokenRef.current = msg.token;
@@ -758,6 +786,9 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         if (loginGold && typeof loginGold === "object") {
           lastConfirmedGoldRef.current = Math.max(0, Number((loginGold as Record<string,unknown>).gold ?? 0));
         }
+        const loginRevision = Number(msg.stateRevision ?? 0);
+        stateRevisionRef.current = Number.isFinite(loginRevision) ? loginRevision : 0;
+        setStateRevision(stateRevisionRef.current);
 
         // Always push server state — overwrites any stale local data
         console.log("[CLIENT auth_ok] setting serverGameState");
@@ -1015,6 +1046,11 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         // Replace the local state with that authoritative snapshot instead of
         // replaying deltas through several asynchronous GameContext updates.
         if (msg.gameState && typeof msg.gameState === "object") {
+          const tradeRevision = Number(msg.stateRevision);
+          if (Number.isFinite(tradeRevision)) {
+            stateRevisionRef.current = tradeRevision;
+            setStateRevision(tradeRevision);
+          }
           game.loadState(msg.gameState as any);
           const serverGold = (msg.gameState as any)?.character?.gold;
           if (serverGold !== undefined) lastConfirmedGoldRef.current = Number(serverGold);
@@ -1298,8 +1334,11 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     hydratedNotificationsUserRef.current = null;
     setIsAuthenticated(false);
     setAuthUsername(null);
+    authUsernameRef.current = null;
     authTokenRef.current = null;
     authReadyRef.current = false;
+    stateRevisionRef.current = 0;
+    setStateRevision(0);
     AsyncStorage.removeItem(AUTH_TOKEN_KEY);
     AsyncStorage.removeItem(AUTH_USER_KEY);
     // Wipe local game state immediately so the next login sees a clean slate
@@ -1317,8 +1356,18 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     tradeNotificationStateRef.current = {};
   }, [game]);
 
-  const saveGameState = useCallback((state: unknown) => {
-    sendWs({ type: "save_state", gameState: state, baselineGold: lastConfirmedGoldRef.current });
+  const saveGameState = useCallback((
+    state: unknown,
+    expectedRevision = stateRevisionRef.current,
+    expectedUsername = authUsernameRef.current ?? undefined,
+  ) => {
+    sendWs({
+      type: "save_state",
+      gameState: state,
+      baselineGold: lastConfirmedGoldRef.current,
+      stateRevision: expectedRevision,
+      clientUsername: expectedUsername,
+    });
   }, [sendWs]);
 
   const clearServerGameState = useCallback(() => {
@@ -1370,7 +1419,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
        markNotificationsRead,
         markNotificationRead,
       isAuthenticated, authUsername, authError, authPending,
-      serverGameState, clearServerGameState,
+       serverGameState, stateRevision, clearServerGameState,
       accountSwitched, consumeAccountSwitch,
       sessionExpired, clearSessionExpired,
       kicked, clearKicked,

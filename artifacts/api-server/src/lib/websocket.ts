@@ -25,6 +25,7 @@ interface Player {
   ws: WebSocket;
   cachedGameState: unknown;
   cacheDirty: boolean;
+  stateRevision: number;
 }
 
 interface AuctionListing {
@@ -116,12 +117,22 @@ function reassignOwnedEntries(oldId: string, newId: string) {
   }
 }
 
+function clearPlayerIdentity(player: Player) {
+  const username = player.username?.trim().toLowerCase();
+  if (username && userIdMap.get(username) === player.id) {
+    userIdMap.delete(username);
+  }
+}
+
 /** Find a connected player by their stable ID (username or ephemeral id). */
 function getPlayerByStableId(id: string): Player | undefined {
+  const normalized = id.trim().toLowerCase();
   const direct = players.get(id);
-  if (direct) return direct;
-  const pid = userIdMap.get(id.toLowerCase());
-  return pid ? players.get(pid) : undefined;
+  if (direct?.username === null) return direct;
+  if (direct?.username?.trim().toLowerCase() === normalized) return direct;
+  const pid = userIdMap.get(normalized);
+  const mapped = pid ? players.get(pid) : undefined;
+  return mapped?.username?.trim().toLowerCase() === normalized ? mapped : undefined;
 }
 
 /** Resolve an authenticated account directly from the live connections.
@@ -865,6 +876,13 @@ async function executeTradeUnlocked(tradeId: string, trade: ServerTrade): Promis
 
   const aOnlinePlayer = getOnlineUser(trade.initiator);
   const bOnlinePlayer = getOnlineUser(trade.recipient);
+  if (aOnlinePlayer && bOnlinePlayer && aOnlinePlayer.id === bOnlinePlayer.id) {
+    logger.error(
+      { tradeId, initiator: trade.initiator, recipient: trade.recipient, playerId: aOnlinePlayer.id },
+      "Refusing trade routed to one connection for two accounts",
+    );
+    return false;
+  }
   const aState = (aOnlinePlayer?.cachedGameState && typeof aOnlinePlayer.cachedGameState === "object"
     ? aOnlinePlayer.cachedGameState
     : aUser.gameState ?? {}) as Record<string, unknown>;
@@ -938,12 +956,14 @@ async function executeTradeUnlocked(tradeId: string, trade: ServerTrade): Promis
   if (aPlayer) {
     aPlayer.cachedGameState = aNewState;
     aPlayer.cacheDirty = true;
+    aPlayer.stateRevision += 1;
     send(aPlayer.ws, {
       type: "trade_completed",
       trade: completedTrade,
       removeOffer: aOffer,
       receiveOffer: bOffer,
       gameState: aNewState,
+      stateRevision: aPlayer.stateRevision,
     });
   } else {
     await dbQueueDelivery(trade.initiator, "trade_completed", {
@@ -959,12 +979,14 @@ async function executeTradeUnlocked(tradeId: string, trade: ServerTrade): Promis
   if (bPlayer) {
     bPlayer.cachedGameState = bNewState;
     bPlayer.cacheDirty = true;
+    bPlayer.stateRevision += 1;
     send(bPlayer.ws, {
       type: "trade_completed",
       trade: completedTrade,
       removeOffer: bOffer,
       receiveOffer: aOffer,
       gameState: bNewState,
+      stateRevision: bPlayer.stateRevision,
     });
   } else {
     await dbQueueDelivery(trade.recipient, "trade_completed", {
@@ -1054,18 +1076,27 @@ async function handleMessage(player: Player, raw: string) {
         const oldPlayer = players.get(existingId);
         if (oldPlayer) {
           send(oldPlayer.ws, { type: "kicked", reason: "Logged in from another location." });
+          clearPlayerIdentity(oldPlayer);
           oldPlayer.ws.close();
-          if (oldPlayer.username) userIdMap.delete(oldPlayer.username.toLowerCase());
           players.delete(oldPlayer.id);
         }
       }
+      clearPlayerIdentity(player);
       reassignOwnedEntries(player.id, username);
       player.username = username;
       player.name = username;
       userIdMap.set(username.toLowerCase(), player.id);
 
       player.cachedGameState = msg.gameState ?? null;
-      send(player.ws, { type: "auth_ok", username, token, gameState: msg.gameState ?? null, yourId: username });
+      player.stateRevision += 1;
+      send(player.ws, {
+        type: "auth_ok",
+        username,
+        token,
+        gameState: msg.gameState ?? null,
+        stateRevision: player.stateRevision,
+        yourId: username,
+      });
       await sendMessageHistory(player.ws, username.toLowerCase());
       dbUpdateLastSeen(username.toLowerCase()).catch(() => {});
       logger.info({ username, email }, "User registered and logged in");
@@ -1096,20 +1127,29 @@ async function handleMessage(player: Player, raw: string) {
         const oldPlayer = players.get(existingLoginId);
         if (oldPlayer) {
           send(oldPlayer.ws, { type: "kicked", reason: "Logged in from another location." });
+          clearPlayerIdentity(oldPlayer);
           oldPlayer.ws.close();
-          if (oldPlayer.username) userIdMap.delete(oldPlayer.username.toLowerCase());
           players.delete(oldPlayer.id);
         }
       }
+      clearPlayerIdentity(player);
       reassignOwnedEntries(player.id, user.username);
       player.username = user.username;
       player.name = user.username;
       userIdMap.set(uname, player.id);
 
       player.cachedGameState = user.gameState;
+      player.stateRevision += 1;
       const pending = await dbFlushDeliveries(uname);
       const ws = player.ws;
-      send(ws, { type: "auth_ok", username: user.username, token, gameState: user.gameState, yourId: user.username });
+      send(ws, {
+        type: "auth_ok",
+        username: user.username,
+        token,
+        gameState: user.gameState,
+        stateRevision: player.stateRevision,
+        yourId: user.username,
+      });
       await sendMessageHistory(ws, uname);
       dbUpdateLastSeen(uname).catch(() => {});
       for (const d of pending) {
@@ -1158,20 +1198,29 @@ async function handleMessage(player: Player, raw: string) {
         const oldPlayer = players.get(existingAuthId);
         if (oldPlayer) {
           send(oldPlayer.ws, { type: "kicked", reason: "Logged in from another location." });
+          clearPlayerIdentity(oldPlayer);
           oldPlayer.ws.close();
-          if (oldPlayer.username) userIdMap.delete(oldPlayer.username.toLowerCase());
           players.delete(oldPlayer.id);
         }
       }
+      clearPlayerIdentity(player);
       reassignOwnedEntries(player.id, user.username);
       player.username = user.username;
       player.name = user.username;
       userIdMap.set(session.usernameLower, player.id);
 
       player.cachedGameState = user.gameState;
+      player.stateRevision += 1;
       const pending = await dbFlushDeliveries(session.usernameLower);
       const ws = player.ws;
-      send(ws, { type: "auth_ok", username: user.username, token: newToken, gameState: user.gameState, yourId: user.username });
+      send(ws, {
+        type: "auth_ok",
+        username: user.username,
+        token: newToken,
+        gameState: user.gameState,
+        stateRevision: player.stateRevision,
+        yourId: user.username,
+      });
        await sendMessageHistory(ws, session.usernameLower);
       for (const d of pending) {
         send(ws, { type: d.deliveryType, ...d.payload });
@@ -1224,6 +1273,27 @@ async function handleMessage(player: Player, raw: string) {
   } else if (msg.type === "save_state") {
     if (!player.username) return;
 
+    const requestedUsername = typeof msg.clientUsername === "string"
+      ? msg.clientUsername.trim().toLowerCase()
+      : null;
+    const requestedRevision = msg.stateRevision !== undefined
+      ? Number(msg.stateRevision)
+      : null;
+    const currentUsername = player.username.toLowerCase();
+
+    if (
+      (requestedUsername && requestedUsername !== currentUsername) ||
+      (requestedRevision !== null &&
+        (!Number.isFinite(requestedRevision) || requestedRevision !== player.stateRevision))
+    ) {
+      send(player.ws, {
+        type: "state_conflict",
+        gameState: player.cachedGameState,
+        stateRevision: player.stateRevision,
+      });
+      return;
+    }
+
     // ── Baseline validation ───────────────────────────────────────────────────
     // Client sends baselineGold = gold at the last server-confirmed save.
     // Server compares against its own cachedGameState.character.gold.
@@ -1245,10 +1315,15 @@ async function handleMessage(player: Player, raw: string) {
     // lies about baseline, the delta is anchored to the server's truth.
     const validated = clampGameState(msg.gameState, player.cachedGameState);
     player.cachedGameState = validated;
+    player.stateRevision += 1;
     await dbUpdateGameState(player.username.toLowerCase(), validated);
 
     const confirmedGold = ((validated as Record<string, unknown>)?.character as Record<string, unknown> | undefined)?.gold;
-    send(player.ws, { type: "state_saved", confirmedGold: Number(confirmedGold ?? 0) });
+    send(player.ws, {
+      type: "state_saved",
+      confirmedGold: Number(confirmedGold ?? 0),
+      stateRevision: player.stateRevision,
+    });
 
   // ── chat ────────────────────────────────────────────────────────────────────
   } else if (msg.type === "chat") {
@@ -2001,10 +2076,7 @@ async function handleMessage(player: Player, raw: string) {
 function handleClose(player: Player) {
   if (player.username) {
     const uname = player.username.toLowerCase();
-    const mappedId = userIdMap.get(uname);
-    if (mappedId === player.id) {
-      userIdMap.delete(uname);
-    }
+    clearPlayerIdentity(player);
     dbUpdateLastSeen(uname).catch(() => {});
   }
   players.delete(player.id);
@@ -2040,7 +2112,15 @@ export async function attachWebSocketServer(server: Server) {
 
   wss.on("connection", (ws: WebSocket, _req: IncomingMessage) => {
     counter++;
-    const player: Player = { id: `p${counter}`, name: "", username: null, ws, cachedGameState: null, cacheDirty: false };
+    const player: Player = {
+      id: `p${counter}`,
+      name: "",
+      username: null,
+      ws,
+      cachedGameState: null,
+      cacheDirty: false,
+      stateRevision: 0,
+    };
     players.set(player.id, player);
     logger.info({ playerId: player.id }, "WebSocket client connected");
 

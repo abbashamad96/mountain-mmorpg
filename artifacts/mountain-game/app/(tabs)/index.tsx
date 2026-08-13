@@ -1053,6 +1053,7 @@ export default function GameScreen() {
     isAuthenticated,
     authUsername,
     serverGameState,
+    stateRevision,
     clearServerGameState,
     saveGameState,
     accountSwitched,
@@ -1234,15 +1235,18 @@ export default function GameScreen() {
   // the reconnect re-triggers this effect with status === "connected".
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
-    if (!isAuthenticated || status !== "connected") return;
+    if (!isAuthenticated || status !== "connected" || !authUsername || serverGameState !== null) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
+    const saveUsername = authUsername.trim().toLowerCase();
+    const saveRevision = stateRevision;
+    const snapshot = gameState;
     saveTimer.current = setTimeout(() => {
-      saveGameState(gameState);
+      saveGameState(snapshot, saveRevision, saveUsername);
     }, 1000);
     return () => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
     };
-  }, [gameState, isAuthenticated, status, saveGameState]);
+  }, [gameState, isAuthenticated, status, authUsername, stateRevision, serverGameState, saveGameState]);
 
   // ── Energy regen + UI tick timer (forces re-render every second for countdown) ────
   const [, setTick] = useState(0);
