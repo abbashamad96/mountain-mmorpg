@@ -130,6 +130,13 @@ export interface LoginRewardStatus {
   monthly: { available: boolean; period: string };
 }
 
+export interface LoginRewardClaim {
+  kind: LoginRewardKind;
+  chest: ItemChest;
+  rubies: number;
+  rubyShards: number;
+}
+
 export interface Friend {
   id: number;
   user1: string;
@@ -220,6 +227,8 @@ interface MultiplayerContextType {
   loginRewards: LoginRewardStatus | null;
   loginRewardClaiming: LoginRewardKind | null;
   loginRewardError: string | null;
+  loginRewardClaimed: LoginRewardClaim | null;
+  clearLoginRewardClaimed: () => void;
   claimLoginReward: (kind: LoginRewardKind) => void;
   friends: Friend[];
   friendRequests: Friend[];
@@ -290,6 +299,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   const [loginRewards, setLoginRewards] = useState<LoginRewardStatus | null>(null);
   const [loginRewardClaiming, setLoginRewardClaiming] = useState<LoginRewardKind | null>(null);
   const [loginRewardError, setLoginRewardError] = useState<string | null>(null);
+  const [loginRewardClaimed, setLoginRewardClaimed] = useState<LoginRewardClaim | null>(null);
 
   const [friends, setFriends] = useState<Friend[]>([]);
   const [friendRequests, setFriendRequests] = useState<Friend[]>([]);
@@ -751,6 +761,12 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         setLoginRewards(msg.status as LoginRewardStatus);
         setLoginRewardClaiming(null);
         setLoginRewardError(null);
+        setLoginRewardClaimed({
+          kind: msg.kind as LoginRewardKind,
+          chest: msg.chest as ItemChest,
+          rubies: Number(msg.rubies ?? 0),
+          rubyShards: Number(msg.rubyShards ?? 0),
+        });
         const rewardRevision = Number(msg.stateRevision);
         if (Number.isFinite(rewardRevision)) {
           stateRevisionRef.current = rewardRevision;
@@ -830,6 +846,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           setLoginRewards(null);
           setLoginRewardClaiming(null);
           setLoginRewardError(null);
+          setLoginRewardClaimed(null);
           setIncomingTradeRequest(null);
           setTradeError(null);
           setFriends([]);
@@ -874,6 +891,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         authReadyRef.current = false;
         setLoginRewards(null);
         setLoginRewardClaiming(null);
+        setLoginRewardClaimed(null);
         authTokenRef.current = null;
         AsyncStorage.removeItem(AUTH_TOKEN_KEY);
         AsyncStorage.removeItem("@mountain_auth_user_v1");
@@ -885,6 +903,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         authReadyRef.current = false;
         setLoginRewards(null);
         setLoginRewardClaiming(null);
+        setLoginRewardClaimed(null);
         AsyncStorage.removeItem(AUTH_TOKEN_KEY);
         AsyncStorage.removeItem("@mountain_auth_user_v1");
         setKicked(true);
@@ -1358,6 +1377,10 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     sendWs({ type: "login_reward_claim", kind });
   }, [loginRewardClaiming, sendWs]);
 
+  const clearLoginRewardClaimed = useCallback(() => {
+    setLoginRewardClaimed(null);
+  }, []);
+
   const markNotificationsRead = useCallback(() => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
   }, []);
@@ -1414,6 +1437,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     setLoginRewards(null);
     setLoginRewardClaiming(null);
     setLoginRewardError(null);
+    setLoginRewardClaimed(null);
   }, [game, addNotification]);
 
   const saveGameState = useCallback((
@@ -1494,6 +1518,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
        tradeHistoryByUser, getTradeHistory,
        completedTradeSummary, clearCompletedTradeSummary,
       loginRewards, loginRewardClaiming, loginRewardError, claimLoginReward,
+       loginRewardClaimed, clearLoginRewardClaimed,
       friends, friendRequests, incomingFriendRequest,
       friendError, clearFriendError,
       sendFriendRequest, respondFriendRequest, removeFriend, refreshFriends,

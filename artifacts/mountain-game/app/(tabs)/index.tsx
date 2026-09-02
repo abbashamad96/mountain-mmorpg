@@ -42,6 +42,7 @@ import { TradeSummaryModal } from "@/components/TradeSummaryModal";
 import { FriendsModal } from "@/components/FriendsModal";
 import { MapDetailsModal } from "@/components/MapDetailsModal";
 import { CodexModal } from "@/components/CodexModal";
+import { LoginRewardSummaryModal } from "@/components/LoginRewardSummaryModal";
 import { TimerBar } from "@/components/TimerBar";
 import Colors from "@/constants/colors";
 import {
@@ -1019,6 +1020,7 @@ export default function GameScreen() {
     resetGameState,
     addItemToBag,
     addChestToBag,
+    removeChestFromBag,
     addPotionToBag,
     getActiveBuffMultiplier,
     addToolToBag,
@@ -1070,6 +1072,8 @@ export default function GameScreen() {
     fillBuyOrder,
     buyOrders,
     yourId,
+    loginRewardClaimed,
+    clearLoginRewardClaimed,
   } = useMultiplayer();
 
   const hasEverConnectedRef = useRef(false);
@@ -1118,6 +1122,7 @@ export default function GameScreen() {
   );
   const pendingDropCooldownRef = useRef<number>(500);
   const [autoOpenChest, setAutoOpenChest] = useState<ItemChest | null>(null);
+  const [autoOpenChestFromBag, setAutoOpenChestFromBag] = useState(false);
   const [battleDrops, setBattleDrops] = useState<BattleDrop[]>([]);
   const [battleDropNpcName, setBattleDropNpcName] = useState("");
   const [showBattleDrops, setShowBattleDrops] = useState(false);
@@ -2396,12 +2401,26 @@ export default function GameScreen() {
           setAutoOpenChest(chest);
         }}
       />
+      <LoginRewardSummaryModal
+        claim={loginRewardClaimed}
+        onClose={clearLoginRewardClaimed}
+        onOpenChest={(chest) => {
+          clearLoginRewardClaimed();
+          setAutoOpenChestFromBag(true);
+          setAutoOpenChest(chest);
+        }}
+      />
       {autoOpenChest && (
         <ChestOpenModal
           key={autoOpenChest.id}
           chest={autoOpenChest}
           playerLevel={char.level}
+          onClose={() => {
+            setAutoOpenChest(null);
+            setAutoOpenChestFromBag(false);
+          }}
           onSellRevealedOnAh={char.inDungeon ? undefined : (drop) => {
+            if (autoOpenChestFromBag) removeChestFromBag(autoOpenChest!.id);
             setAutoOpenChest(null);
             if ("slot" in drop) {
               handleListItemOnAh(drop as GameItem);
@@ -2429,6 +2448,7 @@ export default function GameScreen() {
               else addPotionToBag(drop as any);
               dropName = formatPotionName(drop as any);
             }
+            if (autoOpenChestFromBag) removeChestFromBag(chest.id);
             pushToast(`Chest opened! Got ${dropName}`, false);
             addLogEntry({
               id: `c-${Date.now()}`, timestamp: Date.now(), type: "item_chest",
@@ -2438,10 +2458,12 @@ export default function GameScreen() {
               potionDrop: !isTool && !isItem ? (drop as any) : undefined,
             });
             setAutoOpenChest(null);
+            setAutoOpenChestFromBag(false);
             if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
             cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
           }}
           onEquipItem={char.inDungeon ? undefined : (item) => {
+            if (autoOpenChestFromBag) removeChestFromBag(autoOpenChest!.id);
             addItemToBag(item);
             equipItem(item);
             removeItemFromBag(item.id);
@@ -2452,10 +2474,12 @@ export default function GameScreen() {
               goldGained: 0, xpGained: 0, material: null, itemDrop: item, chest: autoOpenChest,
             });
             setAutoOpenChest(null);
+            setAutoOpenChestFromBag(false);
             if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
             cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
           }}
           onSalvageItem={char.inDungeon ? undefined : (item) => {
+            if (autoOpenChestFromBag) removeChestFromBag(autoOpenChest!.id);
             const result = salvageItem(item.id, item);
             const matsDesc = result && result.totalCount > 0
               ? result.materials.map((m) => `${m.count} ${m.rarity} ${m.type}`).join(", ")
@@ -2472,10 +2496,12 @@ export default function GameScreen() {
               goldGained: 0, xpGained: 0, material: null, chest: autoOpenChest,
             });
             setAutoOpenChest(null);
+            setAutoOpenChestFromBag(false);
             if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
             cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
           }}
           onSellItemToNpc={char.inDungeon ? undefined : (item) => {
+            if (autoOpenChestFromBag) removeChestFromBag(autoOpenChest!.id);
             const gold = sellItemToNpc(item.id, item) ?? 0;
             setSingleResult({
               open: true, action: "sell", count: 1, totalGold: gold,
@@ -2487,10 +2513,12 @@ export default function GameScreen() {
               goldGained: 0, xpGained: 0, material: null, chest: autoOpenChest,
             });
             setAutoOpenChest(null);
+            setAutoOpenChestFromBag(false);
             if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
             cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
           }}
           onConsumePotion={(potion) => {
+            if (autoOpenChestFromBag) removeChestFromBag(autoOpenChest!.id);
             if (char.inDungeon) addDungeonPotion(potion as any);
             else addPotionToBag(potion as any);
             consumePotion(potion as any);
@@ -2501,6 +2529,7 @@ export default function GameScreen() {
               goldGained: 0, xpGained: 0, material: null, chest: autoOpenChest,
             });
             setAutoOpenChest(null);
+            setAutoOpenChestFromBag(false);
             if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
             cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
           }}
