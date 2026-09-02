@@ -2528,6 +2528,10 @@ export default function GameScreen() {
       <ProfileModal
         visible={showProfile}
         onClose={() => setShowProfile(false)}
+        onRequireLogin={() => {
+          setShowProfile(false);
+          setShowAuth(true);
+        }}
       />
       <CodexModal
         visible={showCodex}

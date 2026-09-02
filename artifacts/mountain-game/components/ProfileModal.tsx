@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import {
+  ActivityIndicator,
   Modal,
   Pressable,
   ScrollView,
@@ -24,23 +25,42 @@ const STAT_CONFIG = [
 interface ProfileModalProps {
   visible: boolean;
   onClose: () => void;
+  onRequireLogin?: () => void;
 }
+
+const LOGIN_REWARDS = [
+  { kind: "daily" as const, title: "DAILY REWARD", details: "1 Daily Chest  ·  10 Ruby Shards", reset: "Resets every midnight ET" },
+  { kind: "weekly" as const, title: "WEEKLY REWARD", details: "1 Weekly Chest  ·  1 Ruby", reset: "Resets every Monday ET" },
+  { kind: "monthly" as const, title: "MONTHLY REWARD", details: "1 Monthly Chest  ·  5 Rubies", reset: "Resets on the 1st ET" },
+];
 
 function ProfileContent({
   char,
   gameState,
   onClose,
+  onRequireLogin,
 }: {
   char: Character;
   gameState: GameState;
   onClose: () => void;
+  onRequireLogin?: () => void;
 }) {
   const { allocateStat } = useGame();
-  const { yourId, playerName, logout, saveGameState } = useMultiplayer();
+  const {
+    yourId,
+    playerName,
+    logout,
+    saveGameState,
+    isAuthenticated,
+    loginRewards,
+    loginRewardClaiming,
+    loginRewardError,
+    claimLoginReward,
+  } = useMultiplayer();
   const effective = getEffectiveStats(char);
   const maxEnergy = CRAFTING_MAX_ENERGY + char.energyLimitExtender;
   const xpPct = char.xpToNext > 0 ? Math.min(1, char.xp / char.xpToNext) : 1;
-  const isLoggedIn = !!yourId;
+  const isLoggedIn = isAuthenticated && !!yourId;
   const [confirmLogout, setConfirmLogout] = useState(false);
 
   // Live timer that ticks every second
@@ -160,6 +180,64 @@ function ProfileContent({
         )}
       </View>
 
+      {/* Login rewards — directly in the avatar/profile panel */}
+      <View style={styles.loginRewardsCard}>
+        <View style={styles.loginRewardsHeader}>
+          <View style={styles.loginRewardsHeaderCopy}>
+            <Text style={styles.loginRewardsTitle}>LOGIN REWARDS</Text>
+            <Text style={styles.loginRewardsSubtitle}>
+              {isLoggedIn ? "Claim once per server reset" : "Sign in to claim your rewards"}
+            </Text>
+          </View>
+          <Text style={styles.loginRewardsIcon}>✦</Text>
+        </View>
+        {!isLoggedIn ? (
+          <Pressable style={styles.loginRewardsLoginBtn} onPress={onRequireLogin}>
+            <Text style={styles.loginRewardsLoginText}>LOG IN TO CLAIM REWARDS</Text>
+          </Pressable>
+        ) : !loginRewards ? (
+          <View style={styles.loginRewardsLoading}>
+            <ActivityIndicator size="small" color={Colors.game.gold} />
+            <Text style={styles.loginRewardsLoadingText}>Checking reward status…</Text>
+          </View>
+        ) : (
+          <>
+            {loginRewardError && (
+              <Text style={styles.loginRewardsError}>{loginRewardError}</Text>
+            )}
+            {LOGIN_REWARDS.map((reward) => {
+              const available = loginRewards[reward.kind].available;
+              const claiming = loginRewardClaiming === reward.kind;
+              return (
+                <View key={reward.kind} style={[styles.loginRewardRow, available && styles.loginRewardRowAvailable]}>
+                  <View style={styles.loginRewardBadge}>
+                    <Text style={styles.loginRewardBadgeText}>{reward.kind.slice(0, 1).toUpperCase()}</Text>
+                  </View>
+                  <View style={styles.loginRewardCopy}>
+                    <Text style={[styles.loginRewardName, available && styles.loginRewardNameAvailable]}>{reward.title}</Text>
+                    <Text style={styles.loginRewardDetails}>{reward.details}</Text>
+                    <Text style={styles.loginRewardReset}>{reward.reset}</Text>
+                  </View>
+                  <Pressable
+                    style={[styles.loginRewardClaimBtn, !available && styles.loginRewardClaimedBtn]}
+                    onPress={() => claimLoginReward(reward.kind)}
+                    disabled={!available || loginRewardClaiming !== null}
+                  >
+                    {claiming ? (
+                      <ActivityIndicator size="small" color={Colors.game.background} />
+                    ) : (
+                      <Text style={[styles.loginRewardClaimText, !available && styles.loginRewardClaimedText]}>
+                        {available ? "CLAIM" : "CLAIMED"}
+                      </Text>
+                    )}
+                  </Pressable>
+                </View>
+              );
+            })}
+          </>
+        )}
+      </View>
+
       {/* Stat Points */}
       {char.pendingStatPoints > 0 && (
         <View style={styles.pendingBanner}>
@@ -198,7 +276,7 @@ function ProfileContent({
   );
 }
 
-export function ProfileModal({ visible, onClose }: ProfileModalProps) {
+export function ProfileModal({ visible, onClose, onRequireLogin }: ProfileModalProps) {
   const { gameState } = useGame();
   const char = gameState.character;
 
@@ -223,7 +301,12 @@ export function ProfileModal({ visible, onClose }: ProfileModalProps) {
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >
-            <ProfileContent char={char} gameState={gameState} onClose={onClose} />
+            <ProfileContent
+              char={char}
+              gameState={gameState}
+              onClose={onClose}
+              onRequireLogin={onRequireLogin}
+            />
           </ScrollView>
 
           <FantasyButton
@@ -400,5 +483,140 @@ const styles = StyleSheet.create({
   logoutAccept: { flex: 1, paddingVertical: 8, alignItems: "center", borderRadius: 8, backgroundColor: Colors.game.red },
   logoutAcceptText: { fontSize: 10, fontFamily: "Inter_700Bold", color: "#fff" },
   accountActionTxt: { fontSize: 10, fontFamily: "Inter_700Bold", color: Colors.game.textDim },
+  loginRewardsCard: {
+    backgroundColor: "rgba(201,168,76,0.09)",
+    borderRadius: 16,
+    padding: 12,
+    borderWidth: 1.5,
+    borderColor: Colors.game.gold + "88",
+    gap: 8,
+    marginTop: 2,
+  },
+  loginRewardsHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingBottom: 3,
+  },
+  loginRewardsHeaderCopy: { flex: 1 },
+  loginRewardsTitle: {
+    fontSize: 13,
+    fontFamily: "Inter_700Bold",
+    color: Colors.game.gold,
+    letterSpacing: 2,
+  },
+  loginRewardsSubtitle: {
+    marginTop: 3,
+    fontSize: 10,
+    fontFamily: "Inter_400Regular",
+    color: Colors.game.textMuted,
+  },
+  loginRewardsIcon: {
+    fontSize: 25,
+    color: Colors.game.gold,
+    marginRight: 4,
+  },
+  loginRewardsLoginBtn: {
+    alignItems: "center",
+    paddingVertical: 11,
+    borderRadius: 10,
+    backgroundColor: Colors.game.gold,
+  },
+  loginRewardsLoginText: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    color: Colors.game.background,
+    letterSpacing: 1,
+  },
+  loginRewardsLoading: {
+    minHeight: 58,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  loginRewardsLoadingText: {
+    fontSize: 11,
+    fontFamily: "Inter_500Medium",
+    color: Colors.game.textMuted,
+  },
+  loginRewardsError: {
+    fontSize: 10,
+    fontFamily: "Inter_500Medium",
+    color: Colors.game.red,
+    lineHeight: 14,
+  },
+  loginRewardRow: {
+    minHeight: 69,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    padding: 8,
+    borderRadius: 11,
+    backgroundColor: Colors.game.surface,
+    borderWidth: 1,
+    borderColor: Colors.game.border,
+  },
+  loginRewardRowAvailable: {
+    borderColor: Colors.game.gold + "99",
+    backgroundColor: "rgba(201,168,76,0.13)",
+  },
+  loginRewardBadge: {
+    width: 29,
+    height: 29,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(201,168,76,0.16)",
+    borderWidth: 1,
+    borderColor: Colors.game.gold + "66",
+  },
+  loginRewardBadgeText: {
+    fontSize: 12,
+    fontFamily: "Inter_700Bold",
+    color: Colors.game.gold,
+  },
+  loginRewardCopy: { flex: 1, minWidth: 0 },
+  loginRewardName: {
+    fontSize: 9,
+    fontFamily: "Inter_700Bold",
+    color: Colors.game.textMuted,
+    letterSpacing: 1,
+  },
+  loginRewardNameAvailable: { color: Colors.game.gold },
+  loginRewardDetails: {
+    marginTop: 3,
+    fontSize: 10,
+    fontFamily: "Inter_500Medium",
+    color: Colors.game.text,
+    lineHeight: 14,
+  },
+  loginRewardReset: {
+    marginTop: 2,
+    fontSize: 8,
+    fontFamily: "Inter_400Regular",
+    color: Colors.game.textMuted,
+  },
+  loginRewardClaimBtn: {
+    minWidth: 56,
+    minHeight: 30,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 7,
+    borderRadius: 8,
+    backgroundColor: Colors.game.gold,
+  },
+  loginRewardClaimedBtn: {
+    backgroundColor: Colors.game.surfaceAlt,
+    borderWidth: 1,
+    borderColor: Colors.game.border,
+  },
+  loginRewardClaimText: {
+    fontSize: 9,
+    fontFamily: "Inter_700Bold",
+    color: Colors.game.background,
+    letterSpacing: 0.5,
+  },
+  loginRewardClaimedText: { color: Colors.game.textMuted, fontSize: 8 },
   closeBtn: { marginTop: 10 },
 });
