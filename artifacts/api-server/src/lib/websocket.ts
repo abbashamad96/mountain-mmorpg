@@ -651,8 +651,14 @@ async function dbClaimLoginReward(
 
 async function sendLoginRewardStatus(player: Player) {
   if (!player.username) return;
-  const claims = await dbGetLoginRewardClaims(player.username.toLowerCase());
-  send(player.ws, { type: "login_rewards", status: buildLoginRewardStatus(claims) });
+  try {
+    const claims = await dbGetLoginRewardClaims(player.username.toLowerCase());
+    send(player.ws, { type: "login_rewards", status: buildLoginRewardStatus(claims) });
+  } catch (err) {
+    // Reward status must never prevent authentication. This also keeps older
+    // Render databases usable while the startup schema check creates the table.
+    logger.error({ err, username: player.username.toLowerCase() }, "Failed to load login reward status");
+  }
 }
 
 async function dbCreateSession(token: string, usernameLower: string) {

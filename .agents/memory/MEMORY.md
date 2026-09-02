@@ -7,3 +7,4 @@
 - [loadState stateRef sync](loadstate-stateref-sync.md) — loadState must set stateRef.current before setGameState; resetGameState must also sync stateRef. Missing this breaks functions reading stateRef.current immediately after load.
 - [Trade system architecture](trade-system-architecture.md) — DB-backed async trades; online-completion only; FantasyButton Variant only allows "gold"|"ruby"|"sapphire"|"emerald"|"amethyst"|"ember"|"dark" (no "primary").
 - [Login reward authority](login-reward-authority.md) — daily/weekly/monthly claims use New York calendar periods and an atomic server-side claim ledger; clients never decide eligibility.
+- [Render schema bootstrap](render-schema-bootstrap.md) — Render deploys do not apply Drizzle schema changes automatically; runtime-created tables need an idempotent startup guard.

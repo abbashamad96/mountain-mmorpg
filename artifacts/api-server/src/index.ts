@@ -40,6 +40,14 @@ async function ensureSocialTables() {
       text TEXT NOT NULL,
       created_at BIGINT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS login_rewards (
+      username_lower TEXT PRIMARY KEY REFERENCES users(username_lower) ON DELETE CASCADE,
+      daily_period TEXT,
+      weekly_period TEXT,
+      monthly_period TEXT,
+      updated_at BIGINT NOT NULL DEFAULT 0
+    );
   `);
   logger.info("Social tables verified");
 }
