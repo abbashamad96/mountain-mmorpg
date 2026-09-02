@@ -2415,10 +2415,10 @@ export default function GameScreen() {
           key={autoOpenChest.id}
           chest={autoOpenChest}
           playerLevel={char.level}
-          onClose={() => {
+          onClose={autoOpenChestFromBag ? () => {
             setAutoOpenChest(null);
             setAutoOpenChestFromBag(false);
-          }}
+          } : undefined}
           onSellRevealedOnAh={char.inDungeon ? undefined : (drop) => {
             if (autoOpenChestFromBag) removeChestFromBag(autoOpenChest!.id);
             setAutoOpenChest(null);

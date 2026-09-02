@@ -147,7 +147,12 @@ export function ChestOpenModal({ chest, onClaim, onClose, onSellRevealedOnAh, pl
     : null;
 
   return (
-    <Modal transparent visible animationType="fade">
+    <Modal
+      transparent
+      visible
+      animationType="fade"
+      onRequestClose={onClose ? onClose : () => undefined}
+    >
       <View style={styles.overlay}>
         <OrnatePanel accent={rc} glow padding={20} style={styles.cardWrap} contentStyle={styles.card}>
 
