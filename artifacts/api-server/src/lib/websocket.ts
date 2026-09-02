@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { IncomingMessage, Server } from "http";
 import { WebSocket, WebSocketServer } from "ws";
-import { eq, or, and, desc } from "drizzle-orm";
+import { eq, or, and, desc, isNull, ne } from "drizzle-orm";
 import {
   db,
   usersTable,
@@ -12,6 +12,7 @@ import {
   chatMessagesTable,
   tradesTable,
   friendsTable,
+  loginRewardsTable,
 } from "@workspace/db";
 import { logger } from "./logger";
 import { sendVerificationEmail } from "./email";
@@ -63,6 +64,53 @@ interface ServerTrade {
   updatedAt: number;
 }
 
+type LoginRewardKind = "daily" | "weekly" | "monthly";
+type RewardChestRarity =
+  | "Common" | "Uncommon" | "Rare" | "Epic"
+  | "Elite" | "Legendary" | "Superior" | "Cosmic";
+type RewardChestTier = 0 | 1 | 2 | 3;
+
+interface LoginRewardChest {
+  id: string;
+  rarity: RewardChestRarity;
+  tier: RewardChestTier;
+  tradable: false;
+  rewardType: LoginRewardKind;
+}
+
+interface LoginRewardDefinition {
+  rubyShards: number;
+  rubies: number;
+  rarityWeights: readonly number[];
+  tierWeights: readonly number[];
+}
+
+const LOGIN_REWARD_RARITIES: readonly RewardChestRarity[] = [
+  "Common", "Uncommon", "Rare", "Epic",
+  "Elite", "Legendary", "Superior", "Cosmic",
+];
+
+const LOGIN_REWARD_DEFINITIONS: Record<LoginRewardKind, LoginRewardDefinition> = {
+  daily: {
+    rubyShards: 10,
+    rubies: 0,
+    rarityWeights: [37, 30, 15, 9, 6, 2.45, 0.5, 0.05],
+    tierWeights: [70, 20, 7, 3],
+  },
+  weekly: {
+    rubyShards: 0,
+    rubies: 1,
+    rarityWeights: [24, 25, 20, 15, 10, 4.9, 1, 0.1],
+    tierWeights: [60, 25, 10, 5],
+  },
+  monthly: {
+    rubyShards: 0,
+    rubies: 5,
+    rarityWeights: [17, 25, 10, 20, 15, 10.25, 2.5, 0.25],
+    tierWeights: [32, 40, 20, 8],
+  },
+};
+
 // ─── Runtime state (connections + caches) ─────────────────────────────────────
 
 const players = new Map<string, Player>();
@@ -70,6 +118,7 @@ const userIdMap = new Map<string, string>();         // usernameLower → player
 const auctionListings = new Map<string, AuctionListing>();
 const buyOrders = new Map<string, BuyOrder>();
 const tradeExecutionLocks = new Set<string>();
+const accountStateLocks = new Set<string>();
 let counter = 0;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -148,6 +197,141 @@ function getOnlineUser(username: string): Player | undefined {
     if (candidate.username?.toLowerCase() === normalized) return candidate;
   }
   return undefined;
+}
+
+function rollWeightedIndex(weights: readonly number[]): number {
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  let roll = Math.random() * total;
+  for (let index = 0; index < weights.length; index += 1) {
+    roll -= weights[index];
+    if (roll <= 0) return index;
+  }
+  return weights.length - 1;
+}
+
+function getNewYorkCalendarDate(now = Date.now()): { year: number; month: number; day: number } {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(now));
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return {
+    year: Number(values.year),
+    month: Number(values.month),
+    day: Number(values.day),
+  };
+}
+
+function formatCalendarKey(date: Date): string {
+  return [
+    date.getUTCFullYear(),
+    String(date.getUTCMonth() + 1).padStart(2, "0"),
+    String(date.getUTCDate()).padStart(2, "0"),
+  ].join("-");
+}
+
+function getLoginRewardPeriods(now = Date.now()): Record<LoginRewardKind, string> {
+  const { year, month, day } = getNewYorkCalendarDate(now);
+  const localCalendarDate = new Date(Date.UTC(year, month - 1, day));
+  const daysSinceMonday = (localCalendarDate.getUTCDay() + 6) % 7;
+  const weekStart = new Date(localCalendarDate);
+  weekStart.setUTCDate(weekStart.getUTCDate() - daysSinceMonday);
+  return {
+    daily: formatCalendarKey(localCalendarDate),
+    weekly: formatCalendarKey(weekStart),
+    monthly: `${year}-${String(month).padStart(2, "0")}`,
+  };
+}
+
+function buildLoginRewardStatus(
+  claims: { dailyPeriod: string | null; weeklyPeriod: string | null; monthlyPeriod: string | null } | null,
+  now = Date.now(),
+) {
+  const periods = getLoginRewardPeriods(now);
+  return {
+    resetTimeZone: "America/New_York",
+    daily: {
+      available: claims?.dailyPeriod !== periods.daily,
+      period: periods.daily,
+    },
+    weekly: {
+      available: claims?.weeklyPeriod !== periods.weekly,
+      period: periods.weekly,
+    },
+    monthly: {
+      available: claims?.monthlyPeriod !== periods.monthly,
+      period: periods.monthly,
+    },
+  };
+}
+
+function createLoginRewardChest(kind: LoginRewardKind): LoginRewardChest {
+  const definition = LOGIN_REWARD_DEFINITIONS[kind];
+  return {
+    id: `${kind}-chest-${crypto.randomUUID()}`,
+    rarity: LOGIN_REWARD_RARITIES[rollWeightedIndex(definition.rarityWeights)],
+    tier: rollWeightedIndex(definition.tierWeights) as RewardChestTier,
+    tradable: false,
+    rewardType: kind,
+  };
+}
+
+function applyLoginRewardToState(
+  currentState: unknown,
+  kind: LoginRewardKind,
+  chest: LoginRewardChest,
+): Record<string, unknown> {
+  const state = currentState && typeof currentState === "object"
+    ? currentState as Record<string, unknown>
+    : {};
+  const character = state.character && typeof state.character === "object"
+    ? state.character as Record<string, unknown>
+    : {};
+  const definition = LOGIN_REWARD_DEFINITIONS[kind];
+  const chestBag = Array.isArray(character.chestBag) ? [...character.chestBag] : [];
+  chestBag.push(chest);
+
+  const materials = Array.isArray(character.materials)
+    ? character.materials.map((entry) => (
+        entry && typeof entry === "object"
+          ? { ...(entry as Record<string, unknown>) }
+          : entry
+      ))
+    : [];
+  if (definition.rubyShards > 0) {
+    const shardIndex = materials.findIndex((entry) => {
+      const material = entry && typeof entry === "object"
+        ? (entry as Record<string, unknown>).material
+        : null;
+      return material && typeof material === "object"
+        && (material as Record<string, unknown>).type === "RubyShard";
+    });
+    if (shardIndex >= 0) {
+      const entry = materials[shardIndex] as Record<string, unknown>;
+      materials[shardIndex] = {
+        ...entry,
+        count: Math.max(0, Number(entry.count ?? 0)) + definition.rubyShards,
+      };
+    } else {
+      materials.push({
+        key: "RubyShard|Epic|0",
+        material: { type: "RubyShard", rarity: "Epic", version: 0 },
+        count: definition.rubyShards,
+      });
+    }
+  }
+
+  return {
+    ...state,
+    character: {
+      ...character,
+      chestBag,
+      materials,
+      rubies: Math.max(0, Number(character.rubies ?? 0)) + definition.rubies,
+    },
+  };
 }
 
 // ─── Anti-cheat: server-side game state validation ────────────────────────────
@@ -417,6 +601,58 @@ async function dbUpdateVerificationToken(usernameLower: string, token: string, e
 
 async function dbUpdateGameState(usernameLower: string, gameState: unknown) {
   await db.update(usersTable).set({ gameState }).where(eq(usersTable.usernameLower, usernameLower));
+}
+
+async function dbGetLoginRewardClaims(usernameLower: string) {
+  await db.insert(loginRewardsTable)
+    .values({ usernameLower, updatedAt: Date.now() })
+    .onConflictDoNothing();
+  const rows = await db.select().from(loginRewardsTable)
+    .where(eq(loginRewardsTable.usernameLower, usernameLower));
+  return rows[0] ?? null;
+}
+
+async function dbClaimLoginReward(
+  usernameLower: string,
+  kind: LoginRewardKind,
+  period: string,
+  gameState: unknown,
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    await tx.insert(loginRewardsTable)
+      .values({ usernameLower, updatedAt: Date.now() })
+      .onConflictDoNothing();
+
+    const periodColumn = kind === "daily"
+      ? loginRewardsTable.dailyPeriod
+      : kind === "weekly"
+        ? loginRewardsTable.weeklyPeriod
+        : loginRewardsTable.monthlyPeriod;
+    const updates = kind === "daily"
+      ? { dailyPeriod: period, updatedAt: Date.now() }
+      : kind === "weekly"
+        ? { weeklyPeriod: period, updatedAt: Date.now() }
+        : { monthlyPeriod: period, updatedAt: Date.now() };
+    const claimed = await tx.update(loginRewardsTable)
+      .set(updates)
+      .where(and(
+        eq(loginRewardsTable.usernameLower, usernameLower),
+        or(isNull(periodColumn), ne(periodColumn, period)),
+      ))
+      .returning({ usernameLower: loginRewardsTable.usernameLower });
+
+    if (claimed.length === 0) return false;
+    await tx.update(usersTable)
+      .set({ gameState })
+      .where(eq(usersTable.usernameLower, usernameLower));
+    return true;
+  });
+}
+
+async function sendLoginRewardStatus(player: Player) {
+  if (!player.username) return;
+  const claims = await dbGetLoginRewardClaims(player.username.toLowerCase());
+  send(player.ws, { type: "login_rewards", status: buildLoginRewardStatus(claims) });
 }
 
 async function dbCreateSession(token: string, usernameLower: string) {
@@ -1097,6 +1333,7 @@ async function handleMessage(player: Player, raw: string) {
         stateRevision: player.stateRevision,
         yourId: username,
       });
+      await sendLoginRewardStatus(player);
       await sendMessageHistory(player.ws, username.toLowerCase());
       dbUpdateLastSeen(username.toLowerCase()).catch(() => {});
       logger.info({ username, email }, "User registered and logged in");
@@ -1150,6 +1387,7 @@ async function handleMessage(player: Player, raw: string) {
         stateRevision: player.stateRevision,
         yourId: user.username,
       });
+      await sendLoginRewardStatus(player);
       await sendMessageHistory(ws, uname);
       dbUpdateLastSeen(uname).catch(() => {});
       for (const d of pending) {
@@ -1221,6 +1459,7 @@ async function handleMessage(player: Player, raw: string) {
         stateRevision: player.stateRevision,
         yourId: user.username,
       });
+      await sendLoginRewardStatus(player);
        await sendMessageHistory(ws, session.usernameLower);
       for (const d of pending) {
         send(ws, { type: d.deliveryType, ...d.payload });
@@ -1269,6 +1508,79 @@ async function handleMessage(player: Player, raw: string) {
     send(player.ws, { type: "verification_resent" });
     logger.info({ username: user.username, email }, "Verification email resent");
 
+  // ── login rewards ───────────────────────────────────────────────────────────
+  } else if (msg.type === "login_reward_claim") {
+    if (!player.username) return;
+    const kind = String(msg.kind ?? "") as LoginRewardKind;
+    if (kind !== "daily" && kind !== "weekly" && kind !== "monthly") {
+      send(player.ws, { type: "login_reward_error", reason: "Invalid reward type." });
+      return;
+    }
+
+    const usernameLower = player.username.toLowerCase();
+    if (accountStateLocks.has(usernameLower)) {
+      send(player.ws, { type: "login_reward_error", reason: "Account state is updating. Please try again." });
+      return;
+    }
+
+    accountStateLocks.add(usernameLower);
+    try {
+      const periods = getLoginRewardPeriods();
+      const claims = await dbGetLoginRewardClaims(usernameLower);
+      const currentStatus = buildLoginRewardStatus(claims);
+      if (!currentStatus[kind].available) {
+        send(player.ws, {
+          type: "login_reward_error",
+          reason: `Your ${kind} reward has already been claimed.`,
+          status: currentStatus,
+        });
+        return;
+      }
+
+      const chest = createLoginRewardChest(kind);
+      const rewardedState = applyLoginRewardToState(player.cachedGameState, kind, chest);
+      const claimed = await dbClaimLoginReward(
+        usernameLower,
+        kind,
+        periods[kind],
+        rewardedState,
+      );
+      const updatedClaims = await dbGetLoginRewardClaims(usernameLower);
+      const status = buildLoginRewardStatus(updatedClaims);
+      if (!claimed) {
+        send(player.ws, {
+          type: "login_reward_error",
+          reason: `Your ${kind} reward has already been claimed.`,
+          status,
+        });
+        return;
+      }
+
+      player.cachedGameState = rewardedState;
+      player.cacheDirty = false;
+      player.stateRevision += 1;
+      const definition = LOGIN_REWARD_DEFINITIONS[kind];
+      send(player.ws, {
+        type: "login_reward_claimed",
+        kind,
+        chest,
+        rubies: definition.rubies,
+        rubyShards: definition.rubyShards,
+        gameState: rewardedState,
+        stateRevision: player.stateRevision,
+        status,
+      });
+      logger.info(
+        { username: usernameLower, kind, rarity: chest.rarity, tier: chest.tier },
+        "Login reward claimed",
+      );
+    } catch (err) {
+      logger.error({ err, username: usernameLower, kind }, "Failed to claim login reward");
+      send(player.ws, { type: "login_reward_error", reason: "Could not claim reward. Please try again." });
+    } finally {
+      accountStateLocks.delete(usernameLower);
+    }
+
   // ── save_state ──────────────────────────────────────────────────────────────
   } else if (msg.type === "save_state") {
     if (!player.username) return;
@@ -1294,36 +1606,47 @@ async function handleMessage(player: Player, raw: string) {
       return;
     }
 
-    // ── Baseline validation ───────────────────────────────────────────────────
-    // Client sends baselineGold = gold at the last server-confirmed save.
-    // Server compares against its own cachedGameState.character.gold.
-    // A mismatch means the client's view diverged from the server's; we log it
-    // and proceed using the server's cache as the authoritative baseline so
-    // the delta calculation is always grounded in a known-good state.
-    const baselineGold = msg.baselineGold !== undefined ? Number(msg.baselineGold) : null;
-    const cachedChar = (player.cachedGameState as Record<string, unknown> | null)?.character as Record<string, unknown> | undefined;
-    const cachedGold = Math.max(0, Number(cachedChar?.gold ?? 0));
-
-    if (baselineGold !== null && Math.abs(baselineGold - cachedGold) > BASELINE_MISMATCH_TOLERANCE) {
-      logger.warn(
-        { username: player.username, clientBaseline: baselineGold, serverCached: cachedGold },
-        "save_state baseline mismatch — using server cache as authoritative baseline"
-      );
+    if (accountStateLocks.has(currentUsername)) {
+      send(player.ws, {
+        type: "state_conflict",
+        gameState: player.cachedGameState,
+        stateRevision: player.stateRevision,
+      });
+      return;
     }
 
-    // Clamp always uses server's own cachedGameState so even if the client
-    // lies about baseline, the delta is anchored to the server's truth.
-    const validated = clampGameState(msg.gameState, player.cachedGameState);
-    player.cachedGameState = validated;
-    player.stateRevision += 1;
-    await dbUpdateGameState(player.username.toLowerCase(), validated);
+    accountStateLocks.add(currentUsername);
+    try {
+      // ── Baseline validation ─────────────────────────────────────────────────
+      // Client sends baselineGold = gold at the last server-confirmed save.
+      // Server compares against its own cachedGameState.character.gold.
+      const baselineGold = msg.baselineGold !== undefined ? Number(msg.baselineGold) : null;
+      const cachedChar = (player.cachedGameState as Record<string, unknown> | null)?.character as Record<string, unknown> | undefined;
+      const cachedGold = Math.max(0, Number(cachedChar?.gold ?? 0));
 
-    const confirmedGold = ((validated as Record<string, unknown>)?.character as Record<string, unknown> | undefined)?.gold;
-    send(player.ws, {
-      type: "state_saved",
-      confirmedGold: Number(confirmedGold ?? 0),
-      stateRevision: player.stateRevision,
-    });
+      if (baselineGold !== null && Math.abs(baselineGold - cachedGold) > BASELINE_MISMATCH_TOLERANCE) {
+        logger.warn(
+          { username: player.username, clientBaseline: baselineGold, serverCached: cachedGold },
+          "save_state baseline mismatch — using server cache as authoritative baseline"
+        );
+      }
+
+      // Clamp always uses server's own cachedGameState so even if the client
+      // lies about baseline, the delta is anchored to the server's truth.
+      const validated = clampGameState(msg.gameState, player.cachedGameState);
+      player.cachedGameState = validated;
+      player.stateRevision += 1;
+      await dbUpdateGameState(currentUsername, validated);
+
+      const confirmedGold = ((validated as Record<string, unknown>)?.character as Record<string, unknown> | undefined)?.gold;
+      send(player.ws, {
+        type: "state_saved",
+        confirmedGold: Number(confirmedGold ?? 0),
+        stateRevision: player.stateRevision,
+      });
+    } finally {
+      accountStateLocks.delete(currentUsername);
+    }
 
   // ── chat ────────────────────────────────────────────────────────────────────
   } else if (msg.type === "chat") {

@@ -121,6 +121,15 @@ export interface CompletedTradeSummary {
   receiveOffer: TradeOffer;
 }
 
+export type LoginRewardKind = "daily" | "weekly" | "monthly";
+
+export interface LoginRewardStatus {
+  resetTimeZone: "America/New_York";
+  daily: { available: boolean; period: string };
+  weekly: { available: boolean; period: string };
+  monthly: { available: boolean; period: string };
+}
+
 export interface Friend {
   id: number;
   user1: string;
@@ -208,6 +217,10 @@ interface MultiplayerContextType {
   completedTradeSummary: CompletedTradeSummary | null;
   clearCompletedTradeSummary: () => void;
   markNotificationRead: (id: string) => void;
+  loginRewards: LoginRewardStatus | null;
+  loginRewardClaiming: LoginRewardKind | null;
+  loginRewardError: string | null;
+  claimLoginReward: (kind: LoginRewardKind) => void;
   friends: Friend[];
   friendRequests: Friend[];
   incomingFriendRequest: FriendRequest | null;
@@ -274,6 +287,9 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   const [completedTradeSummary, setCompletedTradeSummary] = useState<CompletedTradeSummary | null>(null);
   const [tradeError, setTradeError] = useState<string | null>(null);
   const tradeNotificationStateRef = useRef<Record<string, string>>({});
+  const [loginRewards, setLoginRewards] = useState<LoginRewardStatus | null>(null);
+  const [loginRewardClaiming, setLoginRewardClaiming] = useState<LoginRewardKind | null>(null);
+  const [loginRewardError, setLoginRewardError] = useState<string | null>(null);
 
   const [friends, setFriends] = useState<Friend[]>([]);
   const [friendRequests, setFriendRequests] = useState<Friend[]>([]);
@@ -398,7 +414,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     "chat", "dm", "get_player_profile", "trade_request", "trade_respond",
     "trade_update_offer", "trade_confirm", "trade_cancel", "trade_list", "trade_get_history",
     "friend_request", "friend_respond", "friend_remove", "friend_list",
-    "save_state",
+    "save_state", "login_reward_claim",
   ]);
 
   const sendWs = useCallback((data: object) => {
@@ -728,6 +744,27 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           body: `${msg.goldReturn.toLocaleString()}G refunded from cancelled buy order`,
           ts: Date.now(), read: false,
         });
+      } else if (msg.type === "login_rewards") {
+        setLoginRewards(msg.status as LoginRewardStatus);
+        setLoginRewardError(null);
+      } else if (msg.type === "login_reward_claimed") {
+        setLoginRewards(msg.status as LoginRewardStatus);
+        setLoginRewardClaiming(null);
+        setLoginRewardError(null);
+        const rewardRevision = Number(msg.stateRevision);
+        if (Number.isFinite(rewardRevision)) {
+          stateRevisionRef.current = rewardRevision;
+          setStateRevision(rewardRevision);
+        }
+        if (msg.gameState && typeof msg.gameState === "object") {
+          game.loadState(msg.gameState as any);
+          const serverGold = (msg.gameState as any)?.character?.gold;
+          if (serverGold !== undefined) lastConfirmedGoldRef.current = Number(serverGold);
+        }
+      } else if (msg.type === "login_reward_error") {
+        if (msg.status) setLoginRewards(msg.status as LoginRewardStatus);
+        setLoginRewardClaiming(null);
+        setLoginRewardError(msg.reason ?? "Could not claim reward.");
       } else if (msg.type === "state_saved") {
         // Server confirmed the save and echoes back the gold it actually stored.
         // Record this as the new baseline for the next save's delta check.
@@ -790,6 +827,9 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           setCompletedTradeSummary(null);
           setNotifications([]);
           tradeNotificationStateRef.current = {};
+          setLoginRewards(null);
+          setLoginRewardClaiming(null);
+          setLoginRewardError(null);
           setIncomingTradeRequest(null);
           setTradeError(null);
           setFriends([]);
@@ -832,6 +872,8 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         setAuthError(msg.reason ?? "Authentication failed.");
         setAuthPending(false);
         authReadyRef.current = false;
+        setLoginRewards(null);
+        setLoginRewardClaiming(null);
         authTokenRef.current = null;
         AsyncStorage.removeItem(AUTH_TOKEN_KEY);
         AsyncStorage.removeItem("@mountain_auth_user_v1");
@@ -841,6 +883,8 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         setAuthUsername(null);
         authTokenRef.current = null;
         authReadyRef.current = false;
+        setLoginRewards(null);
+        setLoginRewardClaiming(null);
         AsyncStorage.removeItem(AUTH_TOKEN_KEY);
         AsyncStorage.removeItem("@mountain_auth_user_v1");
         setKicked(true);
@@ -1307,6 +1351,13 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     setCompletedTradeSummary(null);
   }, []);
 
+  const claimLoginReward = useCallback((kind: LoginRewardKind) => {
+    if (!authReadyRef.current || loginRewardClaiming) return;
+    setLoginRewardClaiming(kind);
+    setLoginRewardError(null);
+    sendWs({ type: "login_reward_claim", kind });
+  }, [loginRewardClaiming, sendWs]);
+
   const markNotificationsRead = useCallback(() => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
   }, []);
@@ -1360,6 +1411,9 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     setCompletedTradeSummary(null);
     setNotifications([]);
     tradeNotificationStateRef.current = {};
+    setLoginRewards(null);
+    setLoginRewardClaiming(null);
+    setLoginRewardError(null);
   }, [game, addNotification]);
 
   const saveGameState = useCallback((
@@ -1439,6 +1493,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
        requestTrade, respondTrade, updateTradeOffer, confirmTrade, cancelTrade, refreshTrades,
        tradeHistoryByUser, getTradeHistory,
        completedTradeSummary, clearCompletedTradeSummary,
+      loginRewards, loginRewardClaiming, loginRewardError, claimLoginReward,
       friends, friendRequests, incomingFriendRequest,
       friendError, clearFriendError,
       sendFriendRequest, respondFriendRequest, removeFriend, refreshFriends,

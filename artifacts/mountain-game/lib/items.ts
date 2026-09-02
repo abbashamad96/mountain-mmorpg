@@ -249,6 +249,9 @@ export function formatItemName(item: GameItem): string {
 }
 
 export function formatChestName(chest: ItemChest): string {
+  if (chest.rewardType) {
+    return `${chest.rewardType.charAt(0).toUpperCase()}${chest.rewardType.slice(1)} Chest`;
+  }
   return `T${chest.tier} ${chest.rarity} Chest`;
 }
 
@@ -259,6 +262,7 @@ export interface ItemChest {
   rarity: ItemRarity;
   tier: ItemTier;
   tradable: boolean;
+  rewardType?: "daily" | "weekly" | "monthly";
 }
 
 export const CHEST_RARITY_ICONS: Record<ItemRarity, string> = {

@@ -120,12 +120,17 @@ export function AuthModal({ visible, onClose }: AuthModalProps) {
 
   // ── Logged-in view ─────────────────────────────────────────────────────────
   if (mp.isAuthenticated) {
+    const rewards = [
+      { kind: "daily" as const, title: "DAILY", details: "1 Daily Chest  ·  10 Ruby Shards", reset: "Resets every midnight ET" },
+      { kind: "weekly" as const, title: "WEEKLY", details: "1 Weekly Chest  ·  1 Ruby", reset: "Resets every Monday ET" },
+      { kind: "monthly" as const, title: "MONTHLY", details: "1 Monthly Chest  ·  5 Rubies", reset: "Resets on the 1st ET" },
+    ];
     return (
       <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
         <Pressable style={styles.overlay} onPress={onClose}>
           <Pressable style={styles.card} onPress={(e) => e.stopPropagation()}>
             <View style={styles.handle} />
-            <View style={styles.loggedInView}>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.loggedInView}>
               <View style={styles.avatarRow}>
                 <View style={styles.avatar}>
                   <Feather name="user" size={28} color={Colors.game.gold} />
@@ -138,6 +143,55 @@ export function AuthModal({ visible, onClose }: AuthModalProps) {
               <Text style={styles.loggedInDesc}>
                 Your progress is automatically saved to the server. Log in on any device to continue.
               </Text>
+              <View style={styles.rewardsSection}>
+                <View style={styles.rewardsHeadingRow}>
+                  <View>
+                    <Text style={styles.rewardsTitle}>LOGIN REWARDS</Text>
+                    <Text style={styles.rewardsSubtitle}>Server time · America/New_York</Text>
+                  </View>
+                  <Feather name="gift" size={22} color={Colors.game.gold} />
+                </View>
+                {mp.loginRewardError && (
+                  <View style={styles.errorBox}>
+                    <Feather name="alert-circle" size={13} color={Colors.game.red} />
+                    <Text style={styles.errorTxt}>{mp.loginRewardError}</Text>
+                  </View>
+                )}
+                {!mp.loginRewards ? (
+                  <View style={styles.rewardsLoading}>
+                    <ActivityIndicator size="small" color={Colors.game.gold} />
+                    <Text style={styles.rewardsLoadingText}>Checking rewards…</Text>
+                  </View>
+                ) : rewards.map((reward) => {
+                  const available = mp.loginRewards?.[reward.kind].available ?? false;
+                  const claiming = mp.loginRewardClaiming === reward.kind;
+                  return (
+                    <View key={reward.kind} style={[styles.rewardCard, available && styles.rewardCardAvailable]}>
+                      <View style={styles.rewardIcon}>
+                        <Feather name="gift" size={18} color={available ? Colors.game.gold : Colors.game.textMuted} />
+                      </View>
+                      <View style={styles.rewardCopy}>
+                        <Text style={[styles.rewardTitle, available && styles.rewardTitleAvailable]}>{reward.title}</Text>
+                        <Text style={styles.rewardDetails}>{reward.details}</Text>
+                        <Text style={styles.rewardReset}>{reward.reset}</Text>
+                      </View>
+                      <Pressable
+                        style={[styles.claimBtn, !available && styles.claimBtnClaimed]}
+                        onPress={() => mp.claimLoginReward(reward.kind)}
+                        disabled={!available || mp.loginRewardClaiming !== null}
+                      >
+                        {claiming ? (
+                          <ActivityIndicator size="small" color={Colors.game.background} />
+                        ) : (
+                          <Text style={[styles.claimBtnText, !available && styles.claimBtnTextClaimed]}>
+                            {available ? "CLAIM" : "CLAIMED"}
+                          </Text>
+                        )}
+                      </Pressable>
+                    </View>
+                  );
+                })}
+              </View>
               <Pressable style={styles.logoutBtn} onPress={() => setConfirmLogout(true)}>
                 <Feather name="log-out" size={14} color={Colors.game.red} />
                 <Text style={styles.logoutBtnTxt}>SIGN OUT</Text>
@@ -159,7 +213,7 @@ export function AuthModal({ visible, onClose }: AuthModalProps) {
                   </View>
                 </View>
               )}
-            </View>
+            </ScrollView>
           </Pressable>
         </Pressable>
       </Modal>
@@ -590,6 +644,98 @@ const styles = StyleSheet.create({
   loggedInDesc: {
     fontSize: 12, fontFamily: "Inter_400Regular",
     color: Colors.game.textDim, lineHeight: 18,
+  },
+  rewardsSection: {
+    gap: 9,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: "rgba(201,168,76,0.06)",
+    borderWidth: 1,
+    borderColor: Colors.game.gold + "38",
+  },
+  rewardsHeadingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 2,
+  },
+  rewardsTitle: {
+    fontSize: 11, fontFamily: "Inter_700Bold",
+    color: Colors.game.gold, letterSpacing: 1.8,
+  },
+  rewardsSubtitle: {
+    marginTop: 2,
+    fontSize: 9, fontFamily: "Inter_400Regular",
+    color: Colors.game.textMuted,
+  },
+  rewardsLoading: {
+    minHeight: 64,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  rewardsLoadingText: {
+    fontSize: 11, fontFamily: "Inter_500Medium",
+    color: Colors.game.textMuted,
+  },
+  rewardCard: {
+    minHeight: 74,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    padding: 9,
+    borderRadius: 11,
+    backgroundColor: Colors.game.surface,
+    borderWidth: 1,
+    borderColor: Colors.game.border,
+  },
+  rewardCardAvailable: {
+    borderColor: Colors.game.gold + "88",
+    backgroundColor: "rgba(201,168,76,0.09)",
+  },
+  rewardIcon: {
+    width: 30, height: 30, borderRadius: 9,
+    alignItems: "center", justifyContent: "center",
+    backgroundColor: "rgba(201,168,76,0.10)",
+  },
+  rewardCopy: { flex: 1, minWidth: 0 },
+  rewardTitle: {
+    fontSize: 9, fontFamily: "Inter_700Bold",
+    color: Colors.game.textMuted, letterSpacing: 1.4,
+  },
+  rewardTitleAvailable: { color: Colors.game.gold },
+  rewardDetails: {
+    marginTop: 3,
+    fontSize: 10, fontFamily: "Inter_500Medium",
+    color: Colors.game.text, lineHeight: 14,
+  },
+  rewardReset: {
+    marginTop: 2,
+    fontSize: 8, fontFamily: "Inter_400Regular",
+    color: Colors.game.textMuted,
+  },
+  claimBtn: {
+    minWidth: 59,
+    minHeight: 31,
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: Colors.game.gold,
+  },
+  claimBtnClaimed: {
+    backgroundColor: Colors.game.surfaceAlt,
+    borderWidth: 1,
+    borderColor: Colors.game.border,
+  },
+  claimBtnText: {
+    fontSize: 9, fontFamily: "Inter_700Bold",
+    color: Colors.game.background, letterSpacing: 0.7,
+  },
+  claimBtnTextClaimed: {
+    fontSize: 8,
+    color: Colors.game.textMuted,
   },
   logoutBtn: {
     flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,

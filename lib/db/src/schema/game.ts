@@ -25,6 +25,16 @@ export const usersTable = pgTable("users", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const loginRewardsTable = pgTable("login_rewards", {
+  usernameLower: text("username_lower")
+    .primaryKey()
+    .references(() => usersTable.usernameLower, { onDelete: "cascade" }),
+  dailyPeriod: text("daily_period"),
+  weeklyPeriod: text("weekly_period"),
+  monthlyPeriod: text("monthly_period"),
+  updatedAt: bigint("updated_at", { mode: "number" }).notNull().default(0),
+});
+
 export const sessionsTable = pgTable("sessions", {
   token: text("token").primaryKey(),
   usernameLower: text("username_lower").notNull(),
