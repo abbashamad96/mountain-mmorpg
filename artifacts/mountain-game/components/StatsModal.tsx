@@ -21,6 +21,7 @@ import {
   ITEM_RARITIES,
   ITEM_RARITY_COLORS,
   ITEM_QUALITY_COLORS,
+  formatChestName,
   ItemRarity,
   ItemSlot,
   ItemTier,
@@ -612,7 +613,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     const stacks = new Map<string, ChestStack>();
     for (const chest of chestBag) {
       if (!chest || !isItemRarity(chest.rarity) || !isItemTier(chest.tier)) continue;
-      const key = `${chest.rarity}|${chest.tier}`;
+      const key = `${chest.rewardType ?? "standard"}|${chest.rarity}|${chest.tier}`;
       const existing = stacks.get(key);
       if (existing) existing.count++;
       else stacks.set(key, { rep: chest, count: 1 });
@@ -714,7 +715,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
       const stacks = new Map<string, ChestStack>();
       for (const chest of chestBag.slice(0, MAX_INVENTORY_SCAN)) {
         if (!chest || !isItemRarity(chest.rarity) || !isItemTier(chest.tier)) continue;
-        const key = `${chest.rarity}|${chest.tier}`;
+        const key = `${chest.rewardType ?? "standard"}|${chest.rarity}|${chest.tier}`;
         const existing = stacks.get(key);
         if (existing) existing.count++;
         else stacks.set(key, { rep: chest, count: 1 });
@@ -722,7 +723,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
       return Array.from(stacks.values())
         .sort((a, b) => compareRarity(a.rep, b.rep) || b.rep.tier - a.rep.tier)
         .slice(0, MAX_INVENTORY_CELLS)
-        .map((value) => ({ kind: "chest" as const, key: `${value.rep.rarity}|${value.rep.tier}`, value: value.rep, count: value.count }));
+        .map((value) => ({ kind: "chest" as const, key: `${value.rep.rewardType ?? "standard"}|${value.rep.rarity}|${value.rep.tier}`, value: value.rep, count: value.count }));
     }
     const materialType: Record<Exclude<InventoryCategory, "equipment" | "potions" | "chests" | "tools">, MaterialType> = {
       leather: "Leather", ores: "Ore", wood: "Wood", herbs: "Herb", ruby: "RubyShard",
@@ -1089,7 +1090,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
                         {chestStacks.map(({ rep, count }) => {
                           const rc = ITEM_RARITY_COLORS[rep.rarity];
                           return (
-                            <Pressable key={`${rep.rarity}-${rep.tier}`} style={styles.invSlotWrap} onPress={() => setSelectedChest(rep)}>
+                            <Pressable key={`${rep.rewardType ?? "standard"}-${rep.rarity}-${rep.tier}`} style={styles.invSlotWrap} onPress={() => setSelectedChest(rep)}>
                               <RivetFrame color={rc}>
                                 <ChestImage rarity={rep.rarity} tier={rep.tier} size={68} compact />
                               </RivetFrame>
@@ -1098,7 +1099,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
                               </View>
                               <View style={styles.typeLabel}>
                                 <Text style={[styles.typeLabelText, { color: rc }]} adjustsFontSizeToFit minimumFontScale={0.7}>
-                                  {rep.rarity}{"\n"}T{rep.tier}
+                                  {rep.rewardType ? formatChestName(rep) : `${rep.rarity}\nT${rep.tier}`}
                                 </Text>
                               </View>
                             </Pressable>

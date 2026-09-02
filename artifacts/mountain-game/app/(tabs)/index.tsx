@@ -2422,6 +2422,7 @@ export default function GameScreen() {
           onSellRevealedOnAh={char.inDungeon ? undefined : (drop) => {
             if (autoOpenChestFromBag) removeChestFromBag(autoOpenChest!.id);
             setAutoOpenChest(null);
+            setAutoOpenChestFromBag(false);
             if ("slot" in drop) {
               handleListItemOnAh(drop as GameItem);
             } else {

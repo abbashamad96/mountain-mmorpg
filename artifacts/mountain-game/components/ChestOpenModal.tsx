@@ -84,6 +84,7 @@ export function ChestOpenModal({ chest, onClaim, onClose, onSellRevealedOnAh, pl
   const itemScale = useRef(new Animated.Value(0.5)).current;
 
   const rc = ITEM_RARITY_COLORS[chest.rarity];
+  const isRewardChest = Boolean(chest.rewardType);
   const isItem   = (d: FullChestDrop): d is GameItem   => "slot" in d;
   const isPotion = (d: FullChestDrop): d is Potion      => "type" in d && "durationSeconds" in d;
   const isTool   = (d: FullChestDrop): d is GatheringTool => "effectChance" in d;
@@ -155,9 +156,13 @@ export function ChestOpenModal({ chest, onClaim, onClose, onSellRevealedOnAh, pl
             <View style={styles.chestPhase}>
               {/* Header matching BattleDropModal style */}
               <View style={styles.header}>
-                <Text style={styles.victoryLabel}>CHEST FOUND</Text>
+                <Text style={styles.victoryLabel}>
+                  {isRewardChest ? "REWARD CHEST" : "CHEST FOUND"}
+                </Text>
                 <Text style={[styles.npcName, { color: rc }]}>{formatChestName(chest)}</Text>
-                <Text style={styles.lootLabel}>TAP TO MANAGE</Text>
+                <Text style={styles.lootLabel}>
+                  {isRewardChest ? "CONFIRM BEFORE OPENING" : "TAP TO MANAGE"}
+                </Text>
               </View>
 
               {/* Drop card matching BattleDropModal */}
