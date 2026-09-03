@@ -226,7 +226,7 @@ test("authenticated clients can progress, refresh, claim, and receive authoritat
 
     client.send({ type: "quest_refresh", questId: activeQuest.id });
     const refreshed = (await client.next((message) => message.type === "quest_state")).state;
-    assert.equal(refreshed.points, initial.points - 1);
+     assert.equal(refreshed.points, initial.points - 2);
     assert.equal(refreshed.quests.some((quest: Message) => quest.id === activeQuest.id), false);
 
     const replacement = refreshed.quests.find((quest: Message) => quest.id !== activeQuest.id);

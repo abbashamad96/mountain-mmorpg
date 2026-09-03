@@ -16,7 +16,7 @@ type IconProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-const glyphMap = {
+const glyphMap: Record<string, number> = {
   "add-circle": 1, "alert-circle": 1, "arrow-back": 1, "arrow-right": 1,
   "bag-add": 1, add: 1, award: 1, bell: 1, "book-open": 1, cart: 1,
   cash: 1, chatbubbles: 1, check: 1, "checkmark-done": 1,
@@ -27,10 +27,11 @@ const glyphMap = {
   location: 1, lock: 1, "log-out": 1, mail: 1, map: 1, megaphone: 1,
   "message-circle": 1, minus: 1, multiplayer: 1, package: 1, person: 1,
   plus: 1, pricetag: 1, pricetags: 1, refresh: 1, "refresh-cw": 1,
-  remove: 1, repeat: 1, scissors: 1, send: 1, shield: 1,
+  remove: 1, repeat: 1, scissors: 1, send: 1, shield: 1, "shield-checkmark": 1,
   "shopping-bag": 1, skull: 1, store: 1, storefront: 1,
   "swap-horizontal": 1, unlock: 1, user: 1, users: 1, "wifi-off": 1, x: 1,
-} as const;
+  "lock-closed": 1, leaf: 1, flame: 1, cut: 1, "hand-left": 1,
+};
 
 type ShapeProps = { color: string; strokeWidth: number };
 
@@ -111,8 +112,10 @@ function Shape({ name, color, strokeWidth }: ShapeProps & { name: string }) {
     case "pricetags":
       return <Path d="M20 13 13 20l-9-9V4h7l9 9zM7.5 7.5h.01" {...common} />;
     case "shield":
+    case "shield-checkmark":
       return <Path d="M12 3 20 6v5c0 5-3.2 8.5-8 10-4.8-1.5-8-5-8-10V6l8-3z" {...common} />;
     case "lock":
+    case "lock-closed":
     case "unlock":
       return <><Rect x="5" y="10" width="14" height="10" rx="2" {...common} /><Path d={name === "lock" ? "M8 10V7a4 4 0 0 1 8 0v3" : "M8 10V7a4 4 0 0 1 7-2.6"} {...common} /><Circle cx="12" cy="15" r="1" fill={color} /></>;
     case "clock":
@@ -122,6 +125,14 @@ function Shape({ name, color, strokeWidth }: ShapeProps & { name: string }) {
     case "construct":
     case "hammer":
       return <><Path d="m14 5 5 5M3 21l8-8M13 4l2-2 6 6-2 2M9 15l-4-4 4-4 4 4" {...common} /></>;
+    case "leaf":
+      return <><Path d="M20 4C10 4 4 9 4 17c0 2 1 3 1 3s3 1 5-1c5-2 8-7 10-15z" {...common} /><Path d="M4 20c3-4 7-7 12-10" {...common} /></>;
+    case "flame":
+      return <Path d="M12 22c4 0 7-2.8 7-7.2 0-3.2-1.7-5.3-4.3-7.8.1 2.6-1 4-2.2 4.8C12.8 7.3 10.5 5.2 9 2c-.4 4.8-5 6.4-5 12.8C4 18.9 7.3 22 12 22z" {...common} />;
+    case "cut":
+      return <><Circle cx="6" cy="7" r="2.5" {...common} /><Circle cx="6" cy="17" r="2.5" {...common} /><Path d="m8 8 9 8M8 16l9-8M17 8l3-3M17 16l3 3" {...common} /></>;
+    case "hand-left":
+      return <Path d="M8 12V6a1.5 1.5 0 0 1 3 0v5V5a1.5 1.5 0 0 1 3 0v6V6a1.5 1.5 0 0 1 3 0v7l1-1a1.5 1.5 0 0 1 2.4 1.8l-3.2 5A4 4 0 0 1 13.8 21H11a5 5 0 0 1-4.3-2.5L4 13.7A1.5 1.5 0 0 1 6.6 12L8 14" {...common} />;
     case "scissors":
       return <><Circle cx="6" cy="7" r="2.5" {...common} /><Circle cx="6" cy="17" r="2.5" {...common} /><Path d="m8 8 12 10M8 16 20 6" {...common} /></>;
     case "flask":

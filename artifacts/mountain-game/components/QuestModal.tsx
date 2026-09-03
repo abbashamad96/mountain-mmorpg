@@ -135,6 +135,7 @@ export function QuestModal(props: Props) {
                   key={quest.id}
                   quest={quest}
                   action="REFRESH"
+                  canRefresh={(state?.points ?? 0) >= 2}
                   onAction={() => setConfirmRefresh(quest.id)}
                 />
               ))}
@@ -227,10 +228,12 @@ export function QuestModal(props: Props) {
 function QuestCard({
   quest,
   action,
+  canRefresh = true,
   onAction,
 }: {
   quest: Quest;
   action: "REFRESH" | "COLLECT";
+  canRefresh?: boolean;
   onAction: () => void;
 }) {
   const target = Math.max(1, quest.requirement);
@@ -260,10 +263,13 @@ function QuestCard({
       <Text style={styles.rewardLine}>Reward: {rewardText(quest.reward)}</Text>
       <Pressable
         testID={action === "COLLECT" ? "quest-collect-button" : "quest-refresh-button"}
-        style={[styles.cardButton, { backgroundColor: color }]}
+        style={[styles.cardButton, { backgroundColor: color }, !canRefresh && styles.cardButtonDisabled]}
         onPress={onAction}
+        disabled={!canRefresh}
       >
-        <Text style={styles.cardButtonText}>{action}</Text>
+         <Text style={styles.cardButtonText}>
+           {action === "REFRESH" ? "REFRESH · 2 POINTS" : action}
+         </Text>
       </Pressable>
     </View>
   );
@@ -389,6 +395,7 @@ const styles = StyleSheet.create({
   rarityBadgeText: { fontFamily: "Inter_700Bold", fontSize: 9 },
   rewardLine: { color: Colors.game.textDim, fontFamily: "Inter_400Regular", fontSize: 10 },
   cardButton: { alignSelf: "flex-end", paddingHorizontal: 12, paddingVertical: 7, borderRadius: 7 },
+  cardButtonDisabled: { opacity: 0.38 },
   cardButtonText: { color: Colors.game.background, fontFamily: "Inter_700Bold", fontSize: 9, letterSpacing: 1 },
   empty: { borderWidth: 1, borderStyle: "dashed", borderColor: Colors.game.border, borderRadius: 10, padding: 14, alignItems: "center" },
   emptyText: { color: Colors.game.textMuted, fontFamily: "Inter_700Bold", fontSize: 10, letterSpacing: 1 },

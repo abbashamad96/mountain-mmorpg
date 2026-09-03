@@ -24,8 +24,8 @@ description: RN/Expo-web gotchas hit while building the gold "Forged in Gold" UI
 
 # Control icons
 
-Use font-independent platform symbols for shared control icons rather than Expo vector-icon font glyphs.
+Use the shared font-independent SVG icon set for shared control icons rather than Expo vector-icon font glyphs.
 
 **Why:** Both the standard Expo wrapper and explicitly registered local Feather/Ionicons font families bundled successfully but still rendered blank in the user-facing runtime.
 
-**How to apply:** Add new control symbols to the shared icon map; do not restore font-backed icon components without verifying them in the actual user runtime.
+**How to apply:** Add new control shapes and aliases to the shared icon module; do not restore font-backed icon components without verifying them in the actual user runtime.
