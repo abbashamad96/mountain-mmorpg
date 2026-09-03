@@ -179,7 +179,7 @@ export function QuestModal(props: Props) {
       <Confirm
         visible={!!confirmRefresh}
         title="REFRESH QUEST?"
-        copy="This spends a quest point and replaces this quest. Rewards cannot be changed after collection."
+        copy="This spends 2 quest points and instantly replaces this quest. Rewards cannot be changed after collection."
         confirm="REFRESH"
         testID="quest-refresh-confirm-button"
         onCancel={() => setConfirmRefresh(null)}

@@ -443,9 +443,10 @@ export async function refreshQuest(
     i = s.quests.findIndex((q) => q.id === id);
   if (i < 0 || s.quests[i].completed)
     throw new Error("Only active quests can be refreshed.");
-  if (s.points < 1) throw new Error("No quest points available.");
+  const refreshCost = 2;
+  if (s.points < refreshCost) throw new Error("You need 2 quest points to refresh a quest.");
   const wasFull = s.points === s.pointCap;
-  s.points--;
+  s.points -= refreshCost;
   if (wasFull) s.nextPointAt = Date.now() + POINT_MS;
   s.quests[i] = createQuest(
     Date.now(),
