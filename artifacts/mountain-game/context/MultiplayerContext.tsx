@@ -137,6 +137,42 @@ export interface LoginRewardClaim {
   rubyShards: number;
 }
 
+export type QuestEventType = "materials" | "monsters" | "crafting" | "salvaging" | "chests_opened" | "energy_spent" | "explores";
+export type QuestUpgrade = "points" | "slots";
+export type QuestCategory = "map_materials" | "map_monsters" | "all_materials" | "all_monsters" | "crafting" | "salvaging" | "chests_opened" | "energy_spent" | "map_explores" | "all_explores";
+
+/** Server-authoritative quest state. Fields are intentionally permissive so
+ * newly-issued quest templates can be displayed without a client migration. */
+export interface Quest {
+  id: string;
+  category: QuestCategory;
+  mapId?: string;
+  rarity: string;
+  tier: number;
+  requirement: number;
+  progress: number;
+  completed: boolean;
+  reward: QuestReward;
+  title: string;
+  description: string;
+}
+
+export interface QuestReward {
+  xp: number;
+  rubies: number;
+  rubyShards: number;
+  chests: Array<{ rarity: string; tier: number; count?: number }>;
+}
+
+export interface QuestState {
+  points: number;
+  pointCap: number;
+  slots: number;
+  nextPointAt: number;
+  nextSlotAt: number;
+  quests: Quest[];
+}
+
 export interface Friend {
   id: number;
   user1: string;
@@ -239,6 +275,17 @@ interface MultiplayerContextType {
   respondFriendRequest: (friendId: number, accept: boolean) => void;
   removeFriend: (friendId: number) => void;
   refreshFriends: () => void;
+  questState: QuestState | null;
+  questLoading: boolean;
+  questError: string | null;
+  questClaimed: QuestReward | null;
+  clearQuestClaimed: () => void;
+  clearQuestError: () => void;
+  refreshQuests: () => void;
+  recordQuestEvent: (eventType: QuestEventType, amount: number, mapId?: string) => void;
+  refreshQuest: (questId: string) => void;
+  claimQuest: (questId: string) => void;
+  upgradeQuest: (upgrade: QuestUpgrade) => void;
 }
 
 const MultiplayerContext = createContext<MultiplayerContextType | null>(null);
@@ -305,6 +352,10 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   const [friendRequests, setFriendRequests] = useState<Friend[]>([]);
   const [incomingFriendRequest, setIncomingFriendRequest] = useState<FriendRequest | null>(null);
   const [friendError, setFriendError] = useState<string | null>(null);
+  const [questState, setQuestState] = useState<QuestState | null>(null);
+  const [questLoading, setQuestLoading] = useState(false);
+  const [questError, setQuestError] = useState<string | null>(null);
+  const [questClaimed, setQuestClaimed] = useState<QuestReward | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
   const authReadyRef = useRef(false);
@@ -424,7 +475,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     "chat", "dm", "get_player_profile", "trade_request", "trade_respond",
     "trade_update_offer", "trade_confirm", "trade_cancel", "trade_list", "trade_get_history",
     "friend_request", "friend_respond", "friend_remove", "friend_list",
-    "save_state", "login_reward_claim",
+    "save_state", "login_reward_claim", "quest_get", "quest_event", "quest_refresh", "quest_claim", "quest_upgrade",
   ]);
 
   const sendWs = useCallback((data: object) => {
@@ -781,6 +832,28 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         if (msg.status) setLoginRewards(msg.status as LoginRewardStatus);
         setLoginRewardClaiming(null);
         setLoginRewardError(msg.reason ?? "Could not claim reward.");
+      } else if (msg.type === "quest_state") {
+        setQuestState(msg.state as QuestState);
+        setQuestLoading(false);
+        setQuestError(null);
+      } else if (msg.type === "quest_reward_claimed") {
+        setQuestState(msg.state as QuestState);
+        setQuestClaimed(msg.reward ? msg.reward as QuestReward : null);
+        setQuestLoading(false);
+        setQuestError(null);
+        const revision = Number(msg.stateRevision);
+        if (Number.isFinite(revision)) {
+          stateRevisionRef.current = revision;
+          setStateRevision(revision);
+        }
+        if (msg.gameState && typeof msg.gameState === "object") {
+          game.loadState(msg.gameState as any);
+          const serverGold = (msg.gameState as any)?.character?.gold;
+          if (serverGold !== undefined) lastConfirmedGoldRef.current = Number(serverGold);
+        }
+      } else if (msg.type === "quest_error") {
+        setQuestLoading(false);
+        setQuestError(msg.reason ?? "Quest request could not be completed.");
       } else if (msg.type === "state_saved") {
         // Server confirmed the save and echoes back the gold it actually stored.
         // Record this as the new baseline for the next save's delta check.
@@ -881,6 +954,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
          // do not have a queued delivery flush.
         sendWs({ type: "friend_list" });
          sendWs({ type: "trade_list" });
+         sendWs({ type: "quest_get" });
       } else if (msg.type === "auth_fail") {
         const wasRestoring = restoringSessionRef.current;
         restoringSessionRef.current = false;
@@ -892,6 +966,9 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         setLoginRewards(null);
         setLoginRewardClaiming(null);
         setLoginRewardClaimed(null);
+        setQuestState(null);
+        setQuestClaimed(null);
+        setQuestLoading(false);
         authTokenRef.current = null;
         AsyncStorage.removeItem(AUTH_TOKEN_KEY);
         AsyncStorage.removeItem("@mountain_auth_user_v1");
@@ -904,6 +981,8 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         setLoginRewards(null);
         setLoginRewardClaiming(null);
         setLoginRewardClaimed(null);
+        setQuestState(null);
+        setQuestClaimed(null);
         AsyncStorage.removeItem(AUTH_TOKEN_KEY);
         AsyncStorage.removeItem("@mountain_auth_user_v1");
         setKicked(true);
@@ -1379,6 +1458,9 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
 
   const clearLoginRewardClaimed = useCallback(() => {
     setLoginRewardClaimed(null);
+    setQuestState(null);
+    setQuestClaimed(null);
+    setQuestLoading(false);
   }, []);
 
   const markNotificationsRead = useCallback(() => {
@@ -1491,6 +1573,28 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     setAuthError(null);
   }, []);
 
+  const refreshQuests = useCallback(() => {
+    if (!authReadyRef.current) return;
+    setQuestLoading(true);
+    setQuestError(null);
+    sendWs({ type: "quest_get" });
+  }, [sendWs]);
+  const recordQuestEvent = useCallback((eventType: QuestEventType, amount: number, mapId?: string) => {
+    if (!authReadyRef.current || !Number.isFinite(amount) || amount <= 0) return;
+    sendWs({ type: "quest_event", eventType, amount: Math.floor(amount), ...(mapId ? { mapId } : {}) });
+  }, [sendWs]);
+  const refreshQuest = useCallback((questId: string) => {
+    setQuestLoading(true); setQuestError(null); sendWs({ type: "quest_refresh", questId });
+  }, [sendWs]);
+  const claimQuest = useCallback((questId: string) => {
+    setQuestLoading(true); setQuestError(null); sendWs({ type: "quest_claim", questId });
+  }, [sendWs]);
+  const upgradeQuest = useCallback((upgrade: QuestUpgrade) => {
+    setQuestLoading(true); setQuestError(null); sendWs({ type: "quest_upgrade", upgrade });
+  }, [sendWs]);
+  const clearQuestClaimed = useCallback(() => setQuestClaimed(null), []);
+  const clearQuestError = useCallback(() => setQuestError(null), []);
+
   return (
     <MultiplayerContext.Provider value={{
       status, isOnline, yourId, playerName, setPlayerName,
@@ -1522,6 +1626,8 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
       friends, friendRequests, incomingFriendRequest,
       friendError, clearFriendError,
       sendFriendRequest, respondFriendRequest, removeFriend, refreshFriends,
+       questState, questLoading, questError, questClaimed, clearQuestClaimed, clearQuestError,
+       refreshQuests, recordQuestEvent, refreshQuest, claimQuest, upgradeQuest,
     }}>
       {children}
     </MultiplayerContext.Provider>

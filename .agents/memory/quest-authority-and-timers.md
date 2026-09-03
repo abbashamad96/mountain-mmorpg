@@ -1,0 +1,24 @@
+---
+name: Quest authority and timers
+description: Durable authority, reward-locking, and refill rules for the multiplayer quest economy.
+---
+
+# Quest authority and timers
+
+Quest inventory, progress, points, upgrades, refreshes, and claims are server-owned state. Never move editable quest progress into the client game-state snapshot or trust client-supplied rewards, completion flags, requirements, or quest identifiers beyond selecting an existing server-issued quest.
+
+**Why:** the general game save accepts broad client state for compatibility, while quests award premium currency and tradable chests. Keeping a separate authoritative ledger prevents ordinary save reconciliation from overwriting or forging the quest economy.
+
+**How to apply:** clients report successful gameplay event facts only. The server maps those events to objectives, clamps progress, serializes account mutations, and returns authoritative snapshots.
+
+Quest rewards are calculated and stored when the quest is generated. XP uses the full XP requirement of the player's current level at creation time, ignoring partial progress within that level.
+
+**Why:** later level changes must not reroll or silently alter an accepted quest's payout.
+
+**How to apply:** every path that creates a quest—including hourly refill and paid refresh—must receive the current `xpToNext` value and persist the resulting immutable reward.
+
+Completed or claimed slots remain empty until universal exact-hour processing fills at most one empty slot per elapsed boundary. Purchased slots also wait for that boundary.
+
+**Why:** immediate replacement would bypass the shared refill cadence and let collection timing create extra quests.
+
+**How to apply:** claims schedule the next hour boundary; timer catch-up processes one slot per elapsed hour and stops at the purchased slot count.

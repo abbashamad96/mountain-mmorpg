@@ -23,6 +23,7 @@ import { PotionImage } from "./PotionImage";
 import { ToolImage } from "./ToolImage";
 import { MaterialImage } from "./MaterialImage";
 import { CraftRevealModal } from "./CraftRevealModal";
+import { useMultiplayer } from "@/context/MultiplayerContext";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -115,6 +116,7 @@ const INITIAL_ALLOCATION: Record<MaterialType, number> = { Wood: 0, Ore: 0, Herb
 
 export function CraftingModal({ visible, onClose }: Props) {
   const { gameState, startCraftingJob, collectCraftBatch, regenCraftingEnergy, checkCraftingJobs, equipItem, removeItemFromBag, salvageItem, sellItemToNpc, consumePotion } = useGame();
+  const { recordQuestEvent } = useMultiplayer();
   const char = gameState.character;
   const skill = char.craftingSkill;
 
@@ -232,6 +234,7 @@ export function CraftingModal({ visible, onClose }: Props) {
     }
     const result = startCraftingJob(selectedRarity, selectedTier, allocation as Record<string, number>, quantity);
     if (result.ok) {
+      recordQuestEvent("energy_spent", energyCost);
       setAllocation({ ...INITIAL_ALLOCATION });
     } else if (result.reason) {
       Alert.alert("Craft Failed", result.reason);
@@ -242,6 +245,7 @@ export function CraftingModal({ visible, onClose }: Props) {
   const handleCollect = (batchId: string) => {
     const results = collectCraftBatch(batchId);
     if (results.length > 0) {
+      recordQuestEvent("crafting", results.length);
       setRevealResults(results);
       setShowReveal(true);
     }
@@ -560,7 +564,9 @@ export function CraftingModal({ visible, onClose }: Props) {
         equipItem(item);
         removeItemFromBag(item.id);
       }}
-      onSalvageItem={(item) => salvageItem(item.id)}
+      onSalvageItem={(item) => {
+        if (salvageItem(item.id)) recordQuestEvent("salvaging", 1);
+      }}
       onSellItemToNpc={(item) => sellItemToNpc(item.id)}
       onUsePotion={(potion) => consumePotion(potion)}
     />

@@ -43,6 +43,7 @@ import { FriendsModal } from "@/components/FriendsModal";
 import { MapDetailsModal } from "@/components/MapDetailsModal";
 import { CodexModal } from "@/components/CodexModal";
 import { LoginRewardSummaryModal } from "@/components/LoginRewardSummaryModal";
+import { QuestModal } from "@/components/QuestModal";
 import { TimerBar } from "@/components/TimerBar";
 import Colors from "@/constants/colors";
 import {
@@ -810,6 +811,7 @@ const pillStyles = StyleSheet.create({
 interface BottomTabBarProps {
   onPressAH: () => void;
   onPressInventory: () => void;
+  onPressQuests: () => void;
   onPressChat: () => void;
   onPressCraft: () => void;
   onPressMaps: () => void;
@@ -901,6 +903,7 @@ function TabButton({
 function BottomTabBar({
   onPressAH,
   onPressInventory,
+  onPressQuests,
   onPressChat,
   onPressCraft,
   onPressMaps,
@@ -945,6 +948,12 @@ function BottomTabBar({
         badgeColor={Colors.game.purple}
       />
       <TabButton
+        icon="award"
+        label="Quests"
+        color={Colors.game.gold}
+        onPress={onPressQuests}
+      />
+      <TabButton
         icon="message-circle"
         label="Chat"
         color={Colors.game.greenLight}
@@ -984,7 +993,7 @@ const tabBarStyles = StyleSheet.create({
     position: "relative",
   },
   label: {
-    fontSize: 10,
+    fontSize: 9,
     fontFamily: "Inter_600SemiBold",
     color: Colors.game.textDim,
     letterSpacing: 0.3,
@@ -1074,6 +1083,17 @@ export default function GameScreen() {
     yourId,
     loginRewardClaimed,
     clearLoginRewardClaimed,
+    questState,
+    questLoading,
+    questError,
+    questClaimed,
+    clearQuestClaimed,
+    clearQuestError,
+    refreshQuests,
+    refreshQuest,
+    claimQuest,
+    upgradeQuest,
+    recordQuestEvent,
   } = useMultiplayer();
 
   const hasEverConnectedRef = useRef(false);
@@ -1100,6 +1120,7 @@ export default function GameScreen() {
   const [showFriends, setShowFriends] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showQuests, setShowQuests] = useState(false);
   const [gatherMaterial, setGatherMaterial] = useState<Material | null>(null);
   const [gatherAttempts, setGatherAttempts] = useState(1);
   const [showGather, setShowGather] = useState(false);
@@ -1457,6 +1478,7 @@ export default function GameScreen() {
       const duration = Math.max(600, Math.floor(baseDuration / getActiveBuffMultiplier("Exploration")));
       setCooldownDuration(duration);
       setIsInteracting(true);
+      recordQuestEvent("explores", 1, gameState.currentMap);
 
       // HP regen fires on every explore event
       const dungeonRegenAndLevel = () => {
@@ -1558,6 +1580,7 @@ export default function GameScreen() {
     const roll = rollEvent(char, gameState.currentMap);
     setScene(roll.sceneType);
     incrementEvents();
+    recordQuestEvent("explores", 1, gameState.currentMap);
 
     artTriggerRef.current += 1;
     if (artTriggerRef.current >= artThresholdRef.current) {
@@ -1648,7 +1671,7 @@ export default function GameScreen() {
     addDungeonMaterial,
     buildDungeonNpc,
     incrementDungeonExplore,
-    handleDungeonExit,
+    handleDungeonExit, recordQuestEvent, gameState.currentMap,
   ]);
 
   const handleGatherComplete = useCallback(
@@ -1656,6 +1679,7 @@ export default function GameScreen() {
       setShowGather(false);
       if (gathered.length > 0) {
         addMaterials(gathered);
+        recordQuestEvent("materials", gathered.length, gameState.currentMap);
         const mat = gathered[0];
         const totalXp = gatherXpRef.current;
         const xpBonus = gatherXpBonusRef.current;
@@ -1673,7 +1697,7 @@ export default function GameScreen() {
       if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
       cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
     },
-    [addMaterials, addLogEntry],
+    [addMaterials, addLogEntry, recordQuestEvent, gameState.currentMap],
   );
 
   const handleDungeonGatherComplete = useCallback(
@@ -1684,6 +1708,7 @@ export default function GameScreen() {
         for (const mat of gathered) {
           addDungeonMaterial(mat, 1);
         }
+        recordQuestEvent("materials", gathered.length, gameState.currentMap);
         const mat = gathered[0];
         const totalXp = gatherXpRef.current;
         addLogEntry({
@@ -1708,7 +1733,7 @@ export default function GameScreen() {
       if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
       cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
     },
-    [addDungeonMaterial, addLogEntry, incrementDungeonExplore],
+    [addDungeonMaterial, addLogEntry, incrementDungeonExplore, recordQuestEvent, gameState.currentMap],
   );
 
   const handleBattleComplete = useCallback(
@@ -1730,6 +1755,7 @@ export default function GameScreen() {
           // React's functional-update batching, so they preserve dungeonCurrentHp.
           const { leveledUp: dungeonLeveledUp, newLevel: dungeonNewLevel } = setDungeonHpAndRegen(remainingHp);
           recordNpcVictory(npc, Math.max(char.dungeonLevel ?? 0, dungeonNewLevel));
+          recordQuestEvent("monsters", 1, gameState.currentMap);
           const goldMult = getActiveBuffMultiplier("Gold");
           const rawGold = npc.goldReward;
           const boostedGold = goldMult > 1 ? Math.floor(rawGold * goldMult) : rawGold;
@@ -1789,7 +1815,10 @@ export default function GameScreen() {
       }
       const npc = battleNpcRef.current;
       if (npc) {
-        if (victory) recordNpcVictory(npc);
+        if (victory) {
+          recordNpcVictory(npc);
+          recordQuestEvent("monsters", 1, gameState.currentMap);
+        }
         let drops: BattleDrop[] = [];
         let droppedMat: Material | null = null;
         let dropCount = 0;
@@ -1883,7 +1912,7 @@ export default function GameScreen() {
         cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
       }
     },
-    [applyGoldXp, addLogEntry, char, handleDungeonExit, incrementEnemiesDefeated, recordNpcVictory, setDungeonHpAndRegen, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonChest, addDungeonPotion, rollDungeonNpcDrop, pushToast, getActiveBuffMultiplier],
+    [applyGoldXp, addLogEntry, char, handleDungeonExit, incrementEnemiesDefeated, recordNpcVictory, recordQuestEvent, gameState.currentMap, setDungeonHpAndRegen, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonChest, addDungeonPotion, rollDungeonNpcDrop, pushToast, getActiveBuffMultiplier],
   );
 
   const handleCollectBattleDrops = useCallback(
@@ -2231,6 +2260,11 @@ export default function GameScreen() {
             </Text>
           )}
         </View>
+        <View style={styles.energyBarRow}>
+          <Feather name="award" size={12} color={Colors.game.gold} />
+          <GemBar progress={Number(questState?.points ?? 0) / Math.max(1, Number(questState?.pointCap ?? 1))} gem="gold" height={6} style={styles.energyBar} />
+          <Text style={styles.energyText}>{Number(questState?.points ?? 0)}/{Number(questState?.pointCap ?? 0)}</Text>
+        </View>
       </LinearGradient>
 
       {/* ── Active potion buff pills ──────────────────────────────────────── */}
@@ -2361,6 +2395,7 @@ export default function GameScreen() {
           setStatsDefaultTab("inventory");
           setShowStats(true);
         }}
+        onPressQuests={() => setShowQuests(true)}
         onPressChat={() => setShowChat(true)}
         onPressCraft={() => setShowCrafting(true)}
         onPressMaps={char.inDungeon ? () => {} : () => setShowMapPicker(true)}
@@ -2368,6 +2403,20 @@ export default function GameScreen() {
       />
 
       {/* Modals */}
+      <QuestModal
+        visible={showQuests}
+        state={questState}
+        loading={questLoading}
+        error={questError}
+        claimed={questClaimed}
+        onClose={() => setShowQuests(false)}
+        onRefresh={refreshQuests}
+        onRefreshQuest={refreshQuest}
+        onClaim={claimQuest}
+        onUpgrade={upgradeQuest}
+        onClearError={clearQuestError}
+        onClearClaimed={clearQuestClaimed}
+      />
       <CraftingModal
         visible={showCrafting}
         onClose={() => setShowCrafting(false)}
@@ -2482,6 +2531,7 @@ export default function GameScreen() {
           onSalvageItem={char.inDungeon ? undefined : (item) => {
             if (autoOpenChestFromBag) removeChestFromBag(autoOpenChest!.id);
             const result = salvageItem(item.id, item);
+            if (result) recordQuestEvent("salvaging", 1);
             const matsDesc = result && result.totalCount > 0
               ? result.materials.map((m) => `${m.count} ${m.rarity} ${m.type}`).join(", ")
               : "nothing";

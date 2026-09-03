@@ -16,6 +16,7 @@ import {
 } from "@workspace/db";
 import { logger } from "./logger";
 import { sendVerificationEmail } from "./email";
+import { claimQuest, getQuestState, recordQuestEvent, refreshQuest, upgradeQuest } from "./quests";
 
 // ─── Server-side types ────────────────────────────────────────────────────────
 
@@ -659,6 +660,12 @@ async function sendLoginRewardStatus(player: Player) {
     // Render databases usable while the startup schema check creates the table.
     logger.error({ err, username: player.username.toLowerCase() }, "Failed to load login reward status");
   }
+}
+
+async function sendQuestState(player: Player) {
+  if (!player.username) return;
+  const state = await getQuestState(player.username.toLowerCase(), player.cachedGameState);
+  send(player.ws, { type: "quest_state", state });
 }
 
 async function dbCreateSession(token: string, usernameLower: string) {
@@ -1340,6 +1347,7 @@ async function handleMessage(player: Player, raw: string) {
         yourId: username,
       });
       await sendLoginRewardStatus(player);
+      await sendQuestState(player);
       await sendMessageHistory(player.ws, username.toLowerCase());
       dbUpdateLastSeen(username.toLowerCase()).catch(() => {});
       logger.info({ username, email }, "User registered and logged in");
@@ -1394,6 +1402,7 @@ async function handleMessage(player: Player, raw: string) {
         yourId: user.username,
       });
       await sendLoginRewardStatus(player);
+      await sendQuestState(player);
       await sendMessageHistory(ws, uname);
       dbUpdateLastSeen(uname).catch(() => {});
       for (const d of pending) {
@@ -1466,6 +1475,7 @@ async function handleMessage(player: Player, raw: string) {
         yourId: user.username,
       });
       await sendLoginRewardStatus(player);
+      await sendQuestState(player);
        await sendMessageHistory(ws, session.usernameLower);
       for (const d of pending) {
         send(ws, { type: d.deliveryType, ...d.payload });
@@ -1513,6 +1523,56 @@ async function handleMessage(player: Player, raw: string) {
 
     send(player.ws, { type: "verification_resent" });
     logger.info({ username: user.username, email }, "Verification email resent");
+
+  // ── server-authoritative quests ─────────────────────────────────────────────
+  } else if (msg.type === "quest_get") {
+    if (!player.username) {
+      send(player.ws, { type: "quest_error", reason: "Authentication required." });
+      return;
+    }
+    try {
+      await sendQuestState(player);
+    } catch (err) {
+      logger.error({ err, username: player.username }, "Failed to load quest state");
+      send(player.ws, { type: "quest_error", reason: "Unable to load quests." });
+    }
+  } else if (msg.type === "quest_event" || msg.type === "quest_refresh" || msg.type === "quest_claim" || msg.type === "quest_upgrade") {
+    if (!player.username) {
+      send(player.ws, { type: "quest_error", reason: "Authentication required." });
+      return;
+    }
+    const usernameLower = player.username.toLowerCase();
+    if (accountStateLocks.has(usernameLower)) {
+      send(player.ws, { type: "quest_error", reason: "Account state is updating. Please try again." });
+      return;
+    }
+    accountStateLocks.add(usernameLower);
+    try {
+      if (msg.type === "quest_event") {
+        const state = await recordQuestEvent(usernameLower, player.cachedGameState, msg.eventType, msg.amount, msg.mapId);
+        send(player.ws, { type: "quest_state", state });
+      } else if (msg.type === "quest_refresh") {
+        const state = await refreshQuest(usernameLower, player.cachedGameState, msg.questId);
+        send(player.ws, { type: "quest_state", state });
+      } else if (msg.type === "quest_claim") {
+        const result = await claimQuest(usernameLower, player.cachedGameState, msg.questId);
+        player.cachedGameState = result.gameState;
+        player.cacheDirty = false;
+        player.stateRevision += 1;
+        send(player.ws, { type: "quest_reward_claimed", state: result.state, reward: result.reward, gameState: result.gameState, stateRevision: player.stateRevision });
+      } else {
+        const result = await upgradeQuest(usernameLower, player.cachedGameState, msg.upgrade);
+        player.cachedGameState = result.gameState;
+        player.cacheDirty = false;
+        player.stateRevision += 1;
+        send(player.ws, { type: "quest_reward_claimed", state: result.state, reward: null, gameState: result.gameState, stateRevision: player.stateRevision });
+      }
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : "Unable to update quests.";
+      send(player.ws, { type: "quest_error", reason });
+    } finally {
+      accountStateLocks.delete(usernameLower);
+    }
 
   // ── login rewards ───────────────────────────────────────────────────────────
   } else if (msg.type === "login_reward_claim") {

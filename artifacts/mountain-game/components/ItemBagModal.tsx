@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import Colors from "@/constants/colors";
 import { GameItem, useGame } from "@/context/GameContext";
+import { useMultiplayer } from "@/context/MultiplayerContext";
 import {
   formatItemName,
   ITEM_QUALITY_COLORS,
@@ -58,6 +59,7 @@ interface ItemBagModalProps {
 
 export function ItemBagModal({ item, onClose, onEquip, onSellOnAh, onSalvage, onSellToNpc, onQuickSell }: ItemBagModalProps) {
   const { gameState, salvageItem } = useGame();
+  const { recordQuestEvent } = useMultiplayer();
   const level = gameState.character.level;
   const rc = ITEM_RARITY_COLORS[item.rarity];
   const qc = ITEM_QUALITY_COLORS[item.quality];
@@ -225,6 +227,7 @@ export function ItemBagModal({ item, onClose, onEquip, onSellOnAh, onSalvage, on
               confirmSalvage ? (
                 <Pressable style={[ss.actionBtn, ss.confirmBtn]} onPress={() => {
                   const result = salvageItem(item.id);
+                  if (result) recordQuestEvent("salvaging", 1);
                   if (result) setSalvageResult(result);
                 }}>
                   <Text style={ss.confirmBtnTxt}>⚠ CONFIRM SALVAGE</Text>

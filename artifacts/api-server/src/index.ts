@@ -48,6 +48,16 @@ async function ensureSocialTables() {
       monthly_period TEXT,
       updated_at BIGINT NOT NULL DEFAULT 0
     );
+    CREATE TABLE IF NOT EXISTS quest_state (
+      username_lower TEXT PRIMARY KEY REFERENCES users(username_lower) ON DELETE CASCADE,
+      quests JSONB NOT NULL DEFAULT '[]'::jsonb,
+      points INTEGER NOT NULL DEFAULT 3,
+      point_cap INTEGER NOT NULL DEFAULT 3,
+      slots INTEGER NOT NULL DEFAULT 3,
+      next_point_at BIGINT NOT NULL DEFAULT 0,
+      next_slot_at BIGINT NOT NULL DEFAULT 0,
+      updated_at BIGINT NOT NULL DEFAULT 0
+    );
   `);
   logger.info("Social tables verified");
 }

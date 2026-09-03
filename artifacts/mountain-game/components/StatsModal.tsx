@@ -446,7 +446,7 @@ const brm = StyleSheet.create({
 
 export function StatsModal({ visible, onClose, defaultTab = "inventory", onListOnAh, onListItemOnAh, onListPotionOnAh, onListToolOnAh }: StatsModalProps) {
   const { gameState, addItemToBag, addPotionToBag, removeChestFromBag, equipItem, removeItemFromBag, consumePotion, removePotionFromBag, addToolToBag, salvageItem, sellItemToNpc } = useGame();
-  const { fillBuyOrder } = useMultiplayer();
+  const { fillBuyOrder, recordQuestEvent } = useMultiplayer();
   const char = gameState.character;
   const [selectedEntry, setSelectedEntry] = useState<MaterialEntry | null>(null);
   const [selectedChest, setSelectedChest] = useState<ItemChest | null>(null);
@@ -525,6 +525,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
       const result = salvageItem(id);
       if (!result) return;
       count++;
+      recordQuestEvent("salvaging", 1);
       totalXp += (SALVAGE_XP_REWARDS[item.rarity as keyof typeof SALVAGE_XP_REWARDS] ?? 5);
       items.push({ name: item.name, rarity: item.rarity, slot: item.slot });
       result.materials.forEach(m => {
@@ -1317,7 +1318,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
             setSelectedChest(null);
           }}
           onSalvageItem={(item) => {
-            salvageItem(item.id, item);
+            if (salvageItem(item.id, item)) recordQuestEvent("salvaging", 1);
             removeChestFromBag(selectedChest!.id);
             // Keep modal open so ChestOpenModal can show the salvage preview
           }}

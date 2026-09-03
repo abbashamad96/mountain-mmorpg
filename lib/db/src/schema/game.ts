@@ -35,6 +35,19 @@ export const loginRewardsTable = pgTable("login_rewards", {
   updatedAt: bigint("updated_at", { mode: "number" }).notNull().default(0),
 });
 
+/** Server-authoritative quest inventory and timers. */
+export const questStateTable = pgTable("quest_state", {
+  usernameLower: text("username_lower").primaryKey()
+    .references(() => usersTable.usernameLower, { onDelete: "cascade" }),
+  quests: jsonb("quests").$type<unknown[]>().notNull().default([]),
+  points: integer("points").notNull().default(3),
+  pointCap: integer("point_cap").notNull().default(3),
+  slots: integer("slots").notNull().default(3),
+  nextPointAt: bigint("next_point_at", { mode: "number" }).notNull().default(0),
+  nextSlotAt: bigint("next_slot_at", { mode: "number" }).notNull().default(0),
+  updatedAt: bigint("updated_at", { mode: "number" }).notNull().default(0),
+});
+
 export const sessionsTable = pgTable("sessions", {
   token: text("token").primaryKey(),
   usernameLower: text("username_lower").notNull(),

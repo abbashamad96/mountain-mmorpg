@@ -31,7 +31,7 @@ import {
   TOOL_MATERIAL_MAP,
   TOOL_RARITY_COLORS,
 } from "@/lib/tools";
-import { BuyOrder } from "@/context/MultiplayerContext";
+import { BuyOrder, useMultiplayer } from "@/context/MultiplayerContext";
 import { QuickSellControl } from "./QuickSellControl";
 import { ChestImage } from "./ChestImage";
 import { DropCard } from "./DropCard";
@@ -72,6 +72,7 @@ const OPEN_MESSAGES: Record<string, string> = {
 // ─── Component ──────────────────────────────────────────────────────────────
 
 export function ChestOpenModal({ chest, onClaim, onClose, onSellRevealedOnAh, playerLevel = 1, onEquipItem, onSalvageItem, onSellItemToNpc, onConsumePotion, onQuickSellChest }: ChestOpenModalProps) {
+  const { recordQuestEvent } = useMultiplayer();
   const [phase, setPhase] = useState<"idle" | "opening" | "revealed">("idle");
   const [revealedDrop, setRevealedDrop] = useState<FullChestDrop | null>(null);
   const [salvagePreview, setSalvagePreview] = useState<{ result: ReturnType<typeof rollSalvageYield>; xp: number } | null>(null);
@@ -291,7 +292,10 @@ export function ChestOpenModal({ chest, onClaim, onClose, onSellRevealedOnAh, pl
                 </>
               )}
 
-              <FantasyButton label="ADD TO BAG" icon="bag-add" variant="gold" fullWidth onPress={() => onClaim(revealedDrop)} />
+              <FantasyButton label="ADD TO BAG" icon="bag-add" variant="gold" fullWidth onPress={() => {
+                onClaim(revealedDrop);
+                recordQuestEvent("chests_opened", 1);
+              }} />
             </Animated.View>
           )}
 
