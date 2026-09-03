@@ -23,6 +23,26 @@ SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient();
 
+function getWebIconFontFamily(source: string | number) {
+  return typeof source === "string"
+    ? source.replace(/\.(?:ttf|otf)(?:\?.*)?$/i, "")
+    : null;
+}
+
+const featherFontSource = FeatherIcon.font[FeatherIcon.getFontFamily()];
+const ioniconsFontSource = IoniconsIcon.font[IoniconsIcon.getFontFamily()];
+const webIconFontAliases =
+  Platform.OS === "web"
+    ? {
+        ...(getWebIconFontFamily(featherFontSource)
+          ? { [getWebIconFontFamily(featherFontSource)!]: featherFontSource }
+          : {}),
+        ...(getWebIconFontFamily(ioniconsFontSource)
+          ? { [getWebIconFontFamily(ioniconsFontSource)!]: ioniconsFontSource }
+          : {}),
+      }
+    : {};
+
 function WebWidthCap({ children }: { children: React.ReactNode }) {
   const { width } = useWindowDimensions();
   const BREAKPOINT = 900;
@@ -58,6 +78,7 @@ export default function RootLayout() {
     Inter_700Bold,
     ...FeatherIcon.font,
     ...IoniconsIcon.font,
+    ...webIconFontAliases,
   });
 
   useEffect(() => {
