@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
   Modal,
-  Platform,
   StyleSheet,
   Text,
   View,
@@ -176,7 +175,7 @@ export function GatheringModal({
                 rarity={material.rarity}
                 version={material.version}
                 size={160}
-                animateParticles={Platform.OS === "web"}
+                animateParticles={false}
               />
             </Animated.View>
           </View>

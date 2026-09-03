@@ -41,14 +41,13 @@ import { PotionBagModal } from "./PotionBagModal";
 import { ToolsTab } from "./ToolsTab";
 import { ToolImage } from "./ToolImage";
 import { SalvageResultView } from "./SalvageResultView";
-import { ChestOddsView } from "./ChestOddsView";
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
 interface StatsModalProps {
   visible: boolean;
   onClose: () => void;
-  defaultTab?: "inventory" | "equipment" | "tools" | "odds";
+  defaultTab?: "inventory" | "equipment" | "tools";
   onListOnAh?: (entry: MaterialEntry) => void;
   onListItemOnAh?: (item: GameItem) => void;
   onListPotionOnAh?: (potion: Potion) => void;
@@ -452,7 +451,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
   const [selectedChest, setSelectedChest] = useState<ItemChest | null>(null);
   const [selectedBagItem, setSelectedBagItem] = useState<GameItem | null>(null);
   const [selectedPotion, setSelectedPotion] = useState<Potion | null>(null);
-  const [activeTab, setActiveTab] = useState<"inventory" | "equipment" | "tools" | "odds">("inventory");
+  const [activeTab, setActiveTab] = useState<"inventory" | "equipment" | "tools">("inventory");
   const [inventoryCategory, setInventoryCategory] = useState<InventoryCategory>("equipment");
   const [inventoryReady, setInventoryReady] = useState(false);
   const [materialCounts, setMaterialCounts] = useState<Record<MaterialType, number>>(EMPTY_MATERIAL_COUNTS);
@@ -525,7 +524,6 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
       const result = salvageItem(id);
       if (!result) return;
       count++;
-      recordQuestEvent("salvaging", 1);
       totalXp += (SALVAGE_XP_REWARDS[item.rarity as keyof typeof SALVAGE_XP_REWARDS] ?? 5);
       items.push({ name: item.name, rarity: item.rarity, slot: item.slot });
       result.materials.forEach(m => {
@@ -538,6 +536,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
         }
       });
     });
+    if (count > 0) recordQuestEvent("salvaging", count);
     exitMultiSelect();
     setBatchResult({
       open: true, action: "salvage", count, totalGold: 0,
@@ -806,15 +805,6 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
               variant={activeTab === "tools" ? "gold" : "dark"}
               label={`TOOLS ${((char.toolBag?.length ?? 0) + Object.keys(char.equippedTools ?? {}).length) > 0 ? `(${(char.toolBag?.length ?? 0) + Object.keys(char.equippedTools ?? {}).length})` : ""}`}
               onPress={() => setActiveTab("tools")}
-            />
-            <FantasyButton
-              style={styles.tabFlex}
-              textStyle={styles.tabTxt}
-              size="sm"
-              variant={activeTab === "odds" ? "gold" : "dark"}
-              icon="analytics"
-              label="ODDS"
-              onPress={() => setActiveTab("odds")}
             />
           </View>
 
@@ -1257,12 +1247,6 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
           {activeTab === "tools" && (
             <View style={styles.tabContent}>
               <ToolsTab onListOnAh={onListToolOnAh} />
-            </View>
-          )}
-
-          {activeTab === "odds" && (
-            <View style={styles.tabContent}>
-              <ChestOddsView />
             </View>
           )}
 

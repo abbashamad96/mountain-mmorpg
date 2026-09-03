@@ -120,7 +120,7 @@ export function PotionImage({
           color={VERSION_PARTICLE_COLORS[tier]}
           version={tier as 1 | 2 | 3}
           size={size}
-          animated={!compact}
+          animated={false}
         />
       )}
 

@@ -84,7 +84,7 @@ export function ChestImage({ rarity, tier = 0, size = 80, compact = false }: Che
           color={VERSION_PARTICLE_COLORS[tier]}
           version={tier as 1 | 2 | 3}
           size={size}
-          animated={!compact}
+          animated={false}
         />
       )}
     </View>

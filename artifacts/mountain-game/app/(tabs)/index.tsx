@@ -2413,7 +2413,6 @@ export default function GameScreen() {
         onRefresh={refreshQuests}
         onRefreshQuest={refreshQuest}
         onClaim={claimQuest}
-        onUpgrade={upgradeQuest}
         onClearError={clearQuestError}
         onClearClaimed={clearQuestClaimed}
       />
@@ -2630,6 +2629,8 @@ export default function GameScreen() {
         maxEnergy={CRAFTING_MAX_ENERGY + char.energyLimitExtender}
         energyLimitExtender={char.energyLimitExtender}
         onBuyMaxEnergy={purchaseEnergyLimitExtender}
+        questState={questState}
+        onUpgradeQuest={upgradeQuest}
       />
       {/* Map picker modal */}
       {showMapPicker && (

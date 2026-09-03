@@ -1,123 +1,65 @@
-import React, { useEffect, useRef } from "react";
-import { Animated, Easing, StyleSheet, View } from "react-native";
+import React from "react";
+import { StyleSheet, View } from "react-native";
 import { VersionNum } from "@/context/GameContext";
 
-// Config per version tier — kept intentionally light to avoid JS-thread lag
 const VERSION_CONFIG: Record<
   1 | 2 | 3,
-  { size: number; count: number; dist: number; duration: number; waves: number; waveDelay: number }
+  { size: number; count: number; dist: number; waves: number }
 > = {
-  1: { size: 8,  count: 5, dist: 36, duration: 600,  waves: 1, waveDelay: 0   },
-  2: { size: 11, count: 6, dist: 50, duration: 700,  waves: 1, waveDelay: 0   },
-  3: { size: 14, count: 7, dist: 62, duration: 800,  waves: 2, waveDelay: 150 },
+  1: { size: 8, count: 5, dist: 36, waves: 1 },
+  2: { size: 11, count: 6, dist: 50, waves: 1 },
+  3: { size: 14, count: 7, dist: 62, waves: 2 },
 };
 
 interface ParticleEffectProps {
   color: string;
   trigger: number;
-  count?: number;       // overridden by version if provided
+  count?: number;
   version?: VersionNum;
 }
 
-function makeParticle() {
-  return {
-    x: new Animated.Value(0),
-    y: new Animated.Value(0),
-    opacity: new Animated.Value(0),
-    scale: new Animated.Value(0),
-  };
-}
-
-const MAX_PARTICLES = 7 * 2; // max count × max waves
-
-export function ParticleEffect({ color, trigger, count = 8, version }: ParticleEffectProps) {
-  const particles = useRef(
-    Array.from({ length: MAX_PARTICLES }, makeParticle)
-  ).current;
-
-  useEffect(() => {
-    if (trigger === 0 || color === "transparent") return;
-
-    const cfg = version && version > 0
-      ? VERSION_CONFIG[version as 1 | 2 | 3]
-      : { size: 8, count, dist: 40, duration: 550, waves: 1, waveDelay: 0 };
-
-    let particleIdx = 0;
-
-    for (let wave = 0; wave < cfg.waves; wave++) {
-      const waveCount = cfg.count;
-      const waveDist = cfg.dist + wave * 20;   // outer waves travel further
-      const waveSize = cfg.size * (1 - wave * 0.15);  // outer waves slightly smaller
-      const delay = wave * cfg.waveDelay;
-      const dur = cfg.duration + wave * 80;
-
-      for (let i = 0; i < waveCount; i++) {
-        if (particleIdx >= MAX_PARTICLES) break;
-        const p = particles[particleIdx++];
-
-        const angle = (i / waveCount) * 2 * Math.PI + (Math.random() - 0.5) * 0.6;
-        const spreadDist = waveDist * (0.82 + Math.random() * 0.36);
-        const tx = Math.cos(angle) * spreadDist;
-        const ty = Math.sin(angle) * spreadDist;
-
-        p.x.setValue(0);
-        p.y.setValue(0);
-        p.opacity.setValue(0);
-        p.scale.setValue(0);
-
-        const anim = Animated.sequence([
-          delay > 0 ? Animated.delay(delay) : Animated.delay(0),
-          // Pop in
-          Animated.parallel([
-            Animated.timing(p.opacity, { toValue: 0.9, duration: 80, useNativeDriver: true }),
-            Animated.timing(p.scale,   { toValue: 1,   duration: 80, useNativeDriver: true }),
-          ]),
-          // Fly out and fade
-          Animated.parallel([
-            Animated.timing(p.x,       { toValue: tx,   duration: dur, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
-            Animated.timing(p.y,       { toValue: ty,   duration: dur, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
-            Animated.timing(p.scale,   { toValue: 0.1,  duration: dur, useNativeDriver: true, easing: Easing.in(Easing.quad)  }),
-            Animated.timing(p.opacity, { toValue: 0,    duration: dur, useNativeDriver: true, easing: Easing.in(Easing.cubic) }),
-          ]),
-        ]);
-
-        anim.start();
-      }
-    }
-
-    // Cleanup any unused slots
-    for (let i = particleIdx; i < MAX_PARTICLES; i++) {
-      particles[i].opacity.setValue(0);
-      particles[i].scale.setValue(0);
-    }
-  }, [trigger]);
-
+/**
+ * Static tier accents for notifications. These used to run a separate
+ * animation for every gathered versioned material, which was costly on the
+ * JS thread. The tier is still visible without moving particles.
+ */
+export function ParticleEffect({ color, count = 8, version }: ParticleEffectProps) {
   if (color === "transparent") return null;
 
   const cfg = version && version > 0
     ? VERSION_CONFIG[version as 1 | 2 | 3]
-    : { size: 8, count, dist: 40, duration: 550, waves: 1, waveDelay: 0 };
-
-  const pSize = cfg.size;
+    : { size: 8, count, dist: 40, waves: 1 };
+  const particleCount = cfg.count * cfg.waves;
 
   return (
     <View style={styles.root} pointerEvents="none">
-      {particles.map((p, i) => (
-        <Animated.View
-          key={i}
-          style={[
-            styles.particle,
-            {
-              width: pSize,
-              height: pSize,
-              borderRadius: pSize / 2,
-              backgroundColor: color,
-              transform: [{ translateX: p.x }, { translateY: p.y }, { scale: p.scale }],
-              opacity: p.opacity,
-            },
-          ]}
-        />
-      ))}
+      {Array.from({ length: particleCount }, (_, index) => {
+        const wave = Math.floor(index / cfg.count);
+        const position = index % cfg.count;
+        const angle = (position / cfg.count) * 2 * Math.PI;
+        const radius = cfg.dist + wave * 16;
+        const dotSize = cfg.size * (1 - wave * 0.15);
+        return (
+          <View
+            key={index}
+            style={[
+              styles.particle,
+              {
+                width: dotSize,
+                height: dotSize,
+                borderRadius: dotSize / 2,
+                left: -dotSize / 2 + Math.cos(angle) * radius,
+                top: -dotSize / 2 + Math.sin(angle) * radius,
+                backgroundColor: color,
+                shadowColor: color,
+                shadowOpacity: 0.9,
+                shadowRadius: 4,
+                elevation: 3,
+              },
+            ]}
+          />
+        );
+      })}
     </View>
   );
 }
@@ -125,12 +67,14 @@ export function ParticleEffect({ color, trigger, count = 8, version }: ParticleE
 const styles = StyleSheet.create({
   root: {
     position: "absolute",
+    top: "50%",
+    left: "50%",
     width: 0,
     height: 0,
-    alignItems: "center",
-    justifyContent: "center",
+    overflow: "visible",
   },
   particle: {
     position: "absolute",
+    opacity: 0.75,
   },
 });

@@ -150,7 +150,7 @@ export function MaterialImage({
   version,
   size = 140,
   compact = false,
-  animateParticles = true,
+  animateParticles = false,
 }: MaterialImageProps) {
   const rarityColor = RARITY_COLORS[rarity];
   const borderW = RARITY_BORDER_W[rarity];

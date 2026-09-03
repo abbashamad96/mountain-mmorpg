@@ -65,7 +65,9 @@ const EVENT_TYPES: readonly QuestEventType[] = [
   "energy_spent",
   "explores",
 ];
-const MAX_EVENT_AMOUNT = 100;
+// Batch salvage can report a whole inventory selection in one authenticated
+// event. Quest progress is still capped at each quest's requirement below.
+const MAX_EVENT_AMOUNT = 2500;
 const req: number[][][] = [
   [
     [20, 10, 100, 30, 10, 15, 30, 10, 65, 130],

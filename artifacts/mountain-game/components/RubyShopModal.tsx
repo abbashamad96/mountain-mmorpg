@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import Colors from "@/constants/colors";
+import { QuestState, QuestUpgrade } from "@/context/MultiplayerContext";
 
 interface RubyPack {
   productId: string;
@@ -31,6 +32,8 @@ interface Props {
   maxEnergy: number;
   energyLimitExtender: number;
   onBuyMaxEnergy: () => void;
+  questState?: QuestState | null;
+  onUpgradeQuest?: (upgrade: QuestUpgrade) => void;
 }
 
 const BASE_URL = "/api";
@@ -84,12 +87,25 @@ function RubyPackCard({
   );
 }
 
-export function RubyShopModal({ visible, onClose, username, onRequireLogin, rubies, currentEnergy, maxEnergy, energyLimitExtender, onBuyMaxEnergy }: Props) {
+export function RubyShopModal({
+  visible,
+  onClose,
+  username,
+  onRequireLogin,
+  rubies,
+  currentEnergy,
+  maxEnergy,
+  energyLimitExtender,
+  onBuyMaxEnergy,
+  questState,
+  onUpgradeQuest,
+}: Props) {
   const [packs, setPacks] = useState<RubyPack[]>([]);
   const [loadingPacks, setLoadingPacks] = useState(false);
   const [buyingId, setBuyingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [maxEnergyMsg, setMaxEnergyMsg] = useState<string | null>(null);
+  const [confirmUpgrade, setConfirmUpgrade] = useState<QuestUpgrade | null>(null);
 
   const fetchPacks = useCallback(async () => {
     setLoadingPacks(true);
@@ -151,7 +167,8 @@ export function RubyShopModal({ visible, onClose, username, onRequireLogin, rubi
   }, [rubies, onBuyMaxEnergy]);
 
   return (
-    <Modal
+    <>
+      <Modal
       visible={visible}
       animationType="slide"
       transparent
@@ -208,40 +225,116 @@ export function RubyShopModal({ visible, onClose, username, onRequireLogin, rubi
             )}
           </View>
 
-          {loadingPacks ? (
-            <View style={styles.loadingWrap}>
-              <ActivityIndicator size="large" color="#E91E8C" />
-              <Text style={styles.loadingText}>Loading shop…</Text>
-            </View>
-          ) : packs.length === 0 ? (
-            <View style={styles.loadingWrap}>
-              <Text style={styles.loadingText}>No products available.</Text>
-            </View>
-          ) : (
-            <ScrollView
-              style={styles.scroll}
-              contentContainerStyle={styles.scrollContent}
-              showsVerticalScrollIndicator={false}
-            >
-              <View style={styles.grid}>
-                {packs.map((pack) => (
-                  <RubyPackCard
-                    key={pack.priceId}
-                    pack={pack}
-                    onBuy={handleBuy}
-                    loading={buyingId === pack.priceId}
-                  />
-                ))}
-              </View>
-              <Text style={styles.disclaimer}>
-                Payments processed securely by Stripe. Rubies are credited to your account after
-                purchase. No refunds.
-              </Text>
-            </ScrollView>
-          )}
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+          >
+              {onUpgradeQuest && (
+                <View style={styles.questSection}>
+                  <Text style={styles.questTitle}>Quest Upgrades</Text>
+                  <Text style={styles.questSubtitle}>
+                    Spend rubies to increase your quest capacity and unlock more quest slots.
+                  </Text>
+                  <View style={styles.questUpgradeGrid}>
+                    <Pressable
+                      testID="ruby-shop-points-upgrade-button"
+                      style={[
+                        styles.questUpgradeCard,
+                        ((questState?.pointCap ?? 1) >= 99 || rubies < 60) && styles.questUpgradeDisabled,
+                      ]}
+                      onPress={() =>
+                        (questState?.pointCap ?? 1) < 99 && rubies >= 60 && setConfirmUpgrade("points")
+                      }
+                      disabled={(questState?.pointCap ?? 1) >= 99 || rubies < 60}
+                    >
+                      <Text style={styles.questUpgradeName}>POINT CAPACITY</Text>
+                      <Text style={styles.questUpgradeCopy}>
+                        Current cap: {questState?.pointCap ?? "—"} / 99
+                      </Text>
+                      <Text style={styles.questUpgradeCost}>
+                        {(questState?.pointCap ?? 1) >= 99 ? "MAXIMUM REACHED" : "◆ 60 RUBIES"}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      testID="ruby-shop-slots-upgrade-button"
+                      style={[
+                        styles.questUpgradeCard,
+                        ((questState?.slots ?? 3) >= 6 || rubies < 500) && styles.questUpgradeDisabled,
+                      ]}
+                      onPress={() =>
+                        (questState?.slots ?? 3) < 6 && rubies >= 500 && setConfirmUpgrade("slots")
+                      }
+                      disabled={(questState?.slots ?? 3) >= 6 || rubies < 500}
+                    >
+                      <Text style={styles.questUpgradeName}>QUEST SLOTS</Text>
+                      <Text style={styles.questUpgradeCopy}>
+                        {questState?.slots ?? "—"} / 6 unlocked
+                      </Text>
+                      <Text style={styles.questUpgradeCost}>
+                        {(questState?.slots ?? 3) >= 6 ? "MAXIMUM REACHED" : "◆ 500 RUBIES"}
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+              )}
+              {loadingPacks ? (
+                <View style={styles.loadingWrap}>
+                  <ActivityIndicator size="large" color="#E91E8C" />
+                  <Text style={styles.loadingText}>Loading shop…</Text>
+                </View>
+              ) : packs.length === 0 ? (
+                <View style={styles.loadingWrap}>
+                  <Text style={styles.loadingText}>No products available.</Text>
+                </View>
+              ) : (
+                <>
+                  <View style={styles.grid}>
+                    {packs.map((pack) => (
+                      <RubyPackCard
+                        key={pack.priceId}
+                        pack={pack}
+                        onBuy={handleBuy}
+                        loading={buyingId === pack.priceId}
+                      />
+                    ))}
+                  </View>
+                  <Text style={styles.disclaimer}>
+                    Payments processed securely by Stripe. Rubies are credited to your account after
+                    purchase. No refunds.
+                  </Text>
+                </>
+              )}
+          </ScrollView>
         </View>
       </View>
-    </Modal>
+      </Modal>
+      <Modal transparent visible={!!confirmUpgrade} animationType="fade" onRequestClose={() => setConfirmUpgrade(null)}>
+      <View style={styles.confirmOverlay}>
+        <View style={styles.confirmCard}>
+          <Text style={styles.confirmTitle}>CONFIRM QUEST UPGRADE</Text>
+          <Text style={styles.confirmCopy}>
+            {confirmUpgrade === "points"
+              ? "Increase quest point capacity for 60 rubies?"
+              : "Unlock another quest slot for 500 rubies?"}
+          </Text>
+          <Pressable
+            testID="ruby-shop-upgrade-confirm-button"
+            style={styles.confirmButton}
+            onPress={() => {
+              if (confirmUpgrade) onUpgradeQuest?.(confirmUpgrade);
+              setConfirmUpgrade(null);
+            }}
+          >
+            <Text style={styles.confirmButtonText}>UPGRADE</Text>
+          </Pressable>
+          <Pressable style={styles.confirmCancel} onPress={() => setConfirmUpgrade(null)}>
+            <Text style={styles.confirmCancelText}>CANCEL</Text>
+          </Pressable>
+        </View>
+      </View>
+      </Modal>
+    </>
   );
 }
 
@@ -478,6 +571,112 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_500Medium",
     color: Colors.game.textDim,
     textAlign: "center",
+  },
+  questSection: {
+    marginBottom: 16,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.game.purpleLight + "66",
+    backgroundColor: "rgba(104,63,150,0.14)",
+  },
+  questTitle: {
+    fontSize: 16,
+    fontFamily: "Inter_700Bold",
+    color: Colors.game.purpleLight,
+  },
+  questSubtitle: {
+    marginTop: 4,
+    marginBottom: 10,
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    color: Colors.game.textDim,
+  },
+  questUpgradeGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  questUpgradeCard: {
+    flex: 1,
+    minWidth: 135,
+    padding: 11,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: Colors.game.purpleLight + "88",
+    backgroundColor: Colors.game.surface,
+  },
+  questUpgradeDisabled: {
+    opacity: 0.48,
+  },
+  questUpgradeName: {
+    fontSize: 11,
+    fontFamily: "Inter_700Bold",
+    color: Colors.game.text,
+  },
+  questUpgradeCopy: {
+    marginTop: 4,
+    fontSize: 10,
+    fontFamily: "Inter_400Regular",
+    color: Colors.game.textDim,
+  },
+  questUpgradeCost: {
+    marginTop: 7,
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    color: Colors.game.gold,
+  },
+  confirmOverlay: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+    backgroundColor: "rgba(0,0,0,0.78)",
+  },
+  confirmCard: {
+    width: "100%",
+    maxWidth: 340,
+    padding: 20,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.game.gold,
+    backgroundColor: Colors.game.background,
+  },
+  confirmTitle: {
+    fontSize: 16,
+    fontFamily: "Inter_700Bold",
+    color: Colors.game.gold,
+    textAlign: "center",
+  },
+  confirmCopy: {
+    marginTop: 10,
+    marginBottom: 16,
+    fontSize: 12,
+    lineHeight: 18,
+    fontFamily: "Inter_400Regular",
+    color: Colors.game.textDim,
+    textAlign: "center",
+  },
+  confirmButton: {
+    padding: 12,
+    borderRadius: 9,
+    alignItems: "center",
+    backgroundColor: Colors.game.gold,
+  },
+  confirmButtonText: {
+    fontSize: 11,
+    fontFamily: "Inter_700Bold",
+    color: Colors.game.background,
+  },
+  confirmCancel: {
+    marginTop: 8,
+    padding: 9,
+    alignItems: "center",
+  },
+  confirmCancelText: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    color: Colors.game.textMuted,
   },
   divider: {
     height: 1,

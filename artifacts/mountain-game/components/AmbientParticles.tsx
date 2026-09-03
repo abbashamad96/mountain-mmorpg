@@ -26,7 +26,7 @@ interface AmbientParticlesProps {
   animated?: boolean;
 }
 
-export function AmbientParticles({ color, version, size, animated = true }: AmbientParticlesProps) {
+export function AmbientParticles({ color, version, size, animated = false }: AmbientParticlesProps) {
   const cfg = AMBIENT_CONFIG[version];
 
   const containerSize = size + HALO_MARGIN * 2;
