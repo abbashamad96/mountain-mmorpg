@@ -58,6 +58,12 @@ async function ensureSocialTables() {
       next_slot_at BIGINT NOT NULL DEFAULT 0,
       updated_at BIGINT NOT NULL DEFAULT 0
     );
+    CREATE TABLE IF NOT EXISTS stripe_ruby_credits (
+      session_id TEXT PRIMARY KEY,
+      username_lower TEXT NOT NULL REFERENCES users(username_lower) ON DELETE CASCADE,
+      rubies INTEGER NOT NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT NOW()
+    );
   `);
   logger.info("Social tables verified");
 }

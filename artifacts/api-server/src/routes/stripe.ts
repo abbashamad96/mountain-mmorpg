@@ -1,10 +1,60 @@
 import { Router, type IRouter } from "express";
-import { sql } from "drizzle-orm";
-import { db } from "@workspace/db";
+import { eq, sql } from "drizzle-orm";
+import { db, stripeRubyCreditsTable, usersTable } from "@workspace/db";
 import { getUncachableStripeClient } from "../stripeClient";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
+
+export async function creditRubyPurchase(
+  sessionId: string,
+  usernameLower: string,
+  rubies: number,
+): Promise<{ credited: boolean; newRubies: number | null }> {
+  if (!sessionId || !usernameLower || !Number.isSafeInteger(rubies) || rubies <= 0) {
+    throw new Error("Invalid ruby purchase.");
+  }
+
+  return db.transaction(async (tx) => {
+    const inserted = await tx
+      .insert(stripeRubyCreditsTable)
+      .values({ sessionId, usernameLower, rubies })
+      .onConflictDoNothing()
+      .returning({ sessionId: stripeRubyCreditsTable.sessionId });
+
+    if (inserted.length === 0) {
+      return { credited: false, newRubies: null };
+    }
+
+    const userRows = await tx
+      .select({ gameState: usersTable.gameState })
+      .from(usersTable)
+      .where(eq(usersTable.usernameLower, usernameLower))
+      .for("update");
+    const gameState = userRows[0]?.gameState as {
+      character?: { rubies?: number };
+      [key: string]: unknown;
+    } | null | undefined;
+
+    if (!gameState) {
+      throw new Error("Player game state not found.");
+    }
+
+    const currentRubies = Number(gameState.character?.rubies ?? 0);
+    const newRubies = currentRubies + rubies;
+    const nextGameState = {
+      ...gameState,
+      character: { ...gameState.character, rubies: newRubies },
+    };
+
+    await tx
+      .update(usersTable)
+      .set({ gameState: nextGameState })
+      .where(eq(usersTable.usernameLower, usernameLower));
+
+    return { credited: true, newRubies };
+  });
+}
 
 router.get("/stripe/products", async (req, res) => {
   try {
@@ -132,21 +182,26 @@ router.get("/stripe/success", async (req, res) => {
       }
 
       if (rubies > 0) {
-        const usernameLower = username.toLowerCase();
-        const userRow = await db.execute(
-          sql`SELECT game_state FROM users WHERE username_lower = ${usernameLower}`,
-        );
-        const gameState = (userRow.rows[0] as any)?.game_state as any;
-        if (gameState) {
-          const currentRubies = Number(gameState.character?.rubies ?? 0);
-          const newRubies = currentRubies + rubies;
-          gameState.character = { ...gameState.character, rubies: newRubies };
-          await db.execute(
-            sql`UPDATE users SET game_state = ${JSON.stringify(gameState)}::jsonb WHERE username_lower = ${usernameLower}`,
+        const metadataUsername = session.metadata?.username?.toLowerCase();
+        const usernameLower = metadataUsername || username.toLowerCase();
+        if (metadataUsername && metadataUsername !== username.toLowerCase()) {
+          logger.warn(
+            { sessionId: session.id, queryUsername: username.toLowerCase(), metadataUsername },
+            "Ruby purchase success URL username mismatch",
           );
+          return res.redirect("/");
+        }
+
+        const result = await creditRubyPurchase(session.id, usernameLower, rubies);
+        if (result.credited) {
           logger.info(
-            { username: usernameLower, rubies, newRubies },
+            { sessionId: session.id, username: usernameLower, rubies, newRubies: result.newRubies },
             "Ruby purchase credited",
+          );
+        } else {
+          logger.info(
+            { sessionId: session.id, username: usernameLower },
+            "Ruby purchase already credited; ignoring duplicate success request",
           );
         }
       }

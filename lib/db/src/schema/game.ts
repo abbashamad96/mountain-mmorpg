@@ -48,6 +48,16 @@ export const questStateTable = pgTable("quest_state", {
   updatedAt: bigint("updated_at", { mode: "number" }).notNull().default(0),
 });
 
+/** One-time ruby purchase claims, keyed by Stripe Checkout session. */
+export const stripeRubyCreditsTable = pgTable("stripe_ruby_credits", {
+  sessionId: text("session_id").primaryKey(),
+  usernameLower: text("username_lower")
+    .notNull()
+    .references(() => usersTable.usernameLower, { onDelete: "cascade" }),
+  rubies: integer("rubies").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const sessionsTable = pgTable("sessions", {
   token: text("token").primaryKey(),
   usernameLower: text("username_lower").notNull(),
