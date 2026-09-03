@@ -1,0 +1,50 @@
+.mq-root {
+  --mq-bg: #0b0710;
+  --mq-deep: #070409;
+  --mq-surface: #181122;
+  --mq-surface-2: #221733;
+  --mq-hi: #2c1f40;
+  --mq-border: #3a2a52;
+  --mq-gold: #c9a84c;
+  --mq-gold-light: #f0d070;
+  --mq-text: #f2e6cf;
+  --mq-dim: #a493b8;
+  --mq-muted: #6a5880;
+  --mq-blue: #3e7fd0;
+  --mq-blue-light: #65b3f0;
+  --mq-yellow: #e8bc45;
+  --mq-green: #4caf70;
+  --mq-purple: #8b5cf0;
+  --mq-red: #c53a36;
+  min-height: 100dvh;
+  background: radial-gradient(circle at 50% -10%, #2a1747 0%, var(--mq-bg) 46%, var(--mq-deep) 100%);
+  color: var(--mq-text);
+  font-family: "Plus Jakarta Sans", "Trebuchet MS", sans-serif;
+  letter-spacing: .01em;
+}
+.mq-root * { box-sizing: border-box; }
+.mq-display { font-family: "Cinzel", Georgia, serif; letter-spacing: .09em; }
+.mq-scroll { scrollbar-width: thin; scrollbar-color: var(--mq-gold-dark, #8a6d2e) transparent; }
+.mq-panel {
+  background: linear-gradient(145deg, rgba(45,31,64,.96), rgba(17,10,28,.98));
+  border: 1px solid rgba(201,168,76,.65);
+  box-shadow: inset 0 0 0 1px rgba(255,233,160,.08), 0 10px 28px rgba(0,0,0,.32);
+  position: relative;
+}
+.mq-panel:before, .mq-panel:after { content:""; position:absolute; width:8px; height:8px; border-color:var(--mq-gold-light); opacity:.7; }
+.mq-panel:before { left:-1px; top:-1px; border-left:1px solid; border-top:1px solid; }
+.mq-panel:after { right:-1px; bottom:-1px; border-right:1px solid; border-bottom:1px solid; }
+.mq-button {
+  border: 1px solid #a9842e;
+  background: linear-gradient(#e2c263, #a87525);
+  color: #201508;
+  box-shadow: inset 0 1px rgba(255,255,255,.45), 0 3px 0 #5b3c13;
+  transition: transform .16s ease, filter .16s ease;
+}
+.mq-button:hover { filter: brightness(1.12); transform: translateY(-1px); }
+.mq-button:active { transform: translateY(1px); box-shadow: inset 0 1px rgba(255,255,255,.3), 0 1px 0 #5b3c13; }
+.mq-ghost { border:1px solid var(--mq-border); background:rgba(24,17,34,.9); color:var(--mq-dim); }
+.mq-gembar { height:10px; border:1px solid #77708a; background:#30283b; border-radius:999px; overflow:hidden; box-shadow: inset 0 1px 3px #08050b; }
+.mq-gembar > span { display:block; height:100%; border-radius:inherit; box-shadow: inset 0 2px rgba(255,255,255,.28); }
+.mq-fade { animation: mqFade .45s ease both; }
+@keyframes mqFade { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:none; } }
