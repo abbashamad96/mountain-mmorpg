@@ -92,10 +92,10 @@ router.post("/stripe/checkout", async (req, res) => {
       metadata: { username: usernameLower },
     });
 
-    res.json({ url: session.url });
+    return res.json({ url: session.url });
   } catch (err) {
     req.log.error({ err }, "Failed to create checkout session");
-    res.status(500).json({ error: "Failed to create checkout session" });
+    return res.status(500).json({ error: "Failed to create checkout session" });
   }
 });
 

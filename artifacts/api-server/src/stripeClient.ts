@@ -8,6 +8,35 @@ const xReplitToken = process.env.REPL_IDENTITY
     ? "depl " + process.env.WEB_REPL_RENEWAL
     : null;
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function getStripeSettings(
+  value: unknown,
+): { secret: string; webhookSecret?: string } | undefined {
+  if (!isRecord(value) || !Array.isArray(value.items)) {
+    return undefined;
+  }
+
+  const firstItem = value.items[0];
+  if (
+    !isRecord(firstItem) ||
+    !isRecord(firstItem.settings) ||
+    typeof firstItem.settings.secret !== "string"
+  ) {
+    return undefined;
+  }
+
+  return {
+    secret: firstItem.settings.secret,
+    webhookSecret:
+      typeof firstItem.settings.webhook_secret === "string"
+        ? firstItem.settings.webhook_secret
+        : undefined,
+  };
+}
+
 async function getStripeCredentials(): Promise<{
   secretKey: string;
   webhookSecret?: string;
@@ -39,16 +68,14 @@ async function getStripeCredentials(): Promise<{
       return { secretKey: "mock_key", webhookSecret: "" };
     }
 
-    const data = await resp.json();
-    const settings = data.items?.[0]?.settings;
-
-    if (!settings?.secret) {
+    const settings = getStripeSettings(await resp.json());
+    if (!settings) {
       return { secretKey: "mock_key", webhookSecret: "" };
     }
 
     return {
       secretKey: settings.secret,
-      webhookSecret: settings.webhook_secret,
+      webhookSecret: settings.webhookSecret,
     };
   } catch {
     return { secretKey: "mock_key", webhookSecret: "" };
