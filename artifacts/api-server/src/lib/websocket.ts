@@ -120,6 +120,7 @@ const auctionListings = new Map<string, AuctionListing>();
 const buyOrders = new Map<string, BuyOrder>();
 const tradeExecutionLocks = new Set<string>();
 const accountStateLocks = new Set<string>();
+const accountStateLockWaiters = new Map<string, Array<() => void>>();
 let counter = 0;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -171,6 +172,41 @@ function clearPlayerIdentity(player: Player) {
   const username = player.username?.trim().toLowerCase();
   if (username && userIdMap.get(username) === player.id) {
     userIdMap.delete(username);
+  }
+}
+
+function releaseAccountStateLock(usernameLower: string) {
+  const normalized = usernameLower.trim().toLowerCase();
+  accountStateLocks.delete(normalized);
+  const waiters = accountStateLockWaiters.get(normalized);
+  if (!waiters || waiters.length === 0) return;
+  accountStateLockWaiters.delete(normalized);
+  for (const resolve of waiters) resolve();
+}
+
+/**
+ * Serialize server-side account mutations with save_state. Payment fulfillment
+ * uses this lock so a stale online save cannot land between the database credit
+ * and the live-session reconciliation.
+ */
+export async function runWithAccountStateLock<T>(
+  usernameLower: string,
+  operation: () => Promise<T>,
+): Promise<T> {
+  const normalized = usernameLower.trim().toLowerCase();
+  while (accountStateLocks.has(normalized)) {
+    await new Promise<void>((resolve) => {
+      const waiters = accountStateLockWaiters.get(normalized) ?? [];
+      waiters.push(resolve);
+      accountStateLockWaiters.set(normalized, waiters);
+    });
+  }
+
+  accountStateLocks.add(normalized);
+  try {
+    return await operation();
+  } finally {
+    releaseAccountStateLock(normalized);
   }
 }
 
@@ -376,6 +412,47 @@ function updateCachedGold(player: Player, delta: number) {
   player.cacheDirty = true;
 }
 
+/**
+ * Apply an absolute ruby balance from a server-originated credit to every live
+ * session for the account. The revision bump invalidates snapshots that were
+ * created before the credit, while the full state payload lets the client
+ * replace its local balance immediately.
+ */
+export function reconcileRubyCredit(usernameLower: string, rubies: number) {
+  const normalized = usernameLower.trim().toLowerCase();
+  if (!normalized || !Number.isSafeInteger(rubies) || rubies < 0) return;
+
+  for (const player of players.values()) {
+    if (player.username?.trim().toLowerCase() !== normalized) continue;
+
+    const state = player.cachedGameState && typeof player.cachedGameState === "object"
+      ? player.cachedGameState as Record<string, unknown>
+      : {};
+    const char = state.character && typeof state.character === "object"
+      ? state.character as Record<string, unknown>
+      : {};
+    const currentRubies = Math.max(0, Number(char.rubies ?? 0));
+    const nextRubies = Math.max(currentRubies, rubies);
+    const nextState = {
+      ...state,
+      character: { ...char, rubies: nextRubies },
+    };
+
+    player.cachedGameState = nextState;
+    // The Stripe transaction has already persisted the credit. Keep this
+    // session dirty so any newer server-side fields in its cache are flushed
+    // without ever lowering the reconciled ruby balance.
+    player.cacheDirty = true;
+    player.stateRevision += 1;
+    send(player.ws, {
+      type: "ruby_balance_updated",
+      rubies: nextRubies,
+      gameState: nextState,
+      stateRevision: player.stateRevision,
+    });
+  }
+}
+
 function updateCachedMaterials(player: Player, material: { type: string; rarity: string; version: number }, delta: number) {
   if (!player.cachedGameState || typeof player.cachedGameState !== "object") return;
   const state = player.cachedGameState as Record<string, unknown>;
@@ -494,7 +571,11 @@ function addCachedTool(player: Player, tool: Record<string, unknown>) {
   player.cacheDirty = true;
 }
 
-function clampGameState(incoming: unknown, stored: unknown): unknown {
+function clampGameState(
+  incoming: unknown,
+  stored: unknown,
+  preserveRubyBalance = false,
+): unknown {
   if (!incoming || typeof incoming !== "object") return incoming;
   const inc = incoming as Record<string, unknown>;
   const inChar = (inc.character ?? {}) as Record<string, unknown>;
@@ -507,6 +588,16 @@ function clampGameState(incoming: unknown, stored: unknown): unknown {
   const newGold = rawGold - oldGold > MAX_GOLD_DELTA_PER_SAVE
     ? oldGold + MAX_GOLD_DELTA_PER_SAVE
     : rawGold;
+
+  // Current clients send stateRevision and may legitimately spend rubies after
+  // applying a server update. Revision-less legacy saves cannot prove that
+  // they include the latest server credit, so never let one lower the cached
+  // balance.
+  const oldRubies = Math.max(0, Number(oldChar.rubies ?? 0));
+  const rawRubies = Math.max(0, Number(inChar.rubies ?? 0));
+  const newRubies = preserveRubyBalance
+    ? Math.max(oldRubies, rawRubies)
+    : rawRubies;
 
   // ── XP / Level ────────────────────────────────────────────────────────────
   const oldLevel = Math.max(0, Number(oldChar.level ?? 0));
@@ -534,7 +625,17 @@ function clampGameState(incoming: unknown, stored: unknown): unknown {
 
   return {
     ...inc,
-    character: { ...inChar, gold: newGold, level, xp, xpToNext, pendingStatPoints, materials, stats },
+    character: {
+      ...inChar,
+      gold: newGold,
+      rubies: newRubies,
+      level,
+      xp,
+      xpToNext,
+      pendingStatPoints,
+      materials,
+      stats,
+    },
   };
 }
 
@@ -1571,7 +1672,7 @@ async function handleMessage(player: Player, raw: string) {
       const reason = err instanceof Error ? err.message : "Unable to update quests.";
       send(player.ws, { type: "quest_error", reason });
     } finally {
-      accountStateLocks.delete(usernameLower);
+      releaseAccountStateLock(usernameLower);
     }
 
   // ── login rewards ───────────────────────────────────────────────────────────
@@ -1644,7 +1745,7 @@ async function handleMessage(player: Player, raw: string) {
       logger.error({ err, username: usernameLower, kind }, "Failed to claim login reward");
       send(player.ws, { type: "login_reward_error", reason: "Could not claim reward. Please try again." });
     } finally {
-      accountStateLocks.delete(usernameLower);
+      releaseAccountStateLock(usernameLower);
     }
 
   // ── save_state ──────────────────────────────────────────────────────────────
@@ -1699,7 +1800,11 @@ async function handleMessage(player: Player, raw: string) {
 
       // Clamp always uses server's own cachedGameState so even if the client
       // lies about baseline, the delta is anchored to the server's truth.
-      const validated = clampGameState(msg.gameState, player.cachedGameState);
+      const validated = clampGameState(
+        msg.gameState,
+        player.cachedGameState,
+        requestedRevision === null,
+      );
       player.cachedGameState = validated;
       player.stateRevision += 1;
       await dbUpdateGameState(currentUsername, validated);
@@ -1711,7 +1816,7 @@ async function handleMessage(player: Player, raw: string) {
         stateRevision: player.stateRevision,
       });
     } finally {
-      accountStateLocks.delete(currentUsername);
+      releaseAccountStateLock(currentUsername);
     }
 
   // ── chat ────────────────────────────────────────────────────────────────────
@@ -2490,8 +2595,14 @@ export async function attachWebSocketServer(server: Server): Promise<WebSocketSe
   const cacheFlushTimer = setInterval(async () => {
     for (const p of players.values()) {
       if (p.cacheDirty && p.username) {
-        p.cacheDirty = false;
-        await dbUpdateGameState(p.username.toLowerCase(), p.cachedGameState).catch((err: unknown) => {
+        const usernameLower = p.username.toLowerCase();
+        await runWithAccountStateLock(usernameLower, async () => {
+          // A payment reconciliation may have superseded the cache while this
+          // flush was waiting for the account lock.
+          if (!p.cacheDirty) return;
+          p.cacheDirty = false;
+          await dbUpdateGameState(usernameLower, p.cachedGameState);
+        }).catch((err: unknown) => {
           logger.error({ err, username: p.username }, "Periodic cache flush failed");
           p.cacheDirty = true; // retry next interval
         });

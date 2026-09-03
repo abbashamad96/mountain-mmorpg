@@ -4,6 +4,7 @@ import { db, stripeRubyCreditsTable, usersTable } from "@workspace/db";
 import type Stripe from "stripe";
 import { getUncachableStripeClient } from "../stripeClient";
 import { logger } from "../lib/logger";
+import { reconcileRubyCredit, runWithAccountStateLock } from "../lib/websocket";
 
 const router: IRouter = Router();
 
@@ -16,44 +17,51 @@ export async function creditRubyPurchase(
     throw new Error("Invalid ruby purchase.");
   }
 
-  return db.transaction(async (tx) => {
-    const inserted = await tx
-      .insert(stripeRubyCreditsTable)
-      .values({ sessionId, usernameLower, rubies })
-      .onConflictDoNothing()
-      .returning({ sessionId: stripeRubyCreditsTable.sessionId });
+  return runWithAccountStateLock(usernameLower, async () => {
+    const result = await db.transaction(async (tx) => {
+      const inserted = await tx
+        .insert(stripeRubyCreditsTable)
+        .values({ sessionId, usernameLower, rubies })
+        .onConflictDoNothing()
+        .returning({ sessionId: stripeRubyCreditsTable.sessionId });
 
-    if (inserted.length === 0) {
-      return { credited: false, newRubies: null };
+      if (inserted.length === 0) {
+        return { credited: false, newRubies: null };
+      }
+
+      const userRows = await tx
+        .select({ gameState: usersTable.gameState })
+        .from(usersTable)
+        .where(eq(usersTable.usernameLower, usernameLower))
+        .for("update");
+      const gameState = userRows[0]?.gameState as {
+        character?: { rubies?: number };
+        [key: string]: unknown;
+      } | null | undefined;
+
+      if (!gameState) {
+        throw new Error("Player game state not found.");
+      }
+
+      const currentRubies = Number(gameState.character?.rubies ?? 0);
+      const newRubies = currentRubies + rubies;
+      const nextGameState = {
+        ...gameState,
+        character: { ...gameState.character, rubies: newRubies },
+      };
+
+      await tx
+        .update(usersTable)
+        .set({ gameState: nextGameState })
+        .where(eq(usersTable.usernameLower, usernameLower));
+
+      return { credited: true, newRubies };
+    });
+
+    if (result.credited && result.newRubies !== null) {
+      reconcileRubyCredit(usernameLower, result.newRubies);
     }
-
-    const userRows = await tx
-      .select({ gameState: usersTable.gameState })
-      .from(usersTable)
-      .where(eq(usersTable.usernameLower, usernameLower))
-      .for("update");
-    const gameState = userRows[0]?.gameState as {
-      character?: { rubies?: number };
-      [key: string]: unknown;
-    } | null | undefined;
-
-    if (!gameState) {
-      throw new Error("Player game state not found.");
-    }
-
-    const currentRubies = Number(gameState.character?.rubies ?? 0);
-    const newRubies = currentRubies + rubies;
-    const nextGameState = {
-      ...gameState,
-      character: { ...gameState.character, rubies: newRubies },
-    };
-
-    await tx
-      .update(usersTable)
-      .set({ gameState: nextGameState })
-      .where(eq(usersTable.usernameLower, usernameLower));
-
-    return { credited: true, newRubies };
+    return result;
   });
 }
 

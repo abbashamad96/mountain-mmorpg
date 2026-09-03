@@ -882,6 +882,19 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           const serverGold = (msg.gameState as any)?.character?.gold;
           if (serverGold !== undefined) lastConfirmedGoldRef.current = Number(serverGold);
         }
+      } else if (msg.type === "ruby_balance_updated") {
+        // Payment credits are server-authoritative. Apply the full reconciled
+        // snapshot immediately so the next autosave uses the new revision.
+        const revision = Number(msg.stateRevision);
+        if (Number.isFinite(revision)) {
+          stateRevisionRef.current = revision;
+          setStateRevision(revision);
+        }
+        if (msg.gameState && typeof msg.gameState === "object") {
+          game.loadState(msg.gameState as any);
+          const serverGold = (msg.gameState as any)?.character?.gold;
+          if (serverGold !== undefined) lastConfirmedGoldRef.current = Number(serverGold);
+        }
       } else if (msg.type === "auth_ok") {
         const newUserLower = msg.username.toLowerCase();
         const switched = prevAuthUsernameRef.current !== null &&

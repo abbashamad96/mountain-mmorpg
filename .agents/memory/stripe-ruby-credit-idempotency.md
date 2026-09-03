@@ -16,3 +16,9 @@ Signed `checkout.session.completed` webhooks are the durable fulfillment trigger
 **Why:** browser redirects are not guaranteed when a buyer closes the payment page, while webhook delivery is retried by Stripe. Sharing one resolver prevents the two paths from interpreting a purchase differently.
 
 **How to apply:** verify the webhook signature before parsing or fulfilling its event. Return an error on transient fulfillment failure so Stripe retries; rely on the session ledger to absorb duplicate and out-of-order delivery.
+
+Online saves and server-originated ruby credits must share an account-level critical section. A successful credit updates every matching live session, increments its state revision, and sends the reconciled snapshot immediately; revision-less saves must not lower that balance.
+
+**Why:** an old client snapshot can arrive after Stripe has committed and otherwise overwrite the paid balance in memory or in the database.
+
+**How to apply:** route any new server-side account mutation or dirty-cache flush through the same lock, and treat a revision bump as invalidating all snapshots created before the credit.
