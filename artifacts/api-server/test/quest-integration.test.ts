@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http";
 import { after, afterEach, before, beforeEach, test } from "node:test";
 import crypto from "node:crypto";
 import WebSocket from "ws";
-import { eq } from "drizzle-orm";
+import { eq, like } from "drizzle-orm";
 import { db, questStateTable, sessionsTable, usersTable } from "@workspace/db";
 import { attachWebSocketServer } from "../src/lib/websocket.ts";
 
@@ -15,6 +15,8 @@ let websocketServer: Awaited<ReturnType<typeof attachWebSocketServer>>;
 let wsUrl: string;
 let fixtureNumber = 0;
 let fixtureUsername = "";
+const fixtureRunPrefix = `quest_test_${process.pid}_${crypto.randomUUID()}_`;
+const fixtureUsernames = new Set<string>();
 
 function passwordHash(value: string) {
   return crypto
@@ -163,24 +165,55 @@ before(async () => {
 
 beforeEach(async () => {
   fixtureNumber++;
-  fixtureUsername = `quest_test_${process.pid}_${fixtureNumber}`;
+  fixtureUsername = `${fixtureRunPrefix}${fixtureNumber}`;
   await db.insert(usersTable).values({
     usernameLower: fixtureUsername,
     username: fixtureUsername,
     passwordHash: passwordHash(password),
     gameState: gameState(),
   });
+  fixtureUsernames.add(fixtureUsername);
 });
 
+async function cleanupFixture(username: string) {
+  await db.delete(sessionsTable).where(eq(sessionsTable.usernameLower, username));
+  await db.delete(questStateTable).where(eq(questStateTable.usernameLower, username));
+  await db.delete(usersTable).where(eq(usersTable.usernameLower, username));
+}
+
+async function cleanupRunFixtures() {
+  await db
+    .delete(sessionsTable)
+    .where(like(sessionsTable.usernameLower, `${fixtureRunPrefix}%`));
+  await db
+    .delete(questStateTable)
+    .where(like(questStateTable.usernameLower, `${fixtureRunPrefix}%`));
+  await db
+    .delete(usersTable)
+    .where(like(usersTable.usernameLower, `${fixtureRunPrefix}%`));
+}
+
 afterEach(async () => {
-  await db.delete(usersTable).where(eq(usersTable.usernameLower, fixtureUsername));
+  const username = fixtureUsername;
+  if (!username) return;
+  try {
+    await cleanupFixture(username);
+  } finally {
+    fixtureUsernames.delete(username);
+    fixtureUsername = "";
+  }
 });
 
 after(async () => {
-  await closeWebSocketServer();
-  await new Promise<void>((resolve, reject) => {
-    server.close((error) => (error ? reject(error) : resolve()));
-  });
+  try {
+    await closeWebSocketServer();
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+    });
+  } finally {
+    await Promise.all([...fixtureUsernames].map((username) => cleanupFixture(username)));
+    await cleanupRunFixtures();
+  }
 });
 
 test("authenticated clients can progress, refresh, claim, and receive authoritative rewards", async () => {
