@@ -1642,37 +1642,50 @@ async function handleMessage(player: Player, raw: string) {
       send(player.ws, { type: "quest_error", reason: "Authentication required." });
       return;
     }
-    const usernameLower = player.username.toLowerCase();
-    if (accountStateLocks.has(usernameLower)) {
-      send(player.ws, { type: "quest_error", reason: "Account state is updating. Please try again." });
-      return;
-    }
-    accountStateLocks.add(usernameLower);
     try {
+      const usernameLower = player.username.toLowerCase();
+      const mutateQuest = async () => {
+        if (msg.type === "quest_event") {
+          const state = await recordQuestEvent(usernameLower, player.cachedGameState, msg.eventType, msg.amount, msg.mapId);
+          send(player.ws, { type: "quest_state", state });
+        } else if (msg.type === "quest_refresh") {
+          const state = await refreshQuest(usernameLower, player.cachedGameState, msg.questId);
+          send(player.ws, { type: "quest_state", state });
+        } else if (msg.type === "quest_claim") {
+          const result = await claimQuest(usernameLower, player.cachedGameState, msg.questId);
+          player.cachedGameState = result.gameState;
+          player.cacheDirty = false;
+          player.stateRevision += 1;
+          send(player.ws, { type: "quest_reward_claimed", state: result.state, reward: result.reward, gameState: result.gameState, stateRevision: player.stateRevision });
+        } else {
+          const result = await upgradeQuest(usernameLower, player.cachedGameState, msg.upgrade);
+          player.cachedGameState = result.gameState;
+          player.cacheDirty = false;
+          player.stateRevision += 1;
+          send(player.ws, { type: "quest_reward_claimed", state: result.state, reward: null, gameState: result.gameState, stateRevision: player.stateRevision });
+        }
+      };
       if (msg.type === "quest_event") {
-        const state = await recordQuestEvent(usernameLower, player.cachedGameState, msg.eventType, msg.amount, msg.mapId);
-        send(player.ws, { type: "quest_state", state });
-      } else if (msg.type === "quest_refresh") {
-        const state = await refreshQuest(usernameLower, player.cachedGameState, msg.questId);
-        send(player.ws, { type: "quest_state", state });
-      } else if (msg.type === "quest_claim") {
-        const result = await claimQuest(usernameLower, player.cachedGameState, msg.questId);
-        player.cachedGameState = result.gameState;
-        player.cacheDirty = false;
-        player.stateRevision += 1;
-        send(player.ws, { type: "quest_reward_claimed", state: result.state, reward: result.reward, gameState: result.gameState, stateRevision: player.stateRevision });
+        // Gameplay facts such as a completed batch salvage must not disappear
+        // merely because an autosave owns the account lock for a moment.
+        await runWithAccountStateLock(usernameLower, mutateQuest);
       } else {
-        const result = await upgradeQuest(usernameLower, player.cachedGameState, msg.upgrade);
-        player.cachedGameState = result.gameState;
-        player.cacheDirty = false;
-        player.stateRevision += 1;
-        send(player.ws, { type: "quest_reward_claimed", state: result.state, reward: null, gameState: result.gameState, stateRevision: player.stateRevision });
+        // User-initiated economy mutations keep their reject-on-overlap
+        // behavior so duplicate refresh/claim/upgrade messages cannot queue.
+        if (accountStateLocks.has(usernameLower)) {
+          send(player.ws, { type: "quest_error", reason: "Account state is updating. Please try again." });
+          return;
+        }
+        accountStateLocks.add(usernameLower);
+        try {
+          await mutateQuest();
+        } finally {
+          releaseAccountStateLock(usernameLower);
+        }
       }
     } catch (err) {
       const reason = err instanceof Error ? err.message : "Unable to update quests.";
       send(player.ws, { type: "quest_error", reason });
-    } finally {
-      releaseAccountStateLock(usernameLower);
     }
 
   // ── login rewards ───────────────────────────────────────────────────────────

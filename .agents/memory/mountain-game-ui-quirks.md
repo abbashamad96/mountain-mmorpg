@@ -21,3 +21,11 @@ description: RN/Expo-web gotchas hit while building the gold "Forged in Gold" UI
 # RivetFrame (inventory slot)
 
 - **Why:** swapping the rarity-colored slot border for a uniform gold frame image would erase rarity info. `RivetFrame` keeps the rarity color on the outer border and layers an inset gold ring + 4 corner rivets (all `pointerEvents="none"` so the parent Pressable still gets taps). `style` prop is merged last so callers can override borderWidth/color (used for equipment multi-select green state).
+
+# Control icons
+
+Use font-independent platform symbols for shared control icons rather than Expo vector-icon font glyphs.
+
+**Why:** Both the standard Expo wrapper and explicitly registered local Feather/Ionicons font families bundled successfully but still rendered blank in the user-facing runtime.
+
+**How to apply:** Add new control symbols to the shared icon map; do not restore font-backed icon components without verifying them in the actual user runtime.

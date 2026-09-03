@@ -22,3 +22,9 @@ Completed or claimed slots remain empty until universal exact-hour processing fi
 **Why:** immediate replacement would bypass the shared refill cadence and let collection timing create extra quests.
 
 **How to apply:** claims schedule the next hour boundary; timer catch-up processes one slot per elapsed hour and stops at the purchased slot count.
+
+Gameplay quest events must wait for a concurrent account save rather than being rejected.
+
+**Why:** batch salvage can overlap autosave; rejecting on lock contention silently loses otherwise valid server-authoritative quest progress.
+
+**How to apply:** serialize gameplay-fact events with the account-state lock, while keeping duplicate-sensitive user economy mutations reject-on-overlap.

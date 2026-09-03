@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useCallback } from "react";
 import {
   InteractionManager,
   Modal,
@@ -127,6 +127,54 @@ const EMPTY_MATERIAL_COUNTS: Record<MaterialType, number> = {
   Leather: 0,
   RubyShard: 0,
 };
+
+const EquipmentInventoryCell = React.memo(function EquipmentInventoryCell({
+  item,
+  selected,
+  multiSelectMode,
+  onToggle,
+  onOpen,
+}: {
+  item: GameItem;
+  selected: boolean;
+  multiSelectMode: boolean;
+  onToggle: (id: string) => void;
+  onOpen: (item: GameItem) => void;
+}) {
+  const rarityColor = ITEM_RARITY_COLORS[item.rarity];
+  const qualityColor = ITEM_QUALITY_COLORS[item.quality];
+  return (
+    <Pressable
+      style={[styles.invSlotWrap, selected && styles.invSlotWrapSelected]}
+      onPress={() => multiSelectMode ? onToggle(item.id) : onOpen(item)}
+    >
+      <RivetFrame
+        color={selected ? Colors.game.green : rarityColor}
+        style={selected ? { borderWidth: 3 } : undefined}
+      >
+        <ItemImage slot={item.slot} rarity={item.rarity} quality={item.quality} tier={item.tier} size={68} compact />
+        {multiSelectMode && (
+          <View style={[styles.checkOverlay, selected && styles.checkOverlayActive]}>
+            {selected && <Text style={styles.checkMark}>✓</Text>}
+          </View>
+        )}
+      </RivetFrame>
+      <View style={[styles.countBadge, { backgroundColor: rarityColor }]}>
+        <Text style={styles.countText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+          T{item.tier} · {item.quality}
+        </Text>
+      </View>
+      <View style={styles.typeLabel}>
+        <Text style={[styles.typeLabelText, { color: rarityColor }]} adjustsFontSizeToFit minimumFontScale={0.7}>
+          {item.name}
+        </Text>
+        <Text style={[styles.typeLabelText, { color: qualityColor }]} adjustsFontSizeToFit minimumFontScale={0.7}>
+          {item.stats.strength > 0 && `⚔${item.stats.strength} `}{item.stats.health > 0 && `♥${item.stats.health} `}{item.stats.defence > 0 && `🛡${item.stats.defence} `}{item.stats.speed > 0 && `⚡${item.stats.speed} `}
+        </Text>
+      </View>
+    </Pressable>
+  );
+});
 
 const ITEM_SLOTS: ItemSlot[] = ["Weapon", "Armor", "Boots", "Helmet", "Amulet", "Ring"];
 const POTION_TYPES: PotionType[] = ["Gold", "XP", "Exploration", "Energy", "Heal"];
@@ -444,7 +492,7 @@ const brm = StyleSheet.create({
 // ─── Main modal ───────────────────────────────────────────────────────────────
 
 export function StatsModal({ visible, onClose, defaultTab = "inventory", onListOnAh, onListItemOnAh, onListPotionOnAh, onListToolOnAh }: StatsModalProps) {
-  const { gameState, addItemToBag, addPotionToBag, removeChestFromBag, equipItem, removeItemFromBag, consumePotion, removePotionFromBag, addToolToBag, salvageItem, sellItemToNpc } = useGame();
+  const { gameState, addItemToBag, addPotionToBag, removeChestFromBag, equipItem, removeItemFromBag, consumePotion, removePotionFromBag, addToolToBag, salvageItem, salvageItems, sellItemToNpc } = useGame();
   const { fillBuyOrder, recordQuestEvent } = useMultiplayer();
   const char = gameState.character;
   const [selectedEntry, setSelectedEntry] = useState<MaterialEntry | null>(null);
@@ -495,13 +543,13 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
 
   const exitMultiSelect = () => { setMultiSelectMode(false); setSelectedItemIds(new Set()); };
 
-  const toggleItemSelect = (id: string) => {
+  const toggleItemSelect = useCallback((id: string) => {
     setSelectedItemIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id); else next.add(id);
       return next;
     });
-  };
+  }, []);
 
   const [batchResult, setBatchResult] = useState<{
     open: boolean;
@@ -518,13 +566,10 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     const matMap = new Map<string, { type: string; rarity: string; tier: number; count: number }>();
     let count = 0;
     let totalXp = 0;
-    selectedItemIds.forEach(id => {
-      const item = char.itemBag.find(i => i.id === id);
-      if (!item) return;
-      const result = salvageItem(id);
-      if (!result) return;
+    const salvaged = salvageItems(selectedItemIds);
+    salvaged.forEach(({ item, result, xp }) => {
       count++;
-      totalXp += (SALVAGE_XP_REWARDS[item.rarity as keyof typeof SALVAGE_XP_REWARDS] ?? 5);
+      totalXp += xp;
       items.push({ name: item.name, rarity: item.rarity, slot: item.slot });
       result.materials.forEach(m => {
         const key = `${m.type}:${m.rarity}:${m.tier}`;
@@ -580,16 +625,29 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     return materialCounts[materialType[category as keyof typeof materialType]];
   };
 
-  const validItemBag = itemBag.filter((item) =>
-    item &&
-    typeof item.id === "string" &&
-    typeof item.name === "string" &&
-    isItemRarity(item.rarity) &&
-    isItemSlot(item.slot) &&
-    isItemTier(item.tier) &&
-    isItemQuality(item.quality) &&
-    isItemStats(item.stats),
-  );
+  const validItemBag = useMemo(() => itemBag.filter((item) =>
+      item &&
+      typeof item.id === "string" &&
+      typeof item.name === "string" &&
+      isItemRarity(item.rarity) &&
+      isItemSlot(item.slot) &&
+      isItemTier(item.tier) &&
+      isItemQuality(item.quality) &&
+      isItemStats(item.stats),
+    ), [itemBag]);
+  const equipmentBySlot = useMemo(() => {
+    const slots = ["Weapon", "Armor", "Boots", "Helmet", "Amulet", "Ring"];
+    const grouped = new Map<string, GameItem[]>(slots.map((slot) => [slot, []]));
+    for (const item of validItemBag) grouped.get(item.slot)?.push(item);
+    for (const items of grouped.values()) {
+      items.sort((a, b) => {
+        const rarityDifference = ITEM_RARITIES.indexOf(b.rarity) - ITEM_RARITIES.indexOf(a.rarity);
+        return rarityDifference || b.tier - a.tier;
+      });
+    }
+    return grouped;
+  }, [validItemBag]);
+  const openBagItem = useCallback((item: GameItem) => setSelectedBagItem(item), []);
   const groupedInventory = useMemo(() => {
     const grouped: Record<MaterialType, MaterialEntry[]> = {
       Ore: [], Wood: [], Herb: [], Leather: [], RubyShard: [],
@@ -1144,21 +1202,10 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
                     const slots = ["Weapon", "Armor", "Boots", "Helmet", "Amulet", "Ring"];
                     const slotIcons: Record<string, string> = { Weapon: "⚔", Armor: "🛡", Boots: "👢", Helmet: "⛑", Amulet: "📿", Ring: "💍" };
                     const slotColors: Record<string, string> = { Weapon: Colors.game.red, Armor: Colors.game.blue, Boots: "#D4A574", Helmet: "#A0A0A0", Amulet: Colors.game.purpleLight, Ring: Colors.game.gold };
-                    const bySlot = new Map<string, GameItem[]>();
-                    for (const s of slots) bySlot.set(s, []);
-                    for (const item of validItemBag) bySlot.get(item.slot)!.push(item);
-                    for (const items of bySlot.values()) {
-                      items.sort((a, b) => {
-                        const ra = ITEM_RARITIES.indexOf(a.rarity);
-                        const rb = ITEM_RARITIES.indexOf(b.rarity);
-                        if (rb !== ra) return rb - ra;
-                        return b.tier - a.tier;
-                      });
-                    }
                     return (
                       <>
                         {slots.map((slot) => {
-                          const items = bySlot.get(slot) ?? [];
+                          const items = equipmentBySlot.get(slot) ?? [];
                           if (items.length === 0) return null;
                           const slotColor = slotColors[slot] ?? Colors.game.purpleLight;
                           const isOpen = expandedSlots.has(slot);
@@ -1174,42 +1221,16 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
                               </Pressable>
                               {isOpen && (
                                 <View style={styles.inventoryGrid}>
-                                  {items.map((item) => {
-                                    const rc = ITEM_RARITY_COLORS[item.rarity];
-                                    const qc = ITEM_QUALITY_COLORS[item.quality];
-                                    return (
-                                      <Pressable
-                                        key={item.id}
-                                        style={[styles.invSlotWrap, multiSelectMode && selectedItemIds.has(item.id) && styles.invSlotWrapSelected]}
-                                        onPress={() => multiSelectMode ? toggleItemSelect(item.id) : setSelectedBagItem(item)}
-                                      >
-                                        <RivetFrame
-                                          color={multiSelectMode && selectedItemIds.has(item.id) ? Colors.game.green : rc}
-                                          style={multiSelectMode && selectedItemIds.has(item.id) ? { borderWidth: 3 } : undefined}
-                                        >
-                                          <ItemImage slot={item.slot} rarity={item.rarity} quality={item.quality} tier={item.tier} size={68} compact />
-                                          {multiSelectMode && (
-                                            <View style={[styles.checkOverlay, selectedItemIds.has(item.id) && styles.checkOverlayActive]}>
-                                              {selectedItemIds.has(item.id) && <Text style={styles.checkMark}>✓</Text>}
-                                            </View>
-                                          )}
-                                        </RivetFrame>
-                                        <View style={[styles.countBadge, { backgroundColor: rc }]}>
-                                          <Text style={styles.countText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
-                                            T{item.tier} · {item.quality}
-                                          </Text>
-                                        </View>
-                                        <View style={styles.typeLabel}>
-                                          <Text style={[styles.typeLabelText, { color: rc }]} adjustsFontSizeToFit minimumFontScale={0.7}>
-                                            {item.name}
-                                          </Text>
-                                          <Text style={[styles.typeLabelText, { color: qc }]} adjustsFontSizeToFit minimumFontScale={0.7}>
-                                            {item.stats.strength > 0 && `⚔${item.stats.strength} `}{item.stats.health > 0 && `♥${item.stats.health} `}{item.stats.defence > 0 && `🛡${item.stats.defence} `}{item.stats.speed > 0 && `⚡${item.stats.speed} `}
-                                          </Text>
-                                        </View>
-                                      </Pressable>
-                                    );
-                                  })}
+                                   {items.map((item) => (
+                                     <EquipmentInventoryCell
+                                       key={item.id}
+                                       item={item}
+                                       selected={multiSelectMode && selectedItemIds.has(item.id)}
+                                       multiSelectMode={multiSelectMode}
+                                       onToggle={toggleItemSelect}
+                                       onOpen={openBagItem}
+                                     />
+                                   ))}
                                 </View>
                               )}
                             </View>

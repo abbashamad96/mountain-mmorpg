@@ -802,6 +802,7 @@ interface GameContextType {
   unequipGatheringTool: (type: ToolType) => void;
   craftItem: (rarity: RarityName, tier: VersionNum) => CraftResult | null;
   salvageItem: (itemId: string, directItem?: GameItem) => SalvageResult | null;
+  salvageItems: (itemIds: Iterable<string>) => { item: GameItem; result: SalvageResult; xp: number }[];
   sellItemToNpc: (itemId: string, directItem?: GameItem) => number | null;
   startCraftingJob: (rarity: RarityName, tier: VersionNum, allocation: Record<string, number>, quantity?: number) => { ok: boolean; reason?: string };
   collectCraftBatch: (batchId: string) => CraftResult[];
@@ -1219,6 +1220,60 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     });
 
     return result;
+  }, []);
+
+  const salvageItems = useCallback((itemIds: Iterable<string>) => {
+    const selectedIds = new Set(itemIds);
+    if (selectedIds.size === 0) return [];
+
+    const char = stateRef.current.character;
+    const salvaged = char.itemBag
+      .filter((item) => selectedIds.has(item.id))
+      .map((item) => {
+        const result = rollSalvageYield(item.rarity as any, item.tier as any, char.salvagingSkill.level);
+        const xp = SALVAGE_XP_REWARDS[item.rarity as keyof typeof SALVAGE_XP_REWARDS] ?? 5;
+        return { item, result, xp };
+      });
+    if (salvaged.length === 0) return [];
+
+    setGameState((prev) => {
+      const removedIds = new Set(salvaged.map(({ item }) => item.id));
+      const itemBag = prev.character.itemBag.filter((item) => !removedIds.has(item.id));
+      const materials = [...prev.character.materials];
+      const materialIndexes = new Map<string, number>();
+      materials.forEach((entry, index) => {
+        materialIndexes.set(`${entry.material.type}:${entry.material.rarity}:${entry.material.version}`, index);
+      });
+
+      let salvagingSkill = prev.character.salvagingSkill;
+      let codex = normalizeCodexState(prev.character.codex);
+      for (const { result, xp } of salvaged) {
+        salvagingSkill = applySalvagingXp(salvagingSkill, xp);
+        for (const mat of result.materials) {
+          const key = `${mat.type}:${mat.rarity}:${mat.tier}`;
+          const existingIndex = materialIndexes.get(key);
+          if (existingIndex !== undefined) {
+            const existing = materials[existingIndex];
+            materials[existingIndex] = { ...existing, count: existing.count + mat.count };
+          } else {
+            materialIndexes.set(key, materials.length);
+            materials.push({
+              key: `${mat.type}-${mat.rarity}-${mat.tier}`,
+              material: { type: mat.type, rarity: mat.rarity, version: mat.tier },
+              count: mat.count,
+            });
+          }
+          codex = addCodexDiscovery(codex, "materials", key);
+        }
+      }
+
+      return {
+        ...prev,
+        character: { ...prev.character, itemBag, materials, salvagingSkill, codex },
+      };
+    });
+
+    return salvaged;
   }, []);
 
   const regenCraftingEnergy = useCallback(() => {
@@ -1977,7 +2032,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <GameContext.Provider
-      value={{ gameState, setScene, setCurrentMap, applyGoldXp, addMaterials, addMaterialCount, removeMaterial, allocateStat, addLogEntry, incrementEvents, incrementEnemiesDefeated, recordNpcVictory, loadState, resetGameState, equipItem, unequipItem, addItemToBag, removeItemFromBag, addChestToBag, removeChestFromBag, addPotionToBag, removePotionFromBag, consumePotion, getActiveBuffMultiplier, addToolToBag, removeToolFromBag, equipGatheringTool, unequipGatheringTool, craftItem, salvageItem, sellItemToNpc, startCraftingJob, collectCraftBatch, regenCraftingEnergy, checkCraftingJobs, useSweepCharge, purchaseEnergyWithRubies, purchaseEnergyLimitExtender, convertRubyShards, enterDungeon, exitDungeon, setDungeonHp, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonItem, addDungeonChest, addDungeonPotion, addDungeonTool, consumeDungeonPotion, incrementDungeonExplore, setDungeonHpAndRegen, getDungeonHp }}
+      value={{ gameState, setScene, setCurrentMap, applyGoldXp, addMaterials, addMaterialCount, removeMaterial, allocateStat, addLogEntry, incrementEvents, incrementEnemiesDefeated, recordNpcVictory, loadState, resetGameState, equipItem, unequipItem, addItemToBag, removeItemFromBag, addChestToBag, removeChestFromBag, addPotionToBag, removePotionFromBag, consumePotion, getActiveBuffMultiplier, addToolToBag, removeToolFromBag, equipGatheringTool, unequipGatheringTool, craftItem, salvageItem, salvageItems, sellItemToNpc, startCraftingJob, collectCraftBatch, regenCraftingEnergy, checkCraftingJobs, useSweepCharge, purchaseEnergyWithRubies, purchaseEnergyLimitExtender, convertRubyShards, enterDungeon, exitDungeon, setDungeonHp, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonItem, addDungeonChest, addDungeonPotion, addDungeonTool, consumeDungeonPotion, incrementDungeonExplore, setDungeonHpAndRegen, getDungeonHp }}
     >
       {children}
     </GameContext.Provider>

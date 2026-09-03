@@ -1,15 +1,122 @@
-import createIconSet from "@expo/vector-icons/build/createIconSet";
-import featherGlyphMap from "@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Feather.json";
-import ioniconsGlyphMap from "@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Ionicons.json";
+import React from "react";
+import {
+  StyleProp,
+  StyleSheet,
+  Text,
+  TextStyle,
+  ViewStyle,
+} from "react-native";
 
-const featherFont = require("@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Feather.ttf");
-const ioniconsFont = require("@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Ionicons.ttf");
+type IconProps = {
+  name: string;
+  size?: number;
+  color?: string;
+  style?: StyleProp<TextStyle | ViewStyle>;
+};
+
+const SYMBOLS: Record<string, string> = {
+  "add-circle": "⊕",
+  "alert-circle": "!",
+  "arrow-back": "←",
+  "arrow-right": "→",
+  "bag-add": "▣+",
+  add: "+",
+  award: "★",
+  bell: "♢",
+  "book-open": "▤",
+  cart: "🛒",
+  cash: "$",
+  chatbubbles: "▰",
+  check: "✓",
+  "checkmark-done": "✓",
+  "checkbox-outline": "□",
+  "chevron-down": "⌄",
+  "chevron-forward": "›",
+  "chevron-right": "›",
+  circle: "●",
+  clock: "◷",
+  close: "×",
+  construct: "⚒",
+  cube: "◇",
+  description: "▤",
+  "edit-2": "✎",
+  "exit-outline": "↪",
+  filter: "▽",
+  flash: "ϟ",
+  flask: "⚗",
+  gift: "□",
+  globe: "◎",
+  hammer: "⚒",
+  inbox: "▣",
+  location: "◆",
+  lock: "▣",
+  "log-out": "↪",
+  mail: "✉",
+  map: "⌖",
+  megaphone: "◁",
+  "message-circle": "▰",
+  minus: "−",
+  multiplayer: "♟",
+  package: "▣",
+  person: "●",
+  plus: "+",
+  pricetag: "◇",
+  pricetags: "◇",
+  refresh: "↻",
+  "refresh-cw": "↻",
+  remove: "−",
+  repeat: "↻",
+  scissors: "✂",
+  send: "➤",
+  shield: "◈",
+  "shopping-bag": "▣",
+  skull: "☠",
+  store: "▥",
+  storefront: "▥",
+  "swap-horizontal": "⇄",
+  unlock: "□",
+  user: "●",
+  users: "♟",
+  "wifi-off": "⌁",
+  x: "×",
+};
 
 /**
- * The Expo wrapper currently derives the web CSS family from the emitted
- * asset URL. That URL does not match the family registered by expo-font.
- * Keeping the font filenames explicit gives the web renderer stable family
- * names while preserving the normal Expo font loading behavior.
+ * Font icon assets were unreliable in the Expo web/native preview bundle.
+ * These icons intentionally use platform text symbols, so controls never
+ * become invisible while a font asset is loading or missing.
  */
-export const Feather = createIconSet(featherGlyphMap, "Feather", featherFont);
-export const Ionicons = createIconSet(ioniconsGlyphMap, "Ionicons", ioniconsFont);
+function SymbolIcon({ name, size = 24, color = "#fff", style }: IconProps) {
+  const symbol = SYMBOLS[name] ?? "•";
+  return (
+    <Text
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[styles.icon, { color, fontSize: size, lineHeight: Math.ceil(size * 1.05) }, style as StyleProp<TextStyle>]}
+    >
+      {symbol}
+    </Text>
+  );
+}
+
+type SymbolIconComponent = React.MemoExoticComponent<typeof SymbolIcon> & {
+  glyphMap: typeof SYMBOLS;
+};
+
+function createSymbolIcon(): SymbolIconComponent {
+  const component = React.memo(SymbolIcon) as SymbolIconComponent;
+  component.glyphMap = SYMBOLS;
+  return component;
+}
+
+export const Feather = createSymbolIcon();
+export const Ionicons = createSymbolIcon();
+
+const styles = StyleSheet.create({
+  icon: {
+    fontFamily: undefined,
+    fontWeight: "700",
+    textAlign: "center",
+    includeFontPadding: false,
+  },
+});

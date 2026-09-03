@@ -17,7 +17,6 @@ import { Platform, View, useWindowDimensions } from "react-native";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { GameProvider } from "@/context/GameContext";
 import { MultiplayerProvider } from "@/context/MultiplayerContext";
-import { Feather as FeatherIcon, Ionicons as IoniconsIcon } from "@/components/ui/Icons";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -56,8 +55,6 @@ export default function RootLayout() {
     Inter_500Medium,
     Inter_600SemiBold,
     Inter_700Bold,
-    ...FeatherIcon.font,
-    ...IoniconsIcon.font,
   });
 
   useEffect(() => {
