@@ -1,0 +1,346 @@
+import assert from "node:assert/strict";
+import { createServer, type Server } from "node:http";
+import { after, afterEach, before, beforeEach, test } from "node:test";
+import crypto from "node:crypto";
+import WebSocket from "ws";
+import { eq } from "drizzle-orm";
+import { db, questStateTable, sessionsTable, usersTable } from "@workspace/db";
+import { attachWebSocketServer } from "../src/lib/websocket.ts";
+
+type Message = Record<string, any>;
+
+const password = "quest-test-password";
+let server: Server;
+let websocketServer: Awaited<ReturnType<typeof attachWebSocketServer>>;
+let wsUrl: string;
+let fixtureNumber = 0;
+let fixtureUsername = "";
+
+function passwordHash(value: string) {
+  return crypto
+    .createHash("sha256")
+    .update("mountain_salt_2025:" + value)
+    .digest("hex");
+}
+
+function gameState() {
+  return {
+    character: {
+      level: 1,
+      xp: 0,
+      xpToNext: 1_000,
+      pendingStatPoints: 0,
+      stats: { health: 10, strength: 10, speed: 10 },
+      rubies: 1_000,
+      materials: [],
+      chestBag: [],
+    },
+  };
+}
+
+class TestClient {
+  readonly ws: WebSocket;
+  private readonly queued: Message[] = [];
+  private readonly waiting: Array<{
+    predicate: (message: Message) => boolean;
+    resolve: (message: Message) => void;
+    reject: (error: Error) => void;
+    timer: NodeJS.Timeout;
+  }> = [];
+
+  constructor(url: string) {
+    this.ws = new WebSocket(url);
+    this.ws.on("message", (raw) => {
+      const message = JSON.parse(raw.toString()) as Message;
+      const waiterIndex = this.waiting.findIndex(({ predicate }) => predicate(message));
+      if (waiterIndex < 0) {
+        this.queued.push(message);
+        return;
+      }
+      const waiter = this.waiting.splice(waiterIndex, 1)[0];
+      clearTimeout(waiter.timer);
+      waiter.resolve(message);
+    });
+  }
+
+  async open() {
+    await new Promise<void>((resolve, reject) => {
+      this.ws.once("open", () => resolve());
+      this.ws.once("error", reject);
+    });
+  }
+
+  next(
+    predicate: (message: Message) => boolean,
+    timeoutMs = 10_000,
+    description = "WebSocket message",
+  ): Promise<Message> {
+    const queuedIndex = this.queued.findIndex(predicate);
+    if (queuedIndex >= 0) return Promise.resolve(this.queued.splice(queuedIndex, 1)[0]);
+
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        const index = this.waiting.findIndex((waiter) => waiter.timer === timer);
+        if (index >= 0) this.waiting.splice(index, 1);
+        reject(
+          new Error(
+            `Timed out waiting for ${description}; queued: ${this.queued
+              .map((message) => message.type)
+              .join(", ")}`,
+          ),
+        );
+      }, timeoutMs);
+      this.waiting.push({ predicate, resolve, reject, timer });
+    });
+  }
+
+  send(message: Message) {
+    this.ws.send(JSON.stringify(message));
+  }
+
+  async close() {
+    if (this.ws.readyState === WebSocket.CLOSED) return;
+    await new Promise<void>((resolve) => {
+      this.ws.once("close", () => resolve());
+      this.ws.close();
+    });
+  }
+}
+
+async function login(): Promise<TestClient> {
+  const client = new TestClient(wsUrl);
+  await client.open();
+  client.send({ type: "login", username: fixtureUsername, password });
+  const auth = await client.next((message) => message.type === "auth_ok");
+  assert.equal(auth.username, fixtureUsername);
+  await client.next((message) => message.type === "quest_state");
+  return client;
+}
+
+function eventForQuest(quest: Message) {
+  if (quest.category === "map_materials" || quest.category === "all_materials") {
+    return { eventType: "materials", mapId: quest.mapId };
+  }
+  if (quest.category === "map_monsters" || quest.category === "all_monsters") {
+    return { eventType: "monsters", mapId: quest.mapId };
+  }
+  if (quest.category === "map_explores" || quest.category === "all_explores") {
+    return { eventType: "explores", mapId: quest.mapId };
+  }
+  return { eventType: quest.category };
+}
+
+async function completeQuest(client: TestClient, quest: Message) {
+  const event = eventForQuest(quest);
+  let state: Message | undefined;
+  let remaining = quest.requirement;
+  while (remaining > 0) {
+    const amount = Math.min(100, remaining);
+    client.send({ type: "quest_event", ...event, amount });
+    const response = await client.next((message) => message.type === "quest_state");
+    state = response.state;
+    remaining -= amount;
+  }
+  return state!.quests.find((candidate: Message) => candidate.id === quest.id);
+}
+
+async function closeWebSocketServer() {
+  await new Promise<void>((resolve, reject) => {
+    websocketServer.close((error) => (error ? reject(error) : resolve()));
+  });
+}
+
+before(async () => {
+  server = createServer();
+  websocketServer = await attachWebSocketServer(server);
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", () => resolve());
+  });
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Test server did not bind");
+  wsUrl = `ws://127.0.0.1:${address.port}/api/ws`;
+});
+
+beforeEach(async () => {
+  fixtureNumber++;
+  fixtureUsername = `quest_test_${process.pid}_${fixtureNumber}`;
+  await db.insert(usersTable).values({
+    usernameLower: fixtureUsername,
+    username: fixtureUsername,
+    passwordHash: passwordHash(password),
+    gameState: gameState(),
+  });
+});
+
+afterEach(async () => {
+  await db.delete(usersTable).where(eq(usersTable.usernameLower, fixtureUsername));
+});
+
+after(async () => {
+  await closeWebSocketServer();
+  await new Promise<void>((resolve, reject) => {
+    server.close((error) => (error ? reject(error) : resolve()));
+  });
+});
+
+test("authenticated clients can progress, refresh, claim, and receive authoritative rewards", async () => {
+  const client = await login();
+  try {
+    client.send({ type: "quest_get" });
+    const initial = (await client.next((message) => message.type === "quest_state")).state;
+    const activeQuest = initial.quests.find((quest: Message) => !quest.completed);
+    assert.ok(activeQuest);
+
+    client.send({ type: "quest_refresh", questId: activeQuest.id });
+    const refreshed = (await client.next((message) => message.type === "quest_state")).state;
+    assert.equal(refreshed.points, initial.points - 1);
+    assert.equal(refreshed.quests.some((quest: Message) => quest.id === activeQuest.id), false);
+
+    const replacement = refreshed.quests.find((quest: Message) => quest.id !== activeQuest.id);
+    assert.ok(replacement);
+    const completed = await completeQuest(client, replacement);
+    assert.equal(completed.completed, true);
+    assert.equal(completed.progress, completed.requirement);
+
+    client.send({ type: "quest_claim", questId: completed.id });
+    const claimed = await client.next((message) => message.type === "quest_reward_claimed");
+    assert.equal(claimed.reward.xp > 0, true);
+    assert.equal(claimed.reward.chests.every((chest: Message) => chest.count === 1), true);
+    assert.equal(claimed.gameState.character.chestBag.at(-1).tradable, true);
+    assert.equal(claimed.state.quests.some((quest: Message) => quest.id === completed.id), false);
+    assert.equal(claimed.state.nextSlotAt > 0, true);
+  } finally {
+    await client.close();
+  }
+});
+
+test("both ruby upgrades are authenticated and atomically charged", async () => {
+  const client = await login();
+  try {
+    client.send({ type: "quest_upgrade", upgrade: "points" });
+    const pointUpgrade = await client.next((message) => message.type === "quest_reward_claimed");
+    assert.equal(pointUpgrade.reward, null);
+    assert.equal(pointUpgrade.state.pointCap, 4);
+    assert.equal(pointUpgrade.gameState.character.rubies, 940);
+
+    client.send({ type: "quest_upgrade", upgrade: "slots" });
+    const slotUpgrade = await client.next((message) => message.type === "quest_reward_claimed");
+    assert.equal(slotUpgrade.reward, null);
+    assert.equal(slotUpgrade.state.slots, 4);
+    assert.equal(slotUpgrade.gameState.character.rubies, 440);
+    assert.equal(slotUpgrade.state.quests.length, 3);
+    assert.equal(slotUpgrade.state.nextSlotAt > 0, true);
+  } finally {
+    await client.close();
+  }
+});
+
+test("unauthenticated quest mutations are rejected", async () => {
+  const client = new TestClient(wsUrl);
+  await client.open();
+  try {
+    for (const message of [
+      { type: "quest_event", eventType: "materials", amount: 1 },
+      { type: "quest_refresh", questId: "quest-id" },
+      { type: "quest_claim", questId: "quest-id" },
+      { type: "quest_upgrade", upgrade: "points" },
+    ]) {
+      client.send(message);
+      const rejected = await client.next((response) => response.type === "quest_error");
+      assert.equal(rejected.reason, "Authentication required.");
+    }
+  } finally {
+    await client.close();
+  }
+});
+
+test("concurrent duplicate upgrades charge and mutate exactly once", async () => {
+  const client = await login();
+  try {
+    client.send({ type: "quest_upgrade", upgrade: "points" });
+    client.send({ type: "quest_upgrade", upgrade: "points" });
+    const [successful, rejected] = await Promise.all([
+      client.next((message) => message.type === "quest_reward_claimed"),
+      client.next((message) => message.type === "quest_error"),
+    ]);
+    assert.equal(successful.state.pointCap, 4);
+    assert.equal(successful.gameState.character.rubies, 940);
+    assert.equal(rejected.reason, "Account state is updating. Please try again.");
+
+    const [user] = await db
+      .select({ gameState: usersTable.gameState })
+      .from(usersTable)
+      .where(eq(usersTable.usernameLower, fixtureUsername));
+    const persisted = user.gameState as ReturnType<typeof gameState>;
+    assert.equal(persisted.character.rubies, 940);
+  } finally {
+    await client.close();
+  }
+});
+
+test("protocol rejects malformed quest events and duplicate mutation", async () => {
+  const client = await login();
+  try {
+    client.send({ type: "quest_event", eventType: "materials", amount: 0 });
+    const malformed = await client.next(
+      (message) => message.type === "quest_error",
+      10_000,
+      "malformed quest-event rejection",
+    );
+    assert.equal(malformed.reason, "Invalid quest event.");
+
+    client.send({ type: "quest_get" });
+    const initial = (
+      await client.next((message) => message.type === "quest_state", 10_000, "quest state")
+    ).state;
+    const target = initial.quests.find((quest: Message) => !quest.completed);
+    assert.ok(target);
+    const completed = await completeQuest(client, target);
+    assert.equal(completed.completed, true);
+
+    const duplicateEvent = eventForQuest(target);
+    client.send({ type: "quest_event", ...duplicateEvent, amount: 1 });
+    const afterDuplicateEvent = await client.next(
+      (message) => message.type === "quest_state",
+      10_000,
+      "state after duplicate event",
+    );
+    const unchanged = afterDuplicateEvent.state.quests.find(
+      (quest: Message) => quest.id === target.id,
+    );
+    assert.equal(unchanged.progress, target.requirement);
+    assert.equal(unchanged.completed, true);
+
+    client.send({ type: "quest_claim", questId: target.id });
+    await client.next(
+      (message) => message.type === "quest_reward_claimed",
+      10_000,
+      "first claim",
+    );
+    client.send({ type: "quest_claim", questId: target.id });
+    const duplicateClaim = await client.next(
+      (message) => message.type === "quest_error",
+      10_000,
+      "duplicate claim rejection",
+    );
+    assert.equal(duplicateClaim.reason, "Quest is not complete.");
+
+    client.send({ type: "quest_refresh", questId: 42 });
+    const malformedRefresh = await client.next(
+      (message) => message.type === "quest_error",
+      10_000,
+      "malformed refresh rejection",
+    );
+    assert.equal(malformedRefresh.reason, "Invalid quest.");
+
+    client.send({ type: "quest_upgrade", upgrade: "invalid" });
+    const malformedUpgrade = await client.next(
+      (message) => message.type === "quest_error",
+      10_000,
+      "malformed upgrade rejection",
+    );
+    assert.equal(malformedUpgrade.reason, "Invalid upgrade.");
+  } finally {
+    await client.close();
+  }
+});

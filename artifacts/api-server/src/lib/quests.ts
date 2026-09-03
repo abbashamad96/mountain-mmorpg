@@ -170,6 +170,14 @@ const currencies = [
   [1, 2, 3, 4],
   [2, 4, 6, 10],
 ];
+export const QUEST_ECONOMY = {
+  categories: QUEST_CATEGORIES,
+  rarities: RARITIES,
+  requirements: req,
+  multipliers,
+  currencies,
+  chestRarities,
+} as const;
 /** Pure invariant check, kept exported for focused server tests. */
 export function assertQuestEconomyInvariants() {
   if (
@@ -510,6 +518,13 @@ function applyReward(gameState: any, reward: Quest["reward"]) {
     },
   };
 }
+
+/** Test seams for pure economy and timer regression coverage. */
+export const questTestHelpers = {
+  normalize,
+  createQuest,
+  applyReward,
+};
 export async function claimQuest(
   username: string,
   gameState: unknown,

@@ -8,6 +8,7 @@
     "build": "node ./build.mjs",
     "build:render": "pnpm --filter @workspace/mountain-game exec expo export --platform web --output-dir ../api-server/web-build && pnpm run build",
     "start": "pnpm run build && node --enable-source-maps ./dist/index.mjs",
+    "test": "node ../../node_modules/.pnpm/tsx@4.21.0/node_modules/tsx/dist/cli.mjs --test test/*.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

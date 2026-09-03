@@ -2476,7 +2476,7 @@ function handleClose(player: Player) {
   }
 }
 
-export async function attachWebSocketServer(server: Server) {
+export async function attachWebSocketServer(server: Server): Promise<WebSocketServer> {
   const wss = new WebSocketServer({ server, path: "/api/ws" });
 
   try {
@@ -2487,7 +2487,7 @@ export async function attachWebSocketServer(server: Server) {
 
   // Flush dirty player caches to DB every 10 seconds so server-side
   // gold/material changes (AH sales, buy order fills) are never lost.
-  setInterval(async () => {
+  const cacheFlushTimer = setInterval(async () => {
     for (const p of players.values()) {
       if (p.cacheDirty && p.username) {
         p.cacheDirty = false;
@@ -2498,6 +2498,7 @@ export async function attachWebSocketServer(server: Server) {
       }
     }
   }, 10_000);
+  cacheFlushTimer.unref();
 
   wss.on("connection", (ws: WebSocket, _req: IncomingMessage) => {
     counter++;
@@ -2534,4 +2535,5 @@ export async function attachWebSocketServer(server: Server) {
   });
 
   logger.info("WebSocket server attached at /api/ws");
+  return wss;
 }
