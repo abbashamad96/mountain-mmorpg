@@ -7,7 +7,7 @@ import {
   View,
   ViewStyle,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/ui/Icons";
 import Colors from "@/constants/colors";
 
 const BANNER = require("@/assets/ui/banner.png");

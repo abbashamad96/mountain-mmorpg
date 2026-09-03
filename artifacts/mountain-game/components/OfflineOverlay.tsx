@@ -1,4 +1,4 @@
-import { Feather } from "@expo/vector-icons";
+import { Feather } from "@/components/ui/Icons";
 import React from "react";
 import { ActivityIndicator, Modal, StyleSheet, Text, View } from "react-native";
 import Colors from "@/constants/colors";

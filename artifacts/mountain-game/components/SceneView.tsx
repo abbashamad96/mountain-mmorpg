@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/ui/Icons";
 import Colors from "@/constants/colors";
 import { MapId, SceneType } from "@/context/GameContext";
 

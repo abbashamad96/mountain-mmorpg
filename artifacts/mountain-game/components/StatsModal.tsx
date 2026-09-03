@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/ui/Icons";
 import Colors from "@/constants/colors";
 import { FantasyButton, OrnatePanel, RivetFrame, GemBar } from "@/components/ui";
 import { MaterialEntry, RARITY_COLORS, RARITIES, useGame, MaterialType, ItemChest } from "@/context/GameContext";

@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Feather } from "@expo/vector-icons";
+import { Feather } from "@/components/ui/Icons";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,

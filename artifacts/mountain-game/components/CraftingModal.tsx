@@ -3,7 +3,7 @@ import {
   Alert,
   Modal, Pressable, ScrollView, StyleSheet, Text, View,
 } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import { Feather } from "@/components/ui/Icons";
 import { LinearGradient } from "expo-linear-gradient";
 import Colors from "@/constants/colors";
 import { FantasyButton, OrnatePanel, GemBar } from "@/components/ui";

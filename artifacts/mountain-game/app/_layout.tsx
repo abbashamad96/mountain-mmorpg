@@ -6,7 +6,6 @@ import {
   useFonts,
 } from "@expo-google-fonts/inter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Feather as FeatherIcon, Ionicons as IoniconsIcon } from "@expo/vector-icons";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect } from "react";
@@ -18,30 +17,11 @@ import { Platform, View, useWindowDimensions } from "react-native";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { GameProvider } from "@/context/GameContext";
 import { MultiplayerProvider } from "@/context/MultiplayerContext";
+import { Feather as FeatherIcon, Ionicons as IoniconsIcon } from "@/components/ui/Icons";
 
 SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient();
-
-function getWebIconFontFamily(source: string | number) {
-  return typeof source === "string"
-    ? source.replace(/\.(?:ttf|otf)(?:\?.*)?$/i, "")
-    : null;
-}
-
-const featherFontSource = FeatherIcon.font[FeatherIcon.getFontFamily()];
-const ioniconsFontSource = IoniconsIcon.font[IoniconsIcon.getFontFamily()];
-const webIconFontAliases =
-  Platform.OS === "web"
-    ? {
-        ...(getWebIconFontFamily(featherFontSource)
-          ? { [getWebIconFontFamily(featherFontSource)!]: featherFontSource }
-          : {}),
-        ...(getWebIconFontFamily(ioniconsFontSource)
-          ? { [getWebIconFontFamily(ioniconsFontSource)!]: ioniconsFontSource }
-          : {}),
-      }
-    : {};
 
 function WebWidthCap({ children }: { children: React.ReactNode }) {
   const { width } = useWindowDimensions();
@@ -78,7 +58,6 @@ export default function RootLayout() {
     Inter_700Bold,
     ...FeatherIcon.font,
     ...IoniconsIcon.font,
-    ...webIconFontAliases,
   });
 
   useEffect(() => {

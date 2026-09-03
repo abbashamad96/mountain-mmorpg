@@ -8,7 +8,7 @@ import Animated, {
   withTiming,
   withSequence,
 } from "react-native-reanimated";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/ui/Icons";
 import Colors from "@/constants/colors";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
