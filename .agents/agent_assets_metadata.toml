@@ -1685,27 +1685,46 @@ id = "4CBJFvXwsNFJDl_BWSZBr"
 uri = "file://artifacts/mountain-game/assets/splash/Potion_Energy_Uncommon.png"
 type = "image"
 title = "Energy Stone — Uncommon"
+logical_id = "96e234a9-1dd0-4502-b4e5-08d92372b36f"
 
 [[outputs]]
 id = "SdkDZFV6B96RsntoYir-r"
 uri = "file://artifacts/mountain-game/assets/splash/Potion_Energy_Rare.png"
 type = "image"
 title = "Energy Stone — Rare"
+logical_id = "0db71a5f-74a9-4698-8e8f-1df961ad0918"
 
 [[outputs]]
 id = "uRNptK8wJDtSjH4a_EMXZ"
 uri = "file://artifacts/mountain-game/assets/splash/Potion_Energy_Epic.png"
 type = "image"
 title = "Energy Stone — Epic"
+logical_id = "f15d0653-f216-4ef2-b5e6-a5b82a9397dd"
 
 [[outputs]]
 id = "ksqm9-Qco-QfHWIg9FS7y"
 uri = "file://artifacts/mountain-game/assets/splash/Potion_Energy_Elite.png"
 type = "image"
 title = "Energy Stone — Elite"
+logical_id = "0f2b83cb-55f3-448f-81e9-9fe2f574b4aa"
 
 [[outputs]]
 id = "k7TjYKFy4yxahhmIrKtoJ"
 uri = "file://scripts/exports/Mountain_of_Supremacy_Drop_Chances.xlsx"
 type = "table"
 title = "Mountain of Supremacy — Drop Chances & Encounter Data"
+logical_id = "7d702091-fb10-4195-a86c-74058aa329d0"
+
+[[outputs]]
+id = "ejn29IXYOigMAFrtVdXZ9"
+uri = "file://exports/mountain_of_supremacy_quest_requirements_rewards.xlsx"
+type = "table"
+title = "Mountain of Supremacy Quest Requirements and Rewards"
+description = "Excel reference covering all 8 quest rarities, 4 tiers, 10 requirement categories, XP multipliers, currencies, and chest rewards."
+logical_id = "43c9d058-4ff6-4ac5-a59a-afc760d6d3b4"
+content_hash = "sha256:3aef6cbbcc1166cc754d3ad170d543c48bd5549697e4cb4c89e6e132e736c5b6"
+size = 108855
+mtime_ms = 1788536070463
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:a83e45be-8645-469e-8464-5b6e92640d08/43c9d058-4ff6-4ac5-a59a-afc760d6d3b4/1c5abf35-6741-40ad-8dfc-128ad2d3a8d6"
+storage_version_token = "1788536078480312"
+content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
