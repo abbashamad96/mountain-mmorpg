@@ -284,6 +284,7 @@ interface MultiplayerContextType {
   refreshQuests: () => void;
   recordQuestEvent: (eventType: QuestEventType, amount: number, mapId?: string) => void;
   refreshQuest: (questId: string) => void;
+  addQuest: () => void;
   claimQuest: (questId: string) => void;
   upgradeQuest: (upgrade: QuestUpgrade) => void;
 }
@@ -475,7 +476,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     "chat", "dm", "get_player_profile", "trade_request", "trade_respond",
     "trade_update_offer", "trade_confirm", "trade_cancel", "trade_list", "trade_get_history",
     "friend_request", "friend_respond", "friend_remove", "friend_list",
-    "save_state", "login_reward_claim", "quest_get", "quest_event", "quest_refresh", "quest_claim", "quest_upgrade",
+    "save_state", "login_reward_claim", "quest_get", "quest_event", "quest_refresh", "quest_add", "quest_claim", "quest_upgrade",
   ]);
 
   const sendWs = useCallback((data: object) => {
@@ -1599,6 +1600,9 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   const refreshQuest = useCallback((questId: string) => {
     setQuestLoading(true); setQuestError(null); sendWs({ type: "quest_refresh", questId });
   }, [sendWs]);
+  const addQuest = useCallback(() => {
+    setQuestLoading(true); setQuestError(null); sendWs({ type: "quest_add" });
+  }, [sendWs]);
   const claimQuest = useCallback((questId: string) => {
     setQuestLoading(true); setQuestError(null); sendWs({ type: "quest_claim", questId });
   }, [sendWs]);
@@ -1640,7 +1644,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
       friendError, clearFriendError,
       sendFriendRequest, respondFriendRequest, removeFriend, refreshFriends,
        questState, questLoading, questError, questClaimed, clearQuestClaimed, clearQuestError,
-       refreshQuests, recordQuestEvent, refreshQuest, claimQuest, upgradeQuest,
+        refreshQuests, recordQuestEvent, refreshQuest, addQuest, claimQuest, upgradeQuest,
     }}>
       {children}
     </MultiplayerContext.Provider>

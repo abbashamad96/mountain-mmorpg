@@ -282,7 +282,7 @@ function normalize(row: any, now: number, xpToNext = 987): QuestState {
     quests: Array.isArray(row?.quests) ? row.quests : [],
     points: Math.max(0, Number(row?.points ?? 3)),
     pointCap: Math.min(99, Math.max(3, Number(row?.pointCap ?? 3))),
-    slots: Math.min(6, Math.max(3, Number(row?.slots ?? 3))),
+    slots: Math.min(7, Math.max(3, Number(row?.slots ?? 3))),
     nextPointAt: Number(row?.nextPointAt ?? 0),
     nextSlotAt: Number(row?.nextSlotAt ?? 0),
   };
@@ -443,8 +443,8 @@ export async function refreshQuest(
     i = s.quests.findIndex((q) => q.id === id);
   if (i < 0 || s.quests[i].completed)
     throw new Error("Only active quests can be refreshed.");
-  const refreshCost = 2;
-  if (s.points < refreshCost) throw new Error("You need 2 quest points to refresh a quest.");
+  const refreshCost = 1;
+  if (s.points < refreshCost) throw new Error("You need 1 quest point to refresh a quest.");
   const wasFull = s.points === s.pointCap;
   s.points -= refreshCost;
   if (wasFull) s.nextPointAt = Date.now() + POINT_MS;
@@ -454,6 +454,46 @@ export async function refreshQuest(
   );
   await save(username, s);
   return s;
+}
+
+export async function addQuestToEmptySlot(
+  username: string,
+  gameState: unknown,
+) {
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .select()
+      .from(questStateTable)
+      .where(eq(questStateTable.usernameLower, username));
+    const now = Date.now();
+    const xpToNext = Number(
+      (gameState as { character?: { xpToNext?: number } } | undefined)?.character
+        ?.xpToNext ?? 987,
+    );
+    const s = hydrate(normalize(rows[0], now, xpToNext), gameState, now);
+    if (s.quests.length >= s.slots)
+      throw new Error("There are no empty quest slots.");
+    if (s.points < 2)
+      throw new Error("You need 2 quest points to add a quest.");
+
+    s.points -= 2;
+    s.quests.push(createQuest(now, xpToNext));
+    if (s.quests.length >= s.slots) s.nextSlotAt = 0;
+
+    await tx
+      .update(questStateTable)
+      .set({
+        quests: s.quests,
+        points: s.points,
+        pointCap: s.pointCap,
+        slots: s.slots,
+        nextPointAt: s.nextPointAt,
+        nextSlotAt: s.nextSlotAt,
+        updatedAt: now,
+      })
+      .where(eq(questStateTable.usernameLower, username));
+    return s;
+  });
 }
 function calcXpToNext(level: number) {
   return 987 + level * 223;
@@ -600,7 +640,7 @@ export async function upgradeQuest(
       if (s.points < s.pointCap && !s.nextPointAt)
         s.nextPointAt = Date.now() + POINT_MS;
     } else {
-      if (s.slots >= 6) throw new Error("Quest slots are already maximum.");
+      if (s.slots >= 7) throw new Error("Quest slots are already maximum.");
       s.slots++;
       s.nextSlotAt = nextBoundary(Date.now());
     }

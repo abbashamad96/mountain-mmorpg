@@ -5,6 +5,7 @@ import { GemBar, OrnatePanel, FantasyButton } from "@/components/ui";
 import { Quest, QuestReward, QuestState } from "@/context/MultiplayerContext";
 import { RARITY_COLORS, RarityName } from "@/context/GameContext";
 import { ChestImage } from "@/components/ChestImage";
+import { RubyShardSplash } from "@/components/RubyShardSplash";
 
 interface Props {
   visible: boolean;
@@ -15,6 +16,7 @@ interface Props {
   onClose: () => void;
   onRefresh: () => void;
   onRefreshQuest: (id: string) => void;
+  onAddQuest: () => void;
   onClaim: (id: string) => void;
   onClearError: () => void;
   onClearClaimed: () => void;
@@ -135,7 +137,7 @@ export function QuestModal(props: Props) {
                   key={quest.id}
                   quest={quest}
                   action="REFRESH"
-                  canRefresh={(state?.points ?? 0) >= 2}
+                   canRefresh={(state?.points ?? 0) >= 1}
                   onAction={() => setConfirmRefresh(quest.id)}
                 />
               ))}
@@ -147,6 +149,21 @@ export function QuestModal(props: Props) {
                   <Text style={styles.emptyTimer}>
                     {formatCountdown(state?.nextSlotAt ?? null, now)}
                   </Text>
+                   {index === 0 && (
+                     <Pressable
+                       testID="quest-add-button"
+                       style={[
+                         styles.cardButton,
+                         styles.emptyButton,
+                         { backgroundColor: Colors.game.gold },
+                         (state?.points ?? 0) < 2 && styles.cardButtonDisabled,
+                       ]}
+                       onPress={props.onAddQuest}
+                       disabled={(state?.points ?? 0) < 2}
+                     >
+                       <Text style={styles.cardButtonText}>ADD QUEST · 2 POINTS</Text>
+                     </Pressable>
+                   )}
                 </View>
               ))}
               {completed.length > 0 && <Text style={styles.section}>COMPLETED</Text>}
@@ -180,7 +197,7 @@ export function QuestModal(props: Props) {
       <Confirm
         visible={!!confirmRefresh}
         title="REFRESH QUEST?"
-        copy="This spends 2 quest points and instantly replaces this quest. Rewards cannot be changed after collection."
+        copy="This spends 1 quest point and instantly replaces this quest. Rewards cannot be changed after collection."
         confirm="REFRESH"
         testID="quest-refresh-confirm-button"
         onCancel={() => setConfirmRefresh(null)}
@@ -206,6 +223,7 @@ export function QuestModal(props: Props) {
           >
             <Text style={styles.eyebrow}>REWARD COLLECTED</Text>
             <Text style={styles.title}>QUEST COMPLETE</Text>
+            {props.claimed?.rubyShards ? <RubyShardSplash style={styles.rubyShardSplash} /> : null}
             <Text style={styles.reward}>{rewardText(props.claimed ?? undefined)}</Text>
             <RewardGrid reward={props.claimed ?? undefined} />
             <Text style={styles.notice}>
@@ -268,7 +286,7 @@ function QuestCard({
         disabled={!canRefresh}
       >
          <Text style={styles.cardButtonText}>
-           {action === "REFRESH" ? "REFRESH · 2 POINTS" : action}
+           {action === "REFRESH" ? "REFRESH · 1 POINT" : action}
          </Text>
       </Pressable>
     </View>
@@ -395,6 +413,7 @@ const styles = StyleSheet.create({
   rarityBadgeText: { fontFamily: "Inter_700Bold", fontSize: 9 },
   rewardLine: { color: Colors.game.textDim, fontFamily: "Inter_400Regular", fontSize: 10 },
   cardButton: { alignSelf: "flex-end", paddingHorizontal: 12, paddingVertical: 7, borderRadius: 7 },
+  emptyButton: { marginTop: 8 },
   cardButtonDisabled: { opacity: 0.38 },
   cardButtonText: { color: Colors.game.background, fontFamily: "Inter_700Bold", fontSize: 9, letterSpacing: 1 },
   empty: { borderWidth: 1, borderStyle: "dashed", borderColor: Colors.game.border, borderRadius: 10, padding: 14, alignItems: "center" },
@@ -404,6 +423,7 @@ const styles = StyleSheet.create({
   errorText: { color: Colors.game.red, fontFamily: "Inter_600SemiBold", fontSize: 11 },
   loading: { textAlign: "center", color: Colors.game.textMuted, fontFamily: "Inter_700Bold", fontSize: 9, letterSpacing: 1 },
   reward: { color: Colors.game.goldLight, fontFamily: "Inter_700Bold", fontSize: 14, textAlign: "center" },
+  rubyShardSplash: { width: 118, height: 104, alignSelf: "center", marginVertical: -4 },
   rewardGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8 },
   rewardTile: { width: 92, minHeight: 96, alignItems: "center", justifyContent: "center", padding: 6, borderRadius: 8, borderWidth: 1, borderColor: `${Colors.game.gold}55`, backgroundColor: "rgba(201,168,76,0.09)" },
   rewardIcon: { color: Colors.grad.ruby[1], fontSize: 30, height: 54, lineHeight: 50, textAlign: "center" },

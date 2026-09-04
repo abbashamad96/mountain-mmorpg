@@ -14,6 +14,7 @@ import {
   LoginRewardKind,
 } from "@/context/MultiplayerContext";
 import { formatChestName, ITEM_RARITY_COLORS } from "@/lib/items";
+import { RubyShardSplash } from "@/components/RubyShardSplash";
 
 interface LoginRewardSummaryModalProps {
   claim: LoginRewardClaim | null;
@@ -53,6 +54,7 @@ export function LoginRewardSummaryModal({
           >
             <Text style={styles.eyebrow}>REWARD CLAIMED</Text>
             <Text style={styles.title}>{rewardTitle(claim.kind)}</Text>
+            {claim.rubyShards > 0 ? <RubyShardSplash style={styles.rubyShardSplash} /> : null}
             <Text style={styles.subtitle}>The following rewards were added to your inventory.</Text>
 
             <View style={styles.summaryList}>
@@ -162,6 +164,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     lineHeight: 17,
   },
+  rubyShardSplash: { width: 118, height: 104, alignSelf: "center", marginVertical: -4 },
   summaryList: { gap: 8, marginTop: 4 },
   summaryRow: {
     flexDirection: "row",

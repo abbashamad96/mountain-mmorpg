@@ -1091,6 +1091,7 @@ export default function GameScreen() {
     clearQuestError,
     refreshQuests,
     refreshQuest,
+    addQuest,
     claimQuest,
     upgradeQuest,
     recordQuestEvent,
@@ -1201,6 +1202,7 @@ export default function GameScreen() {
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
 
   const char = gameState.character;
+  const questMapId = char.inDungeon ? char.lastMapBeforeEntry : gameState.currentMap;
 
   // ── Track first successful connection so overlay doesn't flash on boot ──
   useEffect(() => {
@@ -1478,7 +1480,7 @@ export default function GameScreen() {
       const duration = Math.max(600, Math.floor(baseDuration / getActiveBuffMultiplier("Exploration")));
       setCooldownDuration(duration);
       setIsInteracting(true);
-      recordQuestEvent("explores", 1, gameState.currentMap);
+      recordQuestEvent("explores", 1, questMapId);
 
       // HP regen fires on every explore event
       const dungeonRegenAndLevel = () => {
@@ -1580,7 +1582,7 @@ export default function GameScreen() {
     const roll = rollEvent(char, gameState.currentMap);
     setScene(roll.sceneType);
     incrementEvents();
-    recordQuestEvent("explores", 1, gameState.currentMap);
+    recordQuestEvent("explores", 1, questMapId);
 
     artTriggerRef.current += 1;
     if (artTriggerRef.current >= artThresholdRef.current) {
@@ -1679,7 +1681,7 @@ export default function GameScreen() {
       setShowGather(false);
       if (gathered.length > 0) {
         addMaterials(gathered);
-        recordQuestEvent("materials", gathered.length, gameState.currentMap);
+        recordQuestEvent("materials", gathered.length, questMapId);
         const mat = gathered[0];
         const totalXp = gatherXpRef.current;
         const xpBonus = gatherXpBonusRef.current;
@@ -1697,7 +1699,7 @@ export default function GameScreen() {
       if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
       cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
     },
-    [addMaterials, addLogEntry, recordQuestEvent, gameState.currentMap],
+    [addMaterials, addLogEntry, recordQuestEvent, questMapId],
   );
 
   const handleDungeonGatherComplete = useCallback(
@@ -1708,7 +1710,7 @@ export default function GameScreen() {
         for (const mat of gathered) {
           addDungeonMaterial(mat, 1);
         }
-        recordQuestEvent("materials", gathered.length, gameState.currentMap);
+        recordQuestEvent("materials", gathered.length, questMapId);
         const mat = gathered[0];
         const totalXp = gatherXpRef.current;
         addLogEntry({
@@ -1733,7 +1735,7 @@ export default function GameScreen() {
       if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
       cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
     },
-    [addDungeonMaterial, addLogEntry, incrementDungeonExplore, recordQuestEvent, gameState.currentMap],
+    [addDungeonMaterial, addLogEntry, incrementDungeonExplore, recordQuestEvent, questMapId],
   );
 
   const handleBattleComplete = useCallback(
@@ -1755,7 +1757,7 @@ export default function GameScreen() {
           // React's functional-update batching, so they preserve dungeonCurrentHp.
           const { leveledUp: dungeonLeveledUp, newLevel: dungeonNewLevel } = setDungeonHpAndRegen(remainingHp);
           recordNpcVictory(npc, Math.max(char.dungeonLevel ?? 0, dungeonNewLevel));
-          recordQuestEvent("monsters", 1, gameState.currentMap);
+          recordQuestEvent("monsters", 1, questMapId);
           const goldMult = getActiveBuffMultiplier("Gold");
           const rawGold = npc.goldReward;
           const boostedGold = goldMult > 1 ? Math.floor(rawGold * goldMult) : rawGold;
@@ -1817,7 +1819,7 @@ export default function GameScreen() {
       if (npc) {
         if (victory) {
           recordNpcVictory(npc);
-          recordQuestEvent("monsters", 1, gameState.currentMap);
+          recordQuestEvent("monsters", 1, questMapId);
         }
         let drops: BattleDrop[] = [];
         let droppedMat: Material | null = null;
@@ -1912,7 +1914,7 @@ export default function GameScreen() {
         cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
       }
     },
-    [applyGoldXp, addLogEntry, char, handleDungeonExit, incrementEnemiesDefeated, recordNpcVictory, recordQuestEvent, gameState.currentMap, setDungeonHpAndRegen, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonChest, addDungeonPotion, rollDungeonNpcDrop, pushToast, getActiveBuffMultiplier],
+    [applyGoldXp, addLogEntry, char, handleDungeonExit, incrementEnemiesDefeated, recordNpcVictory, recordQuestEvent, questMapId, setDungeonHpAndRegen, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonChest, addDungeonPotion, rollDungeonNpcDrop, pushToast, getActiveBuffMultiplier],
   );
 
   const handleCollectBattleDrops = useCallback(
@@ -2412,6 +2414,7 @@ export default function GameScreen() {
         onClose={() => setShowQuests(false)}
         onRefresh={refreshQuests}
         onRefreshQuest={refreshQuest}
+        onAddQuest={addQuest}
         onClaim={claimQuest}
         onClearError={clearQuestError}
         onClearClaimed={clearQuestClaimed}
@@ -2801,7 +2804,9 @@ export default function GameScreen() {
             gatherXpRef.current += xp;
           }
         }}
-        onSweep={() => useSweepCharge()}
+        onSweep={() => {
+          if (useSweepCharge()) recordQuestEvent("energy_spent", 1, questMapId);
+        }}
       />
       <BattleModal
         visible={showBattle}

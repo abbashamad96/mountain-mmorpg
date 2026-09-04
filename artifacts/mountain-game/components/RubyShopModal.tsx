@@ -260,19 +260,19 @@ export function RubyShopModal({
                       testID="ruby-shop-slots-upgrade-button"
                       style={[
                         styles.questUpgradeCard,
-                        ((questState?.slots ?? 3) >= 6 || rubies < 500) && styles.questUpgradeDisabled,
+                         ((questState?.slots ?? 3) >= 7 || rubies < 500) && styles.questUpgradeDisabled,
                       ]}
                       onPress={() =>
-                        (questState?.slots ?? 3) < 6 && rubies >= 500 && setConfirmUpgrade("slots")
+                         (questState?.slots ?? 3) < 7 && rubies >= 500 && setConfirmUpgrade("slots")
                       }
-                      disabled={(questState?.slots ?? 3) >= 6 || rubies < 500}
+                       disabled={(questState?.slots ?? 3) >= 7 || rubies < 500}
                     >
                       <Text style={styles.questUpgradeName}>QUEST SLOTS</Text>
                       <Text style={styles.questUpgradeCopy}>
-                        {questState?.slots ?? "—"} / 6 unlocked
+                         {questState?.slots ?? "—"} / 7 unlocked
                       </Text>
                       <Text style={styles.questUpgradeCost}>
-                        {(questState?.slots ?? 3) >= 6 ? "MAXIMUM REACHED" : "◆ 500 RUBIES"}
+                         {(questState?.slots ?? 3) >= 7 ? "MAXIMUM REACHED" : "◆ 500 RUBIES"}
                       </Text>
                     </Pressable>
                   </View>

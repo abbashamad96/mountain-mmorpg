@@ -16,7 +16,7 @@ import {
 } from "@workspace/db";
 import { logger } from "./logger";
 import { sendVerificationEmail } from "./email";
-import { claimQuest, getQuestState, recordQuestEvent, refreshQuest, upgradeQuest } from "./quests";
+import { addQuestToEmptySlot, claimQuest, getQuestState, recordQuestEvent, refreshQuest, upgradeQuest } from "./quests";
 
 // ─── Server-side types ────────────────────────────────────────────────────────
 
@@ -1637,7 +1637,7 @@ async function handleMessage(player: Player, raw: string) {
       logger.error({ err, username: player.username }, "Failed to load quest state");
       send(player.ws, { type: "quest_error", reason: "Unable to load quests." });
     }
-  } else if (msg.type === "quest_event" || msg.type === "quest_refresh" || msg.type === "quest_claim" || msg.type === "quest_upgrade") {
+  } else if (msg.type === "quest_event" || msg.type === "quest_refresh" || msg.type === "quest_add" || msg.type === "quest_claim" || msg.type === "quest_upgrade") {
     if (!player.username) {
       send(player.ws, { type: "quest_error", reason: "Authentication required." });
       return;
@@ -1650,6 +1650,9 @@ async function handleMessage(player: Player, raw: string) {
           send(player.ws, { type: "quest_state", state });
         } else if (msg.type === "quest_refresh") {
           const state = await refreshQuest(usernameLower, player.cachedGameState, msg.questId);
+          send(player.ws, { type: "quest_state", state });
+        } else if (msg.type === "quest_add") {
+          const state = await addQuestToEmptySlot(usernameLower, player.cachedGameState);
           send(player.ws, { type: "quest_state", state });
         } else if (msg.type === "quest_claim") {
           const result = await claimQuest(usernameLower, player.cachedGameState, msg.questId);

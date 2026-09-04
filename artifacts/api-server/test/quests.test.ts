@@ -171,6 +171,21 @@ test("quest economy contains every 8×4×10 requirement entry", () => {
   }
 });
 
+test("quest slot capacity is capped at seven", () => {
+  const state = questTestHelpers.normalize(
+    {
+      quests: [],
+      points: 3,
+      pointCap: 3,
+      slots: 99,
+      nextPointAt: 0,
+      nextSlotAt: 0,
+    },
+    Date.now(),
+  );
+  assert.equal(state.slots, 7);
+});
+
 test("every rarity, tier, and category produces the documented reward shape", () => {
   let generated = 0;
   for (let rarityIndex = 0; rarityIndex < 8; rarityIndex++) {

@@ -226,7 +226,7 @@ test("authenticated clients can progress, refresh, claim, and receive authoritat
 
     client.send({ type: "quest_refresh", questId: activeQuest.id });
     const refreshed = (await client.next((message) => message.type === "quest_state")).state;
-     assert.equal(refreshed.points, initial.points - 2);
+     assert.equal(refreshed.points, initial.points - 1);
     assert.equal(refreshed.quests.some((quest: Message) => quest.id === activeQuest.id), false);
 
     const replacement = refreshed.quests.find((quest: Message) => quest.id !== activeQuest.id);
@@ -242,6 +242,12 @@ test("authenticated clients can progress, refresh, claim, and receive authoritat
     assert.equal(claimed.gameState.character.chestBag.at(-1).tradable, true);
     assert.equal(claimed.state.quests.some((quest: Message) => quest.id === completed.id), false);
     assert.equal(claimed.state.nextSlotAt > 0, true);
+
+     client.send({ type: "quest_add" });
+     const filled = (await client.next((message) => message.type === "quest_state")).state;
+     assert.equal(filled.points, claimed.state.points - 2);
+     assert.equal(filled.quests.length, claimed.state.slots);
+     assert.equal(filled.nextSlotAt, 0);
   } finally {
     await client.close();
   }
@@ -275,6 +281,7 @@ test("unauthenticated quest mutations are rejected", async () => {
     for (const message of [
       { type: "quest_event", eventType: "materials", amount: 1 },
       { type: "quest_refresh", questId: "quest-id" },
+      { type: "quest_add" },
       { type: "quest_claim", questId: "quest-id" },
       { type: "quest_upgrade", upgrade: "points" },
     ]) {
