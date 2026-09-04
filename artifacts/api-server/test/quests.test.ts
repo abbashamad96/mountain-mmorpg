@@ -108,7 +108,7 @@ const expectedChestRarities = [
   "Epic", "Epic", "Epic", "Epic",
   "Elite", "Elite", "Elite", "Elite",
   "Legendary", "Legendary", "Legendary", "Legendary",
-  "Cosmic", "Cosmic", "Cosmic", "Cosmic",
+  "Superior", "Superior", "Superior", "Superior",
   "Cosmic", "Cosmic", "Cosmic", "Cosmic",
   "Cosmic", "Cosmic", "Cosmic", "Cosmic",
   "Cosmic", "Cosmic", "Cosmic", "Cosmic",
