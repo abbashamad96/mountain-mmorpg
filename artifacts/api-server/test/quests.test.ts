@@ -184,6 +184,32 @@ test("quest slot capacity is capped at seven", () => {
     Date.now(),
   );
   assert.equal(state.slots, 7);
+  assert.equal(
+    questTestHelpers.normalize(
+      {
+        quests: [],
+        points: 3,
+        pointCap: 3,
+        slots: 3,
+        nextPointAt: 0,
+        nextSlotAt: 0,
+      },
+      Date.now(),
+    ).slots,
+    4,
+  );
+});
+
+test("dungeon quest events ignore the quest's specific map", () => {
+  const mapQuest = quest({ category: "map_materials", mapId: "m7" });
+  assert.equal(
+    questTestHelpers.matchesEvent(mapQuest, ["map_materials"], "m1"),
+    false,
+  );
+  assert.equal(
+    questTestHelpers.matchesEvent(mapQuest, ["map_materials"], "dungeon"),
+    true,
+  );
 });
 
 test("every rarity, tier, and category produces the documented reward shape", () => {
@@ -252,6 +278,11 @@ test("fake clock catches up quest points sequentially and caps them", () => {
       nextSlotAt: 0,
     };
     assert.equal(questTestHelpers.normalize(initial, Date.now()).points, 0);
+    const repaired = questTestHelpers.normalize(
+      { ...initial, points: 1, nextPointAt: 0 },
+      Date.now(),
+    );
+    assert.equal(repaired.nextPointAt, start + POINT_MS);
     mock.timers.setTime(start + POINT_MS * 2);
     const caughtUp = questTestHelpers.normalize(initial, Date.now());
     assert.equal(caughtUp.points, 2);
@@ -343,7 +374,7 @@ test("newly purchased slots wait for the boundary, while completed slots do not 
       quests: active.slice(0, 2),
       points: 3,
       pointCap: 3,
-      slots: 3,
+        slots: 4,
       nextPointAt: 0,
       nextSlotAt: boundary,
     },
@@ -351,7 +382,7 @@ test("newly purchased slots wait for the boundary, while completed slots do not 
     2_000,
   );
   assert.equal(claimedSlot.quests.length, 3);
-  assert.equal(claimedSlot.nextSlotAt, 0);
+    assert.equal(claimedSlot.nextSlotAt, boundary + HOUR_MS);
 });
 
 test("quest rewards level up, grant currencies, and create tradable unopened chests", () => {

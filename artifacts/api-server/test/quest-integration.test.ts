@@ -265,9 +265,9 @@ test("both ruby upgrades are authenticated and atomically charged", async () => 
     client.send({ type: "quest_upgrade", upgrade: "slots" });
     const slotUpgrade = await client.next((message) => message.type === "quest_reward_claimed");
     assert.equal(slotUpgrade.reward, null);
-    assert.equal(slotUpgrade.state.slots, 4);
+     assert.equal(slotUpgrade.state.slots, 5);
     assert.equal(slotUpgrade.gameState.character.rubies, 440);
-    assert.equal(slotUpgrade.state.quests.length, 3);
+     assert.equal(slotUpgrade.state.quests.length, 4);
     assert.equal(slotUpgrade.state.nextSlotAt > 0, true);
   } finally {
     await client.close();

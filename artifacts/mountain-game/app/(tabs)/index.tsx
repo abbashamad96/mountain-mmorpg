@@ -1202,7 +1202,7 @@ export default function GameScreen() {
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
 
   const char = gameState.character;
-  const questMapId = char.inDungeon ? char.lastMapBeforeEntry : gameState.currentMap;
+  const questMapId = char.inDungeon ? "dungeon" : gameState.currentMap;
 
   // ── Track first successful connection so overlay doesn't flash on boot ──
   useEffect(() => {

@@ -34,6 +34,7 @@ const SLOT_ORDER: { type: ToolType; material: string; icon: string }[] = [
 export function ToolsTab({ onListOnAh }: ToolsTabProps) {
   const { gameState, equipGatheringTool, unequipGatheringTool } = useGame();
   const char = gameState.character;
+  const inDungeon = char.inDungeon;
   const playerLevel = char.level;
   const equippedTools = char.equippedTools ?? {};
   const toolBag = char.toolBag ?? [];
@@ -82,10 +83,13 @@ export function ToolsTab({ onListOnAh }: ToolsTabProps) {
                   )}
                   <View style={styles.slotBtnRow}>
                     <Pressable
-                      style={styles.unequipBtn}
+                      style={[styles.unequipBtn, inDungeon && styles.actionDisabled]}
                       onPress={() => unequipGatheringTool(type)}
+                      disabled={inDungeon}
                     >
-                      <Text style={styles.unequipTxt}>REMOVE</Text>
+                      <Text style={styles.unequipTxt}>
+                        {inDungeon ? "DUNGEON LOCK" : "REMOVE"}
+                      </Text>
                     </Pressable>
                     {equipped.tradable && onListOnAh && (
                       <Pressable
@@ -168,12 +172,16 @@ export function ToolsTab({ onListOnAh }: ToolsTabProps) {
                         const meets = playerLevel >= req;
                         return (
                           <Pressable
-                            style={[styles.equipBtn, meets ? { borderColor: rc } : styles.equipBtnLocked]}
-                            onPress={meets ? () => { equipGatheringTool(tool); setSelectedBagId(null); } : undefined}
-                            disabled={!meets}
+                            style={[
+                              styles.equipBtn,
+                              meets ? { borderColor: rc } : styles.equipBtnLocked,
+                              inDungeon && styles.actionDisabled,
+                            ]}
+                            onPress={meets && !inDungeon ? () => { equipGatheringTool(tool); setSelectedBagId(null); } : undefined}
+                            disabled={!meets || inDungeon}
                           >
-                            <Text style={[styles.equipBtnTxt, { color: meets ? rc : Colors.game.textMuted }]}>
-                              {meets ? "EQUIP" : `LV ${req} REQ`}
+                            <Text style={[styles.equipBtnTxt, { color: meets && !inDungeon ? rc : Colors.game.textMuted }]}>
+                              {inDungeon ? "DUNGEON LOCK" : meets ? "EQUIP" : `LV ${req} REQ`}
                             </Text>
                           </Pressable>
                         );
@@ -277,6 +285,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     alignItems: "center",
   },
+  actionDisabled: { opacity: 0.45 },
   unequipTxt: {
     fontSize: 9,
     fontFamily: "Inter_700Bold",

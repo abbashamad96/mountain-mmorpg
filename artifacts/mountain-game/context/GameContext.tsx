@@ -1136,6 +1136,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   const equipGatheringTool = useCallback((tool: GatheringTool) => {
     setGameState((prev) => {
+      if (prev.character.inDungeon) return prev;
       const oldEquipped = prev.character.equippedTools[tool.type];
       const newEquipped = { ...prev.character.equippedTools, [tool.type]: tool };
       let newBag = prev.character.toolBag.filter((t) => t.id !== tool.id);
@@ -1432,6 +1433,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   const unequipGatheringTool = useCallback((type: ToolType) => {
     setGameState((prev) => {
+      if (prev.character.inDungeon) return prev;
       const tool = prev.character.equippedTools[type];
       if (!tool) return prev;
       const newEquipped = { ...prev.character.equippedTools };

@@ -38,6 +38,7 @@ const RARITY_WEIGHTS = [36, 22, 18, 12, 8, 3.12, 0.8, 0.08];
 const TIER_WEIGHTS = [60, 25, 10, 5];
 const POINT_MS = 3 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
+const DUNGEON_MAP_CONTEXT = "dungeon";
 const MAPS = {
   m1: { name: "Verdant Summit", materials: true, monsters: true },
   m2: { name: "Iron Peak", materials: true, monsters: true },
@@ -282,10 +283,12 @@ function normalize(row: any, now: number, xpToNext = 987): QuestState {
     quests: Array.isArray(row?.quests) ? row.quests : [],
     points: Math.max(0, Number(row?.points ?? 3)),
     pointCap: Math.min(99, Math.max(3, Number(row?.pointCap ?? 3))),
-    slots: Math.min(7, Math.max(3, Number(row?.slots ?? 3))),
+    slots: Math.min(7, Math.max(4, Number(row?.slots ?? 4))),
     nextPointAt: Number(row?.nextPointAt ?? 0),
     nextSlotAt: Number(row?.nextSlotAt ?? 0),
   };
+  if (state.points < state.pointCap && state.nextPointAt <= 0)
+    state.nextPointAt = now + POINT_MS;
   if (state.points < state.pointCap && state.nextPointAt > 0)
     while (state.points < state.pointCap && now >= state.nextPointAt) {
       state.points++;
@@ -348,6 +351,16 @@ function createQuest(now: number, xpToNext = 987): Quest {
     },
   };
 }
+function matchesQuestEvent(
+  quest: Pick<Quest, "category" | "mapId">,
+  categories: readonly QuestCategory[],
+  mapId: unknown,
+) {
+  return (
+    categories.includes(quest.category) &&
+    (!quest.mapId || mapId === DUNGEON_MAP_CONTEXT || quest.mapId === mapId)
+  );
+}
 /** Only a brand-new account receives its starting slots immediately. Empty
  * upgraded slots are intentionally governed by the universal hourly timer. */
 function hydrate(state: QuestState, gameState: any, now: number) {
@@ -407,7 +420,12 @@ export async function recordQuestEvent(
     Number(amount) > MAX_EVENT_AMOUNT
   )
     throw new Error("Invalid quest event.");
-  if (mapId !== undefined && (!(typeof mapId === "string") || !(mapId in MAPS)))
+  const isDungeonEvent = mapId === DUNGEON_MAP_CONTEXT;
+  if (
+    !isDungeonEvent &&
+    mapId !== undefined &&
+    (!(typeof mapId === "string") || !(mapId in MAPS))
+  )
     throw new Error("Invalid map.");
   const s = await load(username, gameState),
     a = Number(amount),
@@ -424,8 +442,7 @@ export async function recordQuestEvent(
   for (const q of s.quests)
     if (
       !q.completed &&
-      category[type]?.includes(q.category) &&
-      (!q.mapId || q.mapId === mapId)
+      matchesQuestEvent(q, category[type] ?? [], isDungeonEvent ? DUNGEON_MAP_CONTEXT : mapId)
     ) {
       q.progress = Math.min(q.requirement, q.progress + a);
       q.completed = q.progress >= q.requirement;
@@ -476,7 +493,9 @@ export async function addQuestToEmptySlot(
     if (s.points < 2)
       throw new Error("You need 2 quest points to add a quest.");
 
+    const wasFull = s.points === s.pointCap;
     s.points -= 2;
+    if (wasFull) s.nextPointAt = now + POINT_MS;
     s.quests.push(createQuest(now, xpToNext));
     if (s.quests.length >= s.slots) s.nextSlotAt = 0;
 
@@ -567,6 +586,7 @@ export const questTestHelpers = {
   normalize,
   createQuest,
   applyReward,
+  matchesEvent: matchesQuestEvent,
 };
 export async function claimQuest(
   username: string,

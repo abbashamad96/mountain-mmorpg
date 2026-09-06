@@ -78,7 +78,7 @@ export function QuestModal(props: Props) {
     () => (state?.quests ?? []).filter((quest) => quest.completed),
     [state],
   );
-  const slots = state?.slots ?? 3;
+  const slots = state?.slots ?? 4;
   const pointCap = Math.max(1, state?.pointCap ?? 1);
   const questCount = state?.quests.length ?? 0;
 
@@ -118,9 +118,9 @@ export function QuestModal(props: Props) {
                   : `Next point: ${formatCountdown(state?.nextPointAt ?? null, now)}`}
               </Text>
               <Text style={styles.timer}>
-                {questCount >= slots
-                  ? "Slots: All slots filled"
-                  : `Next quest slot: ${formatCountdown(state?.nextSlotAt ?? null, now)}`}
+                {questCount >= slots && !state?.nextSlotAt
+                  ? "Next quest: Waiting for an empty slot"
+                  : `Next quest: ${formatCountdown(state?.nextSlotAt ?? null, now)}`}
               </Text>
             </View>
 
