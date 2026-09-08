@@ -212,6 +212,23 @@ test("dungeon quest events ignore the quest's specific map", () => {
   );
 });
 
+test("map explore quests never render an incomplete title without a map", () => {
+  assert.deepEqual(
+    questTestHelpers.questText("map_explores", undefined, 185),
+    {
+      title: "World Explorer",
+      description: "Explore 185 times.",
+    },
+  );
+  assert.deepEqual(
+    questTestHelpers.questText("map_explores", "m1", 65),
+    {
+      title: "Explorer of Verdant Summit",
+      description: "Explore Verdant Summit 65 times.",
+    },
+  );
+});
+
 test("every rarity, tier, and category produces the documented reward shape", () => {
   let generated = 0;
   for (let rarityIndex = 0; rarityIndex < 8; rarityIndex++) {

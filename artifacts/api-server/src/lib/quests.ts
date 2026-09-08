@@ -248,7 +248,9 @@ function questText(
   mapId: string | undefined,
   requirement: number,
 ) {
-  const mapName = mapId ? MAPS[mapId as keyof typeof MAPS].name : "";
+  const mapName = mapId
+    ? MAPS[mapId as keyof typeof MAPS]?.name ?? ""
+    : "";
   const texts: Record<QuestCategory, [string, string]> = {
     map_materials: [
       `Gatherer of ${mapName}`,
@@ -270,10 +272,12 @@ function questText(
     salvaging: ["Salvager's Task", `Salvage ${requirement} items.`],
     chests_opened: ["Treasure Seeker", `Open ${requirement} chests.`],
     energy_spent: ["Energy Investment", `Spend ${requirement} energy.`],
-    map_explores: [
-      `Explorer of ${mapName}`,
-      `Explore ${mapName} ${requirement} times.`,
-    ],
+    map_explores: mapName
+      ? [
+          `Explorer of ${mapName}`,
+          `Explore ${mapName} ${requirement} times.`,
+        ]
+      : ["World Explorer", `Explore ${requirement} times.`],
     all_explores: ["World Explorer", `Explore ${requirement} times.`],
   };
   return { title: texts[category][0], description: texts[category][1] };
@@ -585,6 +589,7 @@ function applyReward(gameState: any, reward: Quest["reward"]) {
 export const questTestHelpers = {
   normalize,
   createQuest,
+  questText,
   applyReward,
   matchesEvent: matchesQuestEvent,
 };
