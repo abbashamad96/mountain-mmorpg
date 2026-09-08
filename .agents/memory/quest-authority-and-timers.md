@@ -28,3 +28,9 @@ Gameplay quest events must wait for a concurrent account save rather than being 
 **Why:** batch salvage can overlap autosave; rejecting on lock contention silently loses otherwise valid server-authoritative quest progress.
 
 **How to apply:** serialize gameplay-fact events with the account-state lock, while keeping duplicate-sensitive user economy mutations reject-on-overlap.
+
+Map-specific quest progress earned inside the dungeon is deferred until exit and is applied only to quests for the map the player entered from; dungeon events must never act as a wildcard map.
+
+**Why:** the dungeon is not one of the overworld maps, so treating its event context as matching every map-specific quest caused progress to appear on the wrong objectives.
+
+**How to apply:** map-specific quests retain their map identity when generated in the dungeon, accumulate hidden pending dungeon progress, and flush it against the saved entry map on dungeon exit; global quests may continue progressing immediately.

@@ -16,7 +16,7 @@ import {
 } from "@workspace/db";
 import { logger } from "./logger";
 import { sendVerificationEmail } from "./email";
-import { addQuestToEmptySlot, claimQuest, getQuestState, recordQuestEvent, refreshQuest, upgradeQuest } from "./quests";
+import { addQuestToEmptySlot, claimQuest, completeDungeonQuestEvents, getQuestState, recordQuestEvent, refreshQuest, upgradeQuest } from "./quests";
 
 // ─── Server-side types ────────────────────────────────────────────────────────
 
@@ -1637,7 +1637,7 @@ async function handleMessage(player: Player, raw: string) {
       logger.error({ err, username: player.username }, "Failed to load quest state");
       send(player.ws, { type: "quest_error", reason: "Unable to load quests." });
     }
-  } else if (msg.type === "quest_event" || msg.type === "quest_refresh" || msg.type === "quest_add" || msg.type === "quest_claim" || msg.type === "quest_upgrade") {
+  } else if (msg.type === "quest_event" || msg.type === "quest_dungeon_exit" || msg.type === "quest_refresh" || msg.type === "quest_add" || msg.type === "quest_claim" || msg.type === "quest_upgrade") {
     if (!player.username) {
       send(player.ws, { type: "quest_error", reason: "Authentication required." });
       return;
@@ -1647,6 +1647,9 @@ async function handleMessage(player: Player, raw: string) {
       const mutateQuest = async () => {
         if (msg.type === "quest_event") {
           const state = await recordQuestEvent(usernameLower, player.cachedGameState, msg.eventType, msg.amount, msg.mapId);
+          send(player.ws, { type: "quest_state", state });
+        } else if (msg.type === "quest_dungeon_exit") {
+          const state = await completeDungeonQuestEvents(usernameLower, player.cachedGameState, msg.mapId);
           send(player.ws, { type: "quest_state", state });
         } else if (msg.type === "quest_refresh") {
           const state = await refreshQuest(usernameLower, player.cachedGameState, msg.questId);
@@ -1668,7 +1671,7 @@ async function handleMessage(player: Player, raw: string) {
           send(player.ws, { type: "quest_reward_claimed", state: result.state, reward: null, gameState: result.gameState, stateRevision: player.stateRevision });
         }
       };
-      if (msg.type === "quest_event" || msg.type === "quest_claim") {
+      if (msg.type === "quest_event" || msg.type === "quest_dungeon_exit" || msg.type === "quest_claim") {
         // Gameplay facts such as a completed batch salvage must not disappear
         // merely because an autosave owns the account lock for a moment.
         // Claims use the same wait behavior so a normal autosave cannot turn

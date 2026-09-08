@@ -253,6 +253,102 @@ test("authenticated clients can progress, refresh, claim, and receive authoritat
   }
 });
 
+test("dungeon-specific quest progress is applied to the entry map on exit", async () => {
+  const client = await login();
+  try {
+    client.send({ type: "quest_get" });
+    const initial = (await client.next((message) => message.type === "quest_state")).state;
+    const [mapQuestTemplate, otherMapQuestTemplate, globalQuestTemplate] = initial.quests;
+    assert.ok(mapQuestTemplate);
+    assert.ok(otherMapQuestTemplate);
+    assert.ok(globalQuestTemplate);
+
+    await db
+      .update(questStateTable)
+      .set({
+        quests: [
+          {
+            ...mapQuestTemplate,
+            id: "dungeon-map-quest",
+            category: "map_explores",
+            mapId: "m3",
+            title: "Explorer of Blood Moor",
+            description: "Explore Blood Moor 5 times.",
+            requirement: 5,
+            progress: 0,
+            completed: false,
+          },
+          {
+            ...otherMapQuestTemplate,
+            id: "other-map-quest",
+            category: "map_explores",
+            mapId: "m7",
+            title: "Explorer of Aether City",
+            description: "Explore Aether City 5 times.",
+            requirement: 5,
+            progress: 0,
+            completed: false,
+          },
+          {
+            ...globalQuestTemplate,
+            id: "global-explore-quest",
+            category: "all_explores",
+            mapId: undefined,
+            title: "World Explorer",
+            description: "Explore 5 times.",
+            requirement: 5,
+            progress: 0,
+            completed: false,
+          },
+        ],
+      })
+      .where(eq(questStateTable.usernameLower, fixtureUsername));
+
+    client.send({ type: "quest_get" });
+    const loaded = (await client.next((message) => message.type === "quest_state")).state;
+    assert.equal(loaded.quests.length, 3);
+
+    client.send({
+      type: "quest_event",
+      eventType: "explores",
+      amount: 2,
+      mapId: "dungeon",
+    });
+    const duringDungeon = (
+      await client.next((message) => message.type === "quest_state")
+    ).state;
+    const pendingMapQuest = duringDungeon.quests.find(
+      (quest: Message) => quest.id === "dungeon-map-quest",
+    );
+    const pendingOtherMapQuest = duringDungeon.quests.find(
+      (quest: Message) => quest.id === "other-map-quest",
+    );
+    const progressingGlobalQuest = duringDungeon.quests.find(
+      (quest: Message) => quest.id === "global-explore-quest",
+    );
+    assert.equal(pendingMapQuest.progress, 0);
+    assert.equal(pendingMapQuest.dungeonProgress, 2);
+    assert.equal(pendingOtherMapQuest.progress, 0);
+    assert.equal(pendingOtherMapQuest.dungeonProgress, 2);
+    assert.equal(progressingGlobalQuest.progress, 2);
+
+    client.send({ type: "quest_dungeon_exit", mapId: "m3" });
+    const afterExit = (await client.next((message) => message.type === "quest_state")).state;
+    const completedMapQuest = afterExit.quests.find(
+      (quest: Message) => quest.id === "dungeon-map-quest",
+    );
+    const untouchedOtherMapQuest = afterExit.quests.find(
+      (quest: Message) => quest.id === "other-map-quest",
+    );
+    assert.equal(completedMapQuest.progress, 2);
+    assert.equal(completedMapQuest.dungeonProgress, undefined);
+    assert.equal(untouchedOtherMapQuest.progress, 0);
+    assert.equal(untouchedOtherMapQuest.dungeonProgress, undefined);
+  } finally {
+    await client.close();
+  }
+});
+
 test("both ruby upgrades are authenticated and atomically charged", async () => {
   const client = await login();
   try {

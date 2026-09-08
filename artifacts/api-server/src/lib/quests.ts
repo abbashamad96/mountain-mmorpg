@@ -209,6 +209,8 @@ export interface Quest {
   id: string;
   category: QuestCategory;
   mapId?: string;
+  /** Dungeon events wait here until the player exits to the matching map. */
+  dungeonProgress?: number;
   title: string;
   description: string;
   rarity: Rarity;
@@ -242,6 +244,18 @@ function weighted<T>(items: readonly T[], weights: readonly number[]): T {
 }
 function nextBoundary(now: number) {
   return (Math.floor(now / HOUR_MS) + 1) * HOUR_MS;
+}
+function validMapId(value: unknown): string | undefined {
+  return typeof value === "string" && value in MAPS ? value : undefined;
+}
+function questMapContext(gameState: unknown): string | undefined {
+  const state = gameState && typeof gameState === "object" ? (gameState as any) : {};
+  const character =
+    state.character && typeof state.character === "object" ? state.character : {};
+  return (
+    validMapId(character.inDungeon ? character.lastMapBeforeEntry : undefined) ??
+    validMapId(state.currentMap)
+  );
 }
 function questText(
   category: QuestCategory,
@@ -282,7 +296,12 @@ function questText(
   };
   return { title: texts[category][0], description: texts[category][1] };
 }
-function normalize(row: any, now: number, xpToNext = 987): QuestState {
+function normalize(
+  row: any,
+  now: number,
+  xpToNext = 987,
+  mapContext?: string,
+): QuestState {
   const state: QuestState = {
     quests: Array.isArray(row?.quests) ? row.quests : [],
     points: Math.max(0, Number(row?.points ?? 3)),
@@ -291,6 +310,13 @@ function normalize(row: any, now: number, xpToNext = 987): QuestState {
     nextPointAt: Number(row?.nextPointAt ?? 0),
     nextSlotAt: Number(row?.nextSlotAt ?? 0),
   };
+  state.quests = state.quests.map((quest: Quest) => {
+    if (quest?.category !== "map_explores") return quest;
+    const mapId = validMapId(quest.mapId) ?? mapContext;
+    return mapId
+      ? { ...quest, mapId, ...questText("map_explores", mapId, quest.requirement) }
+      : quest;
+  });
   if (state.points < state.pointCap && state.nextPointAt <= 0)
     state.nextPointAt = now + POINT_MS;
   if (state.points < state.pointCap && state.nextPointAt > 0)
@@ -304,13 +330,17 @@ function normalize(row: any, now: number, xpToNext = 987): QuestState {
     state.nextSlotAt &&
     now >= state.nextSlotAt
   ) {
-    state.quests.push(createQuest(state.nextSlotAt, xpToNext));
+    state.quests.push(createQuest(state.nextSlotAt, xpToNext, mapContext));
     state.nextSlotAt += HOUR_MS;
   }
   if (state.quests.length >= state.slots) state.nextSlotAt = 0;
   return state;
 }
-function createQuest(now: number, xpToNext = 987): Quest {
+function createQuest(
+  now: number,
+  xpToNext = 987,
+  mapContext?: string,
+): Quest {
   const category =
       QUEST_CATEGORIES[Math.floor(Math.random() * QUEST_CATEGORIES.length)],
     rarity = weighted(RARITIES, RARITY_WEIGHTS),
@@ -318,7 +348,7 @@ function createQuest(now: number, xpToNext = 987): Quest {
     tier = weighted([0, 1, 2, 3], TIER_WEIGHTS),
     ci = QUEST_CATEGORIES.indexOf(category);
   const mapEligible =
-    category === "map_materials"
+    category === "map_materials" || category === "map_explores"
       ? Object.keys(MAPS).filter((m) => MAPS[m as keyof typeof MAPS].materials)
       : category === "map_monsters"
         ? Object.keys(MAPS).filter((m) => MAPS[m as keyof typeof MAPS].monsters)
@@ -327,8 +357,11 @@ function createQuest(now: number, xpToNext = 987): Quest {
     ruby = ri >= 6 ? currency : 0,
     shards = ri < 6 ? currency : 0,
     count = ri === 6 ? 3 : ri === 7 ? (tier === 3 ? 6 : 4) : 1;
+  const contextMapId = validMapId(mapContext);
   const mapId = mapEligible.length
-    ? mapEligible[Math.floor(Math.random() * mapEligible.length)]
+    ? contextMapId && mapEligible.includes(contextMapId)
+      ? contextMapId
+      : mapEligible[Math.floor(Math.random() * mapEligible.length)]
     : undefined;
   const requirement = req[ri][tier][ci];
   const text = questText(category, mapId, requirement);
@@ -360,18 +393,22 @@ function matchesQuestEvent(
   categories: readonly QuestCategory[],
   mapId: unknown,
 ) {
+  const isDungeonEvent = mapId === DUNGEON_MAP_CONTEXT;
   return (
     categories.includes(quest.category) &&
-    (!quest.mapId || mapId === DUNGEON_MAP_CONTEXT || quest.mapId === mapId)
+    (isDungeonEvent
+      ? !quest.mapId
+      : !quest.mapId || quest.mapId === mapId)
   );
 }
 /** Only a brand-new account receives its starting slots immediately. Empty
  * upgraded slots are intentionally governed by the universal hourly timer. */
 function hydrate(state: QuestState, gameState: any, now: number) {
+  const mapContext = questMapContext(gameState);
   if (state.quests.length === 0 && !state.nextSlotAt) {
     while (state.quests.length < state.slots)
       state.quests.push(
-        createQuest(now, Number(gameState?.character?.xpToNext ?? 987)),
+        createQuest(now, Number(gameState?.character?.xpToNext ?? 987), mapContext),
       );
   }
   return state;
@@ -389,7 +426,11 @@ async function load(username: string, gameState?: unknown, now = Date.now()) {
     (gameState as { character?: { xpToNext?: number } } | undefined)?.character
       ?.xpToNext ?? 987,
   );
-  const state = hydrate(normalize(rows[0], now, xpToNext), gameState, now);
+  const state = hydrate(
+    normalize(rows[0], now, xpToNext, questMapContext(gameState)),
+    gameState,
+    now,
+  );
   await save(username, state, now);
   return state;
 }
@@ -443,14 +484,40 @@ export async function recordQuestEvent(
     energy_spent: ["energy_spent"],
     explores: ["map_explores", "all_explores"],
   };
-  for (const q of s.quests)
-    if (
-      !q.completed &&
-      matchesQuestEvent(q, category[type] ?? [], isDungeonEvent ? DUNGEON_MAP_CONTEXT : mapId)
-    ) {
+  for (const q of s.quests) {
+    if (q.completed || !category[type]?.includes(q.category)) continue;
+    if (isDungeonEvent && q.mapId) {
+      q.dungeonProgress = Math.min(
+        q.requirement,
+        Number(q.dungeonProgress ?? 0) + a,
+      );
+      continue;
+    }
+    if (matchesQuestEvent(q, category[type] ?? [], mapId)) {
       q.progress = Math.min(q.requirement, q.progress + a);
       q.completed = q.progress >= q.requirement;
     }
+  }
+  await save(username, s);
+  return s;
+}
+
+export async function completeDungeonQuestEvents(
+  username: string,
+  gameState: unknown,
+  mapId: unknown,
+) {
+  const targetMapId = validMapId(mapId);
+  if (!targetMapId) throw new Error("Invalid map.");
+  const s = await load(username, gameState);
+  for (const q of s.quests) {
+    const pending = Number(q.dungeonProgress ?? 0);
+    if (pending > 0 && !q.completed && q.mapId === targetMapId) {
+      q.progress = Math.min(q.requirement, q.progress + pending);
+      q.completed = q.progress >= q.requirement;
+    }
+    delete q.dungeonProgress;
+  }
   await save(username, s);
   return s;
 }
@@ -472,6 +539,7 @@ export async function refreshQuest(
   s.quests[i] = createQuest(
     Date.now(),
     Number((gameState as any)?.character?.xpToNext ?? 987),
+    questMapContext(gameState),
   );
   await save(username, s);
   return s;
@@ -491,7 +559,11 @@ export async function addQuestToEmptySlot(
       (gameState as { character?: { xpToNext?: number } } | undefined)?.character
         ?.xpToNext ?? 987,
     );
-    const s = hydrate(normalize(rows[0], now, xpToNext), gameState, now);
+    const s = hydrate(
+      normalize(rows[0], now, xpToNext, questMapContext(gameState)),
+      gameState,
+      now,
+    );
     if (s.quests.length >= s.slots)
       throw new Error("There are no empty quest slots.");
     if (s.points < 2)
@@ -500,7 +572,7 @@ export async function addQuestToEmptySlot(
     const wasFull = s.points === s.pointCap;
     s.points -= 2;
     if (wasFull) s.nextPointAt = now + POINT_MS;
-    s.quests.push(createQuest(now, xpToNext));
+    s.quests.push(createQuest(now, xpToNext, questMapContext(gameState)));
     if (s.quests.length >= s.slots) s.nextSlotAt = 0;
 
     await tx
@@ -609,7 +681,11 @@ export async function claimQuest(
       (gameState as { character?: { xpToNext?: number } } | undefined)?.character
         ?.xpToNext ?? 987,
     );
-    const s = hydrate(normalize(rows[0], now, xpToNext), gameState, now),
+    const s = hydrate(
+      normalize(rows[0], now, xpToNext, questMapContext(gameState)),
+      gameState,
+      now,
+    ),
       q = s.quests.find((x) => x.id === id);
     if (!q?.completed) throw new Error("Quest is not complete.");
     const reward = q.reward;
@@ -652,7 +728,11 @@ export async function upgradeQuest(
       (gameState as { character?: { xpToNext?: number } } | undefined)?.character
         ?.xpToNext ?? 987,
     );
-    const s = hydrate(normalize(rows[0], now, xpToNext), gameState, now);
+    const s = hydrate(
+      normalize(rows[0], now, xpToNext, questMapContext(gameState)),
+      gameState,
+      now,
+    );
     const st: any = gameState && typeof gameState === "object" ? gameState : {};
     const c: any =
       st.character && typeof st.character === "object" ? st.character : {};

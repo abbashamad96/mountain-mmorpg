@@ -283,6 +283,7 @@ interface MultiplayerContextType {
   clearQuestError: () => void;
   refreshQuests: () => void;
   recordQuestEvent: (eventType: QuestEventType, amount: number, mapId?: string) => void;
+  completeDungeonQuestEvents: (mapId: string) => void;
   refreshQuest: (questId: string) => void;
   addQuest: () => void;
   claimQuest: (questId: string) => void;
@@ -477,7 +478,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     "chat", "dm", "get_player_profile", "trade_request", "trade_respond",
     "trade_update_offer", "trade_confirm", "trade_cancel", "trade_list", "trade_get_history",
     "friend_request", "friend_respond", "friend_remove", "friend_list",
-    "save_state", "login_reward_claim", "quest_get", "quest_event", "quest_refresh", "quest_add", "quest_claim", "quest_upgrade",
+    "save_state", "login_reward_claim", "quest_get", "quest_event", "quest_dungeon_exit", "quest_refresh", "quest_add", "quest_claim", "quest_upgrade",
   ]);
 
   const sendWs = useCallback((data: object) => {
@@ -1600,6 +1601,10 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     if (!authReadyRef.current || !Number.isFinite(amount) || amount <= 0) return;
     sendWs({ type: "quest_event", eventType, amount: Math.floor(amount), ...(mapId ? { mapId } : {}) });
   }, [sendWs]);
+  const completeDungeonQuestEvents = useCallback((mapId: string) => {
+    if (!authReadyRef.current || !mapId) return;
+    sendWs({ type: "quest_dungeon_exit", mapId });
+  }, [sendWs]);
   const refreshQuest = useCallback((questId: string) => {
     setQuestLoading(true); setQuestError(null); sendWs({ type: "quest_refresh", questId });
   }, [sendWs]);
@@ -1649,7 +1654,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
       friendError, clearFriendError,
       sendFriendRequest, respondFriendRequest, removeFriend, refreshFriends,
        questState, questLoading, questError, questClaimed, clearQuestClaimed, clearQuestError,
-        refreshQuests, recordQuestEvent, refreshQuest, addQuest, claimQuest, upgradeQuest,
+         refreshQuests, recordQuestEvent, completeDungeonQuestEvents, refreshQuest, addQuest, claimQuest, upgradeQuest,
     }}>
       {children}
     </MultiplayerContext.Provider>

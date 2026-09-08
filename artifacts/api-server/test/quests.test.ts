@@ -200,7 +200,7 @@ test("quest slot capacity is capped at seven", () => {
   );
 });
 
-test("dungeon quest events ignore the quest's specific map", () => {
+test("dungeon quest events wait instead of progressing specific map quests", () => {
   const mapQuest = quest({ category: "map_materials", mapId: "m7" });
   assert.equal(
     questTestHelpers.matchesEvent(mapQuest, ["map_materials"], "m1"),
@@ -208,8 +208,45 @@ test("dungeon quest events ignore the quest's specific map", () => {
   );
   assert.equal(
     questTestHelpers.matchesEvent(mapQuest, ["map_materials"], "dungeon"),
+    false,
+  );
+  assert.equal(
+    questTestHelpers.matchesEvent(quest({ category: "all_materials" }), ["all_materials"], "dungeon"),
     true,
   );
+});
+
+test("map exploration quests keep their specific map inside a dungeon", () => {
+  let generated: Quest | undefined;
+  withRandom([0.81, 0, 0], () => {
+    generated = questTestHelpers.createQuest(0, 987, "m3");
+  });
+  assert.equal(generated?.category, "map_explores");
+  assert.equal(generated?.mapId, "m3");
+  assert.equal(generated?.title, "Explorer of Blood Moor");
+  assert.equal(generated?.description, "Explore Blood Moor 65 times.");
+
+  const repaired = questTestHelpers.normalize(
+    {
+      quests: [
+        quest({
+          category: "map_explores",
+          title: "World Explorer",
+          description: "Explore 65 times.",
+        }),
+      ],
+      points: 3,
+      pointCap: 3,
+      slots: 4,
+      nextPointAt: 0,
+      nextSlotAt: 0,
+    },
+    Date.now(),
+    987,
+    "m3",
+  );
+  assert.equal(repaired.quests[0].mapId, "m3");
+  assert.equal(repaired.quests[0].title, "Explorer of Blood Moor");
 });
 
 test("map explore quests never render an incomplete title without a map", () => {

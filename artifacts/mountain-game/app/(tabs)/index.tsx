@@ -1095,6 +1095,7 @@ export default function GameScreen() {
     claimQuest,
     upgradeQuest,
     recordQuestEvent,
+    completeDungeonQuestEvents,
   } = useMultiplayer();
 
   const hasEverConnectedRef = useRef(false);
@@ -1392,6 +1393,9 @@ export default function GameScreen() {
   // ── Dungeon exit helpers ───────────────────────────────────────────────────
   const handleDungeonExit = useCallback((died: boolean) => {
     const ch = char;
+    if (ch.lastMapBeforeEntry) {
+      completeDungeonQuestEvents(ch.lastMapBeforeEntry);
+    }
     // Snapshot dungeon data BEFORE calling exitDungeon (which clears it)
     const totalDungeonGold = ch.dungeonGold ?? 0;
     const snapshotMaterials = [...(ch.dungeonMaterials ?? [])];
@@ -1461,7 +1465,7 @@ export default function GameScreen() {
       exitDungeon(false);
       setShowDungeonExitSummary(true);
     }
-  }, [char, exitDungeon]);
+  }, [char, completeDungeonQuestEvents, exitDungeon]);
 
   // ── Crash-recovery: apply death penalty if player reloads with hp<=0 in dungeon ──
   useEffect(() => {
