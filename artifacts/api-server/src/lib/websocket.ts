@@ -1797,11 +1797,7 @@ async function handleMessage(player: Player, raw: string) {
       : null;
     const currentUsername = player.username.toLowerCase();
 
-    if (
-      (requestedUsername && requestedUsername !== currentUsername) ||
-      (requestedRevision !== null &&
-        (!Number.isFinite(requestedRevision) || requestedRevision !== player.stateRevision))
-    ) {
+    if (requestedUsername && requestedUsername !== currentUsername) {
       send(player.ws, {
         type: "state_conflict",
         gameState: player.cachedGameState,
@@ -1810,17 +1806,19 @@ async function handleMessage(player: Player, raw: string) {
       return;
     }
 
-    if (accountStateLocks.has(currentUsername)) {
-      send(player.ws, {
-        type: "state_conflict",
-        gameState: player.cachedGameState,
-        stateRevision: player.stateRevision,
-      });
-      return;
-    }
+    await runWithAccountStateLock(currentUsername, async () => {
+      if (
+        requestedRevision !== null &&
+        (!Number.isFinite(requestedRevision) || requestedRevision !== player.stateRevision)
+      ) {
+        send(player.ws, {
+          type: "state_conflict",
+          gameState: player.cachedGameState,
+          stateRevision: player.stateRevision,
+        });
+        return;
+      }
 
-    accountStateLocks.add(currentUsername);
-    try {
       // ── Baseline validation ─────────────────────────────────────────────────
       // Client sends baselineGold = gold at the last server-confirmed save.
       // Server compares against its own cachedGameState.character.gold.
@@ -1852,9 +1850,7 @@ async function handleMessage(player: Player, raw: string) {
         confirmedGold: Number(confirmedGold ?? 0),
         stateRevision: player.stateRevision,
       });
-    } finally {
-      releaseAccountStateLock(currentUsername);
-    }
+    });
 
   // ── chat ────────────────────────────────────────────────────────────────────
   } else if (msg.type === "chat") {

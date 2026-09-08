@@ -349,6 +349,132 @@ test("dungeon-specific quest progress is applied to the entry map on exit", asyn
   }
 });
 
+test("dungeon monster events progress the entry map immediately", async () => {
+  const client = await login();
+  try {
+    client.send({ type: "quest_get" });
+    const initial = (await client.next((message) => message.type === "quest_state")).state;
+    const [mapQuestTemplate, otherMapQuestTemplate, globalQuestTemplate] = initial.quests;
+    assert.ok(mapQuestTemplate);
+    assert.ok(otherMapQuestTemplate);
+    assert.ok(globalQuestTemplate);
+
+    await db
+      .update(questStateTable)
+      .set({
+        quests: [
+          {
+            ...mapQuestTemplate,
+            id: "dungeon-monster-quest",
+            category: "map_monsters",
+            mapId: "m3",
+            title: "Hunter of Blood Moor",
+            description: "Defeat 5 monsters in Blood Moor.",
+            requirement: 5,
+            progress: 0,
+            completed: false,
+          },
+          {
+            ...otherMapQuestTemplate,
+            id: "other-monster-quest",
+            category: "map_monsters",
+            mapId: "m7",
+            title: "Hunter of Aether City",
+            description: "Defeat 5 monsters in Aether City.",
+            requirement: 5,
+            progress: 0,
+            completed: false,
+          },
+          {
+            ...globalQuestTemplate,
+            id: "global-monster-quest",
+            category: "all_monsters",
+            mapId: undefined,
+            title: "World Hunter",
+            description: "Defeat 5 monsters anywhere.",
+            requirement: 5,
+            progress: 0,
+            completed: false,
+          },
+        ],
+      })
+      .where(eq(questStateTable.usernameLower, fixtureUsername));
+
+    client.send({ type: "quest_get" });
+    await client.next((message) => message.type === "quest_state");
+    client.send({
+      type: "quest_event",
+      eventType: "monsters",
+      amount: 2,
+      mapId: "m3",
+    });
+    const afterBattle = (await client.next((message) => message.type === "quest_state")).state;
+    const entryMapQuest = afterBattle.quests.find(
+      (quest: Message) => quest.id === "dungeon-monster-quest",
+    );
+    const otherMapQuest = afterBattle.quests.find(
+      (quest: Message) => quest.id === "other-monster-quest",
+    );
+    const globalQuest = afterBattle.quests.find(
+      (quest: Message) => quest.id === "global-monster-quest",
+    );
+    assert.equal(entryMapQuest.progress, 2);
+    assert.equal(entryMapQuest.dungeonProgress, undefined);
+    assert.equal(otherMapQuest.progress, 0);
+    assert.equal(globalQuest.progress, 2);
+  } finally {
+    await client.close();
+  }
+});
+
+test("save waits for dungeon quest exit before persisting the exited state", async () => {
+  const client = await login();
+  try {
+    const dungeonState = {
+      ...gameState(),
+      character: {
+        ...gameState().character,
+        inDungeon: true,
+        lastMapBeforeEntry: "m3",
+        dungeonLevel: 8,
+        dungeonCurrentHp: 100,
+        dungeonGold: 250,
+      },
+    };
+    client.send({ type: "save_state", gameState: dungeonState });
+    await client.next((message) => message.type === "state_saved");
+
+    const exitedState = {
+      ...gameState(),
+      character: {
+        ...gameState().character,
+        inDungeon: false,
+        lastMapBeforeEntry: "m3",
+        dungeonLevel: 0,
+        dungeonCurrentHp: 0,
+        dungeonGold: 0,
+      },
+    };
+    client.send({ type: "quest_dungeon_exit", mapId: "m3" });
+    client.send({ type: "save_state", gameState: exitedState });
+    const [questResult, saveResult] = await Promise.all([
+      client.next((message) => message.type === "quest_state"),
+      client.next((message) => message.type === "state_saved"),
+    ]);
+    assert.equal(questResult.type, "quest_state");
+    assert.equal(saveResult.type, "state_saved");
+
+    const [user] = await db
+      .select({ gameState: usersTable.gameState })
+      .from(usersTable)
+      .where(eq(usersTable.usernameLower, fixtureUsername));
+    assert.equal((user.gameState as any).character.inDungeon, false);
+    assert.equal((user.gameState as any).character.dungeonLevel, 0);
+  } finally {
+    await client.close();
+  }
+});
+
 test("both ruby upgrades are authenticated and atomically charged", async () => {
   const client = await login();
   try {

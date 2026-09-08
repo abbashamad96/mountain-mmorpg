@@ -29,8 +29,14 @@ Gameplay quest events, refreshes, slot fills, quest claims, and login rewards mu
 
 **How to apply:** serialize gameplay facts, refreshes, slot fills, quest claims, and login rewards with the account-state lock; keep duplicate-sensitive refresh/add/upgrade requests reject-on-overlap.
 
-Map-specific quest progress earned inside the dungeon is deferred until exit and is applied only to quests for the map the player entered from; dungeon events must never act as a wildcard map.
+Account saves wait behind an in-flight quest mutation before validating and persisting the submitted snapshot.
+
+**Why:** rejecting the save during dungeon exit can reload the server's still-in-dungeon snapshot and undo the local exit transition.
+
+**How to apply:** keep the save's revision check inside the account lock so an exited snapshot can persist after the quest-exit mutation, while stale revisions still receive a conflict.
+
+Map-specific quest progress earned inside the dungeon is deferred until exit and is applied only to quests for the map the player entered from; monster kills use that entry map immediately, while dungeon exploration/material progress remains deferred.
 
 **Why:** the dungeon is not one of the overworld maps, so treating its event context as matching every map-specific quest caused progress to appear on the wrong objectives.
 
-**How to apply:** map-specific quests retain their map identity when generated in the dungeon, accumulate hidden pending dungeon progress, and flush it against the saved entry map on dungeon exit; global quests may continue progressing immediately.
+**How to apply:** map-specific quests retain their map identity when generated in the dungeon; monster events report the entry map directly, while other map-specific events accumulate hidden pending dungeon progress and flush against the saved entry map on exit. Global quests may continue progressing immediately.
