@@ -357,6 +357,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   const [questLoading, setQuestLoading] = useState(false);
   const [questError, setQuestError] = useState<string | null>(null);
   const [questClaimed, setQuestClaimed] = useState<QuestReward | null>(null);
+  const questClaimPendingRef = useRef<string | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
   const authReadyRef = useRef(false);
@@ -838,6 +839,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         setQuestLoading(false);
         setQuestError(null);
       } else if (msg.type === "quest_reward_claimed") {
+        questClaimPendingRef.current = null;
         setQuestState(msg.state as QuestState);
         setQuestClaimed(msg.reward ? msg.reward as QuestReward : null);
         setQuestLoading(false);
@@ -853,6 +855,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           if (serverGold !== undefined) lastConfirmedGoldRef.current = Number(serverGold);
         }
       } else if (msg.type === "quest_error") {
+        questClaimPendingRef.current = null;
         setQuestLoading(false);
         setQuestError(msg.reason ?? "Quest request could not be completed.");
       } else if (msg.type === "state_saved") {
@@ -1604,6 +1607,8 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     setQuestLoading(true); setQuestError(null); sendWs({ type: "quest_add" });
   }, [sendWs]);
   const claimQuest = useCallback((questId: string) => {
+    if (questClaimPendingRef.current) return;
+    questClaimPendingRef.current = questId;
     setQuestLoading(true); setQuestError(null); sendWs({ type: "quest_claim", questId });
   }, [sendWs]);
   const upgradeQuest = useCallback((upgrade: QuestUpgrade) => {

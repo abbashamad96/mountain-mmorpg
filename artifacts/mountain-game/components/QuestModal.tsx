@@ -137,7 +137,7 @@ export function QuestModal(props: Props) {
                   key={quest.id}
                   quest={quest}
                   action="REFRESH"
-                   canRefresh={(state?.points ?? 0) >= 1}
+                   canRefresh={(state?.points ?? 0) >= 1 && !props.loading}
                   onAction={() => setConfirmRefresh(quest.id)}
                 />
               ))}
@@ -156,10 +156,10 @@ export function QuestModal(props: Props) {
                          styles.cardButton,
                          styles.emptyButton,
                          { backgroundColor: Colors.game.gold },
-                         (state?.points ?? 0) < 2 && styles.cardButtonDisabled,
+                          ((state?.points ?? 0) < 2 || props.loading) && styles.cardButtonDisabled,
                        ]}
                        onPress={props.onAddQuest}
-                       disabled={(state?.points ?? 0) < 2}
+                        disabled={(state?.points ?? 0) < 2 || props.loading}
                      >
                        <Text style={styles.cardButtonText}>ADD QUEST · 2 POINTS</Text>
                      </Pressable>
@@ -172,6 +172,7 @@ export function QuestModal(props: Props) {
                   key={quest.id}
                   quest={quest}
                   action="COLLECT"
+                  canRefresh={!props.loading}
                   onAction={() => props.onClaim(quest.id)}
                 />
               ))}

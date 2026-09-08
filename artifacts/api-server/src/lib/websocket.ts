@@ -1668,9 +1668,11 @@ async function handleMessage(player: Player, raw: string) {
           send(player.ws, { type: "quest_reward_claimed", state: result.state, reward: null, gameState: result.gameState, stateRevision: player.stateRevision });
         }
       };
-      if (msg.type === "quest_event") {
+      if (msg.type === "quest_event" || msg.type === "quest_claim") {
         // Gameplay facts such as a completed batch salvage must not disappear
         // merely because an autosave owns the account lock for a moment.
+        // Claims use the same wait behavior so a normal autosave cannot turn
+        // an intentional reward tap into a transient "busy" error.
         await runWithAccountStateLock(usernameLower, mutateQuest);
       } else {
         // User-initiated economy mutations keep their reject-on-overlap

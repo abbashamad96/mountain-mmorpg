@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useCallback } from "react";
 import {
+  ActivityIndicator,
   InteractionManager,
   Modal,
   Pressable,
@@ -649,6 +650,9 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
   }, [validItemBag]);
   const openBagItem = useCallback((item: GameItem) => setSelectedBagItem(item), []);
   const groupedInventory = useMemo(() => {
+    if (!inventoryReady) {
+      return { Ore: [], Wood: [], Herb: [], Leather: [], RubyShard: [] } as Record<MaterialType, MaterialEntry[]>;
+    }
     const grouped: Record<MaterialType, MaterialEntry[]> = {
       Ore: [], Wood: [], Herb: [], Leather: [], RubyShard: [],
     };
@@ -666,8 +670,9 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
       }
     }
     return grouped;
-  }, [materials]);
+  }, [inventoryReady, materials]);
   const chestStacks = useMemo(() => {
+    if (!inventoryReady) return [];
     const stacks = new Map<string, ChestStack>();
     for (const chest of chestBag) {
       if (!chest || !isItemRarity(chest.rarity) || !isItemTier(chest.tier)) continue;
@@ -677,8 +682,9 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
       else stacks.set(key, { rep: chest, count: 1 });
     }
     return Array.from(stacks.values());
-  }, [chestBag]);
+  }, [chestBag, inventoryReady]);
   const potionStacks = useMemo(() => {
+    if (!inventoryReady) return [];
     const stacks = new Map<string, PotionStack>();
     for (const potion of potionBag) {
       if (
@@ -695,7 +701,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
       else stacks.set(key, { rep: potion, count: 1 });
     }
     return Array.from(stacks.values());
-  }, [potionBag]);
+  }, [inventoryReady, potionBag]);
 
   const inventoryCells = useMemo(() => {
     if (!inventoryReady || activeTab !== "inventory") return [];
@@ -1076,7 +1082,13 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
             )}
 
             <ScrollView style={styles.tabContent} contentContainerStyle={{ flexGrow: 1, paddingBottom: 20 }} showsVerticalScrollIndicator={false}>
-              {totalItems === 0 ? (
+              {!inventoryReady ? (
+                <View style={styles.inventoryLoading}>
+                  <ActivityIndicator size="small" color={Colors.game.gold} />
+                  <Text style={styles.inventoryLoadingText}>OPENING INVENTORY…</Text>
+                  <Text style={styles.inventoryLoadingSub}>Preparing your mountain supplies</Text>
+                </View>
+              ) : totalItems === 0 ? (
                 <View style={styles.emptyInv}>
                   <Text style={styles.emptyInvText}>Your inventory is empty.</Text>
                   <Text style={styles.emptyInvSub}>Gather materials by exploring the mountain.</Text>
@@ -1664,6 +1676,24 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
     paddingVertical: 60,
+  },
+  inventoryLoading: {
+    flex: 1,
+    minHeight: 220,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  inventoryLoadingText: {
+    color: Colors.game.gold,
+    fontFamily: "Inter_700Bold",
+    fontSize: 11,
+    letterSpacing: 1.2,
+  },
+  inventoryLoadingSub: {
+    color: Colors.game.textMuted,
+    fontFamily: "Inter_400Regular",
+    fontSize: 10,
   },
   emptyInvText: {
     fontSize: 15,
