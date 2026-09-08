@@ -223,7 +223,6 @@ export function QuestModal(props: Props) {
           >
             <Text style={styles.eyebrow}>REWARD COLLECTED</Text>
             <Text style={styles.title}>QUEST COMPLETE</Text>
-            {props.claimed?.rubyShards ? <RubyShardSplash style={styles.rubyShardSplash} /> : null}
             <Text style={styles.reward}>{rewardText(props.claimed ?? undefined)}</Text>
             <RewardGrid reward={props.claimed ?? undefined} />
             <Text style={styles.notice}>
@@ -299,7 +298,7 @@ function RewardGrid({ reward }: { reward: QuestReward | undefined }) {
     ...(reward?.xp ? [{ key: "xp", label: "Experience", detail: `+${reward.xp} XP`, icon: "✦" }] : []),
     ...(reward?.rubies ? [{ key: "rubies", label: "Rubies", detail: `+${reward.rubies}`, icon: "◆" }] : []),
     ...(reward?.rubyShards
-      ? [{ key: "shards", label: "Ruby Shards", detail: `+${reward.rubyShards}`, icon: "◇" }]
+      ? [{ key: "shards", label: "Ruby Shards", detail: `+${reward.rubyShards}`, rubyShard: true as const }]
       : []),
     ...chests.map((chest) => ({
       key: `chest-${chest.rarity}-${chest.tier}`,
@@ -321,7 +320,11 @@ function RewardGrid({ reward }: { reward: QuestReward | undefined }) {
               compact
             />
           ) : (
-            <Text style={styles.rewardIcon}>{entry.icon}</Text>
+            "rubyShard" in entry ? (
+              <RubyShardSplash style={styles.rewardRubyShardSplash} />
+            ) : (
+              <Text style={styles.rewardIcon}>{entry.icon}</Text>
+            )
           )}
           <Text style={styles.rewardTileLabel} numberOfLines={1}>
             {entry.label}
@@ -423,9 +426,9 @@ const styles = StyleSheet.create({
   errorText: { color: Colors.game.red, fontFamily: "Inter_600SemiBold", fontSize: 11 },
   loading: { textAlign: "center", color: Colors.game.textMuted, fontFamily: "Inter_700Bold", fontSize: 9, letterSpacing: 1 },
   reward: { color: Colors.game.goldLight, fontFamily: "Inter_700Bold", fontSize: 14, textAlign: "center" },
-  rubyShardSplash: { width: 118, height: 104, alignSelf: "center", marginVertical: -4 },
   rewardGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8 },
   rewardTile: { width: 92, minHeight: 96, alignItems: "center", justifyContent: "center", padding: 6, borderRadius: 8, borderWidth: 1, borderColor: `${Colors.game.gold}55`, backgroundColor: "rgba(201,168,76,0.09)" },
+  rewardRubyShardSplash: { width: 60, height: 54 },
   rewardIcon: { color: Colors.grad.ruby[1], fontSize: 30, height: 54, lineHeight: 50, textAlign: "center" },
   rewardTileLabel: { color: Colors.game.text, fontFamily: "Inter_700Bold", fontSize: 9, textAlign: "center" },
   rewardTileDetail: { color: Colors.game.goldLight, fontFamily: "Inter_600SemiBold", fontSize: 9, textAlign: "center", marginTop: 2 },

@@ -54,12 +54,15 @@ export function LoginRewardSummaryModal({
           >
             <Text style={styles.eyebrow}>REWARD CLAIMED</Text>
             <Text style={styles.title}>{rewardTitle(claim.kind)}</Text>
-            {claim.rubyShards > 0 ? <RubyShardSplash style={styles.rubyShardSplash} /> : null}
             <Text style={styles.subtitle}>The following rewards were added to your inventory.</Text>
 
             <View style={styles.summaryList}>
               <View style={styles.summaryRow}>
-                <Text style={styles.summaryIcon}>✦</Text>
+                {claim.rubyShards > 0 ? (
+                  <RubyShardSplash style={styles.summaryRubyShardSplash} />
+                ) : (
+                  <Text style={styles.summaryIcon}>◆</Text>
+                )}
                 <Text style={styles.summaryLabel}>
                   {claim.rubyShards > 0 ? `${claim.rubyShards} Ruby Shards` : `${claim.rubies} ${claim.rubies === 1 ? "Ruby" : "Rubies"}`}
                 </Text>
@@ -164,7 +167,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
     lineHeight: 17,
   },
-  rubyShardSplash: { width: 118, height: 104, alignSelf: "center", marginVertical: -4 },
   summaryList: { gap: 8, marginTop: 4 },
   summaryRow: {
     flexDirection: "row",
@@ -182,6 +184,7 @@ const styles = StyleSheet.create({
     fontSize: 20,
     color: Colors.game.gold,
   },
+  summaryRubyShardSplash: { width: 42, height: 36 },
   summaryLabel: {
     fontSize: 13,
     fontFamily: "Inter_700Bold",
