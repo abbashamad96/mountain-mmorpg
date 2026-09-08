@@ -121,6 +121,7 @@ const buyOrders = new Map<string, BuyOrder>();
 const tradeExecutionLocks = new Set<string>();
 const accountStateLocks = new Set<string>();
 const accountStateLockWaiters = new Map<string, Array<() => void>>();
+const accountMutationLocks = new Set<string>();
 let counter = 0;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -1671,25 +1672,46 @@ async function handleMessage(player: Player, raw: string) {
           send(player.ws, { type: "quest_reward_claimed", state: result.state, reward: null, gameState: result.gameState, stateRevision: player.stateRevision });
         }
       };
-      if (msg.type === "quest_event" || msg.type === "quest_dungeon_exit" || msg.type === "quest_claim") {
-        // Gameplay facts such as a completed batch salvage must not disappear
-        // merely because an autosave owns the account lock for a moment.
-        // Claims use the same wait behavior so a normal autosave cannot turn
-        // an intentional reward tap into a transient "busy" error.
-        await runWithAccountStateLock(usernameLower, mutateQuest);
-      } else {
-        // User-initiated economy mutations keep their reject-on-overlap
-        // behavior so duplicate refresh/claim/upgrade messages cannot queue.
-        if (accountStateLocks.has(usernameLower)) {
-          send(player.ws, { type: "quest_error", reason: "Account state is updating. Please try again." });
-          return;
+      const duplicateProtectedQuestMutation =
+        msg.type === "quest_refresh" ||
+        msg.type === "quest_add" ||
+        msg.type === "quest_upgrade";
+      if (duplicateProtectedQuestMutation && accountMutationLocks.has(usernameLower)) {
+        send(player.ws, { type: "quest_error", reason: "Account state is updating. Please try again." });
+        return;
+      }
+      if (duplicateProtectedQuestMutation) accountMutationLocks.add(usernameLower);
+      try {
+        if (
+          msg.type === "quest_event" ||
+          msg.type === "quest_dungeon_exit" ||
+          msg.type === "quest_refresh" ||
+          msg.type === "quest_add" ||
+          msg.type === "quest_claim"
+        ) {
+          // Gameplay facts such as a completed batch salvage must not disappear
+          // merely because an autosave owns the account lock for a moment.
+          // User-initiated refreshes, slot fills, and claims use the same wait
+          // behavior so a normal autosave cannot turn an intentional tap into a
+          // transient "busy" error.
+          await runWithAccountStateLock(usernameLower, mutateQuest);
+        } else {
+          // Ruby upgrades keep reject-on-overlap behavior so duplicate upgrade
+          // messages cannot queue and double-spend. The duplicate guard above
+          // also lets refreshes and slot fills wait without double-mutating.
+          if (accountStateLocks.has(usernameLower)) {
+            send(player.ws, { type: "quest_error", reason: "Account state is updating. Please try again." });
+            return;
+          }
+          accountStateLocks.add(usernameLower);
+          try {
+            await mutateQuest();
+          } finally {
+            releaseAccountStateLock(usernameLower);
+          }
         }
-        accountStateLocks.add(usernameLower);
-        try {
-          await mutateQuest();
-        } finally {
-          releaseAccountStateLock(usernameLower);
-        }
+      } finally {
+        if (duplicateProtectedQuestMutation) accountMutationLocks.delete(usernameLower);
       }
     } catch (err) {
       const reason = err instanceof Error ? err.message : "Unable to update quests.";
@@ -1706,13 +1728,8 @@ async function handleMessage(player: Player, raw: string) {
     }
 
     const usernameLower = player.username.toLowerCase();
-    if (accountStateLocks.has(usernameLower)) {
-      send(player.ws, { type: "login_reward_error", reason: "Account state is updating. Please try again." });
-      return;
-    }
-
-    accountStateLocks.add(usernameLower);
     try {
+      await runWithAccountStateLock(usernameLower, async () => {
       const periods = getLoginRewardPeriods();
       const claims = await dbGetLoginRewardClaims(usernameLower);
       const currentStatus = buildLoginRewardStatus(claims);
@@ -1762,11 +1779,10 @@ async function handleMessage(player: Player, raw: string) {
         { username: usernameLower, kind, rarity: chest.rarity, tier: chest.tier },
         "Login reward claimed",
       );
+      });
     } catch (err) {
       logger.error({ err, username: usernameLower, kind }, "Failed to claim login reward");
       send(player.ws, { type: "login_reward_error", reason: "Could not claim reward. Please try again." });
-    } finally {
-      releaseAccountStateLock(usernameLower);
     }
 
   // ── save_state ──────────────────────────────────────────────────────────────

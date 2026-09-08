@@ -23,11 +23,11 @@ Completed or claimed slots remain empty until universal exact-hour processing fi
 
 **How to apply:** claims schedule the next hour boundary; timer catch-up processes one slot per elapsed hour and stops at the purchased slot count.
 
-Gameplay quest events must wait for a concurrent account save rather than being rejected.
+Gameplay quest events, refreshes, slot fills, quest claims, and login rewards must wait for a concurrent account save rather than being rejected.
 
 **Why:** batch salvage can overlap autosave; rejecting on lock contention silently loses otherwise valid server-authoritative quest progress.
 
-**How to apply:** serialize gameplay-fact events with the account-state lock, while keeping duplicate-sensitive user economy mutations reject-on-overlap.
+**How to apply:** serialize gameplay facts, refreshes, slot fills, quest claims, and login rewards with the account-state lock; keep duplicate-sensitive refresh/add/upgrade requests reject-on-overlap.
 
 Map-specific quest progress earned inside the dungeon is deferred until exit and is applied only to quests for the map the player entered from; dungeon events must never act as a wildcard map.
 

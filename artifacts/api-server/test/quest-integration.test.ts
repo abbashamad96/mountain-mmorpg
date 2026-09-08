@@ -414,6 +414,54 @@ test("concurrent duplicate upgrades charge and mutate exactly once", async () =>
   }
 });
 
+test("autosaves do not turn quest refreshes or reward claims into busy errors", async () => {
+  const client = await login();
+  try {
+    client.send({ type: "quest_get" });
+    const initial = (await client.next((message) => message.type === "quest_state")).state;
+    const activeQuest = initial.quests.find((quest: Message) => !quest.completed);
+    assert.ok(activeQuest);
+
+    // save_state acquires the account lock before its database await. Sending
+    // the quest action immediately after it exercises the waiting path.
+    client.send({ type: "save_state", gameState: gameState() });
+    client.send({ type: "quest_refresh", questId: activeQuest.id });
+    const [saveResult, refreshResult] = await Promise.all([
+      client.next((message) => message.type === "state_saved"),
+      client.next((message) => message.type === "quest_state"),
+    ]);
+    assert.equal(saveResult.type, "state_saved");
+    assert.equal(refreshResult.type, "quest_state");
+
+    client.send({ type: "quest_get" });
+    const refreshedState = (await client.next((message) => message.type === "quest_state")).state;
+    const questToComplete = refreshedState.quests.find((quest: Message) => !quest.completed);
+    assert.ok(questToComplete);
+    const completed = await completeQuest(client, questToComplete);
+    assert.equal(completed.completed, true);
+
+    client.send({ type: "save_state", gameState: gameState() });
+    client.send({ type: "quest_claim", questId: completed.id });
+    const [claimSave, claimResult] = await Promise.all([
+      client.next((message) => message.type === "state_saved"),
+      client.next((message) => message.type === "quest_reward_claimed"),
+    ]);
+    assert.equal(claimSave.type, "state_saved");
+    assert.equal(claimResult.reward.xp > 0, true);
+
+    client.send({ type: "save_state", gameState: gameState() });
+    client.send({ type: "login_reward_claim", kind: "daily" });
+    const [loginSave, loginReward] = await Promise.all([
+      client.next((message) => message.type === "state_saved"),
+      client.next((message) => message.type === "login_reward_claimed"),
+    ]);
+    assert.equal(loginSave.type, "state_saved");
+    assert.equal(loginReward.kind, "daily");
+  } finally {
+    await client.close();
+  }
+});
+
 test("protocol rejects malformed quest events and duplicate mutation", async () => {
   const client = await login();
   try {
