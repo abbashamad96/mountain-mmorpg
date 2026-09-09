@@ -10,3 +10,4 @@
 - [Render schema bootstrap](render-schema-bootstrap.md) — Render deploys do not apply Drizzle schema changes automatically; runtime-created tables need an idempotent startup guard.
 - [Quest authority and timers](quest-authority-and-timers.md) — quest progress/economy live outside client game saves; generation locks rewards, and empty slots refill only on universal hour boundaries.
 - [Stripe ruby credit idempotency](stripe-ruby-credit-idempotency.md) — Stripe Checkout session IDs are one-time credit keys; ledger insertion and balance mutation must share one transaction.
+- [Autosave snapshot ordering](autosave-snapshot-ordering.md) — never trigger saves from revision acknowledgements; serialize and coalesce snapshots so dungeon inventory/depth cannot move backward.

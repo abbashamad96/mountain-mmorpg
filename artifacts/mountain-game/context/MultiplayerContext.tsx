@@ -231,7 +231,7 @@ interface MultiplayerContextType {
   register: (username: string, password: string, gameState: unknown, email: string) => void;
   login: (username: string, password: string) => void;
   logout: () => void;
-  saveGameState: (state: unknown, expectedRevision?: number, expectedUsername?: string) => void;
+  saveGameState: (state: unknown, expectedUsername?: string) => void;
   stateRevision: number;
   forgotPassword: (email: string) => Promise<void>;
   clearForgotState: () => void;
@@ -491,6 +491,31 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
       pendingMessagesRef.current.push(data);
     }
   }, []);
+
+  type PendingGameSave = {
+    state: unknown;
+    username?: string;
+  };
+  const saveInFlightRef = useRef(false);
+  const pendingGameSaveRef = useRef<PendingGameSave | null>(null);
+
+  const sendGameSaveNow = useCallback((request: PendingGameSave) => {
+    saveInFlightRef.current = true;
+    sendWs({
+      type: "save_state",
+      gameState: request.state,
+      baselineGold: lastConfirmedGoldRef.current,
+      stateRevision: stateRevisionRef.current,
+      clientUsername: request.username ?? authUsernameRef.current ?? undefined,
+    });
+  }, [sendWs]);
+
+  const finishGameSave = useCallback(() => {
+    saveInFlightRef.current = false;
+    const pending = pendingGameSaveRef.current;
+    pendingGameSaveRef.current = null;
+    if (pending) sendGameSaveNow(pending);
+  }, [sendGameSaveNow]);
 
   const connect = useCallback(() => {
     const configuredWsUrl = process.env.EXPO_PUBLIC_API_WS_URL?.trim();
@@ -872,7 +897,14 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
             setStateRevision(revision);
           }
         }
+        // Only one save may be in flight. If gameplay changed while this save
+        // was pending, send the newest coalesced snapshot with the new revision.
+        finishGameSave();
       } else if (msg.type === "state_conflict") {
+        // A real authoritative conflict invalidates both the active save and
+        // any snapshot queued behind it.
+        saveInFlightRef.current = false;
+        pendingGameSaveRef.current = null;
         // A stale autosave must never overwrite the authoritative account state.
         // Replace the local snapshot and revision so the next save starts fresh.
         if (msg.stateRevision !== undefined) {
@@ -901,6 +933,8 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           if (serverGold !== undefined) lastConfirmedGoldRef.current = Number(serverGold);
         }
       } else if (msg.type === "auth_ok") {
+        saveInFlightRef.current = false;
+        pendingGameSaveRef.current = null;
         const newUserLower = msg.username.toLowerCase();
         const switched = prevAuthUsernameRef.current !== null &&
                          prevAuthUsernameRef.current !== newUserLower;
@@ -1315,6 +1349,8 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         wsRef.current = null;
       }
       authReadyRef.current = false;
+      saveInFlightRef.current = false;
+      pendingGameSaveRef.current = null;
       if (heartbeatIntervalRef.current) { clearInterval(heartbeatIntervalRef.current); heartbeatIntervalRef.current = null; }
       setStatus("disconnected");
       // If we were waiting for auth and got disconnected, clear the spinner
@@ -1326,7 +1362,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     };
 
     ws.onerror = () => { ws.close(); };
-  }, [sendWs]);
+  }, [finishGameSave, sendWs]);
 
   connectRef.current = connect;
 
@@ -1519,6 +1555,8 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     authReadyRef.current = false;
     stateRevisionRef.current = 0;
     setStateRevision(0);
+    saveInFlightRef.current = false;
+    pendingGameSaveRef.current = null;
     AsyncStorage.removeItem(AUTH_TOKEN_KEY);
     AsyncStorage.removeItem(AUTH_USER_KEY);
     // Wipe local game state immediately so the next login sees a clean slate
@@ -1542,17 +1580,17 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
 
   const saveGameState = useCallback((
     state: unknown,
-    expectedRevision = stateRevisionRef.current,
     expectedUsername = authUsernameRef.current ?? undefined,
   ) => {
-    sendWs({
-      type: "save_state",
-      gameState: state,
-      baselineGold: lastConfirmedGoldRef.current,
-      stateRevision: expectedRevision,
-      clientUsername: expectedUsername,
-    });
-  }, [sendWs]);
+    const request = { state, username: expectedUsername };
+    if (saveInFlightRef.current) {
+      // Coalesce all changes made while a save is active. Inventory and depth
+      // must move forward together rather than replaying intermediate runs.
+      pendingGameSaveRef.current = request;
+      return;
+    }
+    sendGameSaveNow(request);
+  }, [sendGameSaveNow]);
 
   const clearServerGameState = useCallback(() => {
     setServerGameState(null);

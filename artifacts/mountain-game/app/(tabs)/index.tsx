@@ -1064,7 +1064,6 @@ export default function GameScreen() {
     isAuthenticated,
     authUsername,
     serverGameState,
-    stateRevision,
     clearServerGameState,
     saveGameState,
     accountSwitched,
@@ -1272,15 +1271,14 @@ export default function GameScreen() {
     if (!isAuthenticated || status !== "connected" || !authUsername || serverGameState !== null) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
     const saveUsername = authUsername.trim().toLowerCase();
-    const saveRevision = stateRevision;
     const snapshot = gameState;
     saveTimer.current = setTimeout(() => {
-      saveGameState(snapshot, saveRevision, saveUsername);
+      saveGameState(snapshot, saveUsername);
     }, 1000);
     return () => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
     };
-  }, [gameState, isAuthenticated, status, authUsername, stateRevision, serverGameState, saveGameState]);
+  }, [gameState, isAuthenticated, status, authUsername, serverGameState, saveGameState]);
 
   // ── Energy regen + UI tick timer (forces re-render every second for countdown) ────
   const [, setTick] = useState(0);
