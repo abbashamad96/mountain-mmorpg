@@ -14,7 +14,6 @@ interface Props {
   error: string | null;
   claimed: QuestReward | null;
   onClose: () => void;
-  onRefresh: () => void;
   onRefreshQuest: (id: string) => void;
   onAddQuest: () => void;
   onClaim: (id: string) => void;
@@ -63,7 +62,6 @@ export function QuestModal(props: Props) {
 
   useEffect(() => {
     if (!props.visible) return;
-    props.onRefresh();
     setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
@@ -176,9 +174,6 @@ export function QuestModal(props: Props) {
                   onAction={() => props.onClaim(quest.id)}
                 />
               ))}
-              {props.loading && (
-                <Text style={styles.loading}>CONTACTING QUEST BOARD…</Text>
-              )}
             </ScrollView>
 
             <FantasyButton

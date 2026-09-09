@@ -1088,7 +1088,6 @@ export default function GameScreen() {
     questClaimed,
     clearQuestClaimed,
     clearQuestError,
-    refreshQuests,
     refreshQuest,
     addQuest,
     claimQuest,
@@ -2419,7 +2418,6 @@ export default function GameScreen() {
         error={questError}
         claimed={questClaimed}
         onClose={() => setShowQuests(false)}
-        onRefresh={refreshQuests}
         onRefreshQuest={refreshQuest}
         onAddQuest={addQuest}
         onClaim={claimQuest}
