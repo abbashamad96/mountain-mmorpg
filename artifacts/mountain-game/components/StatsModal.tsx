@@ -121,7 +121,8 @@ const INVENTORY_CATEGORIES: { key: InventoryCategory; label: string; icon: strin
 ];
 
 const MAX_INVENTORY_CELLS = 36;
-const MAX_INVENTORY_SCAN = 72;
+// Keep eager image decoding bounded without limiting what the inventory renders.
+const MAX_INVENTORY_PREFETCH = 72;
 const EMPTY_MATERIAL_COUNTS: Record<MaterialType, number> = {
   Ore: 0,
   Wood: 0,
@@ -628,7 +629,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
 
   const validItemBag = useMemo(() => {
     if (!inventoryReady) return [];
-    return itemBag.slice(0, MAX_INVENTORY_SCAN).filter((item) =>
+    return itemBag.filter((item) =>
       item &&
       typeof item.id === "string" &&
       typeof item.name === "string" &&
@@ -660,7 +661,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     const grouped: Record<MaterialType, MaterialEntry[]> = {
       Ore: [], Wood: [], Herb: [], Leather: [], RubyShard: [],
     };
-    for (const entry of materials.slice(0, MAX_INVENTORY_SCAN)) {
+    for (const entry of materials) {
       if (
         entry?.material &&
         Object.prototype.hasOwnProperty.call(grouped, entry.material.type) &&
@@ -678,7 +679,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
   const chestStacks = useMemo(() => {
     if (!inventoryReady) return [];
     const stacks = new Map<string, ChestStack>();
-    for (const chest of chestBag.slice(0, MAX_INVENTORY_SCAN)) {
+    for (const chest of chestBag) {
       if (!chest || !isItemRarity(chest.rarity) || !isItemTier(chest.tier)) continue;
       const key = `${chest.rewardType ?? "standard"}|${chest.rarity}|${chest.tier}`;
       const existing = stacks.get(key);
@@ -712,15 +713,16 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
   useEffect(() => {
     if (!visible || !inventoryReady) return;
     const sources = [
-      ...validItemBag.map((item) => getItemImageSource(item.slot, item.rarity)),
-      ...groupedInventory.Ore.map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
-      ...groupedInventory.Wood.map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
-      ...groupedInventory.Herb.map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
-      ...groupedInventory.Leather.map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
-      ...groupedInventory.RubyShard.map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
-      ...chestStacks.map(({ rep }) => getChestImageSource(rep.rarity)),
-      ...potionStacks.map(({ rep }) => getPotionImageSource(rep.type, rep.rarity)),
+      ...validItemBag.slice(0, MAX_INVENTORY_PREFETCH).map((item) => getItemImageSource(item.slot, item.rarity)),
+      ...groupedInventory.Ore.slice(0, MAX_INVENTORY_PREFETCH).map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
+      ...groupedInventory.Wood.slice(0, MAX_INVENTORY_PREFETCH).map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
+      ...groupedInventory.Herb.slice(0, MAX_INVENTORY_PREFETCH).map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
+      ...groupedInventory.Leather.slice(0, MAX_INVENTORY_PREFETCH).map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
+      ...groupedInventory.RubyShard.slice(0, MAX_INVENTORY_PREFETCH).map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
+      ...chestStacks.slice(0, MAX_INVENTORY_PREFETCH).map(({ rep }) => getChestImageSource(rep.rarity)),
+      ...potionStacks.slice(0, MAX_INVENTORY_PREFETCH).map(({ rep }) => getPotionImageSource(rep.type, rep.rarity)),
       ...toolBag
+        .slice(0, MAX_INVENTORY_PREFETCH)
         .filter((tool) => tool && isToolType(tool.type) && isItemRarity(tool.rarity))
         .map((tool) => getToolImageSource(tool.type, tool.rarity)),
     ];
@@ -747,7 +749,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
 
     if (inventoryCategory === "equipment") {
       const candidates: GameItem[] = [];
-      for (const item of itemBag.slice(0, MAX_INVENTORY_SCAN)) {
+      for (const item of itemBag) {
         if (
           !item ||
           typeof item.id !== "string" ||
@@ -765,7 +767,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     }
     if (inventoryCategory === "tools") {
       const candidates: GatheringTool[] = [];
-      for (const tool of toolBag.slice(0, MAX_INVENTORY_SCAN)) {
+      for (const tool of toolBag) {
         if (
           !tool ||
           typeof tool.id !== "string" ||
@@ -780,7 +782,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     }
     if (inventoryCategory === "potions") {
       const stacks = new Map<string, PotionStack>();
-      for (const potion of potionBag.slice(0, MAX_INVENTORY_SCAN)) {
+      for (const potion of potionBag) {
         if (
           !potion ||
           typeof potion.id !== "string" ||
@@ -801,7 +803,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     }
     if (inventoryCategory === "chests") {
       const stacks = new Map<string, ChestStack>();
-      for (const chest of chestBag.slice(0, MAX_INVENTORY_SCAN)) {
+      for (const chest of chestBag) {
         if (!chest || !isItemRarity(chest.rarity) || !isItemTier(chest.tier)) continue;
         const key = `${chest.rewardType ?? "standard"}|${chest.rarity}|${chest.tier}`;
         const existing = stacks.get(key);
@@ -818,7 +820,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     };
     const type = materialType[inventoryCategory as keyof typeof materialType];
     const sorted: MaterialEntry[] = [];
-    for (const entry of materials.slice(0, MAX_INVENTORY_SCAN)) {
+    for (const entry of materials) {
       if (
         !entry?.material ||
         entry.material.type !== type ||
