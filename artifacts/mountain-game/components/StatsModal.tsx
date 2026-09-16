@@ -21,6 +21,7 @@ import {
   GameItem,
   ITEM_RARITIES,
   ITEM_RARITY_COLORS,
+  ITEM_QUALITIES,
   ITEM_QUALITY_COLORS,
   formatChestName,
   ItemRarity,
@@ -139,11 +140,20 @@ const inventoryRarityRank = (rarity: unknown) => {
 };
 
 const compareInventoryRarityTier = (
-  a: { rarity?: unknown; tier?: number },
-  b: { rarity?: unknown; tier?: number },
+  a: { rarity?: unknown; tier?: number; quality?: unknown },
+  b: { rarity?: unknown; tier?: number; quality?: unknown },
 ) => {
   const rarityDifference = inventoryRarityRank(a.rarity) - inventoryRarityRank(b.rarity);
-  return rarityDifference || (a.tier ?? 0) - (b.tier ?? 0);
+  if (rarityDifference) return rarityDifference;
+  const tierDifference = (a.tier ?? 0) - (b.tier ?? 0);
+  if (tierDifference) return tierDifference;
+  const qualityA = typeof a.quality === "string"
+    ? ITEM_QUALITIES.indexOf(a.quality as (typeof ITEM_QUALITIES)[number])
+    : -1;
+  const qualityB = typeof b.quality === "string"
+    ? ITEM_QUALITIES.indexOf(b.quality as (typeof ITEM_QUALITIES)[number])
+    : -1;
+  return qualityA - qualityB;
 };
 
 const EquipmentInventoryCell = React.memo(function EquipmentInventoryCell({
