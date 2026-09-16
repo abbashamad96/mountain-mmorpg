@@ -1513,9 +1513,16 @@ async function handleMessage(player: Player, raw: string) {
         stateRevision: player.stateRevision,
         yourId: username,
       });
-      await sendLoginRewardStatus(player);
-      await sendQuestState(player);
-      await sendMessageHistory(player.ws, username.toLowerCase());
+      const safePostRegistrationStep = async (step: string, task: () => Promise<void>) => {
+        try {
+          await task();
+        } catch (err) {
+          logger.error({ err, username, step }, "Post-registration sync failed");
+        }
+      };
+      await safePostRegistrationStep("login_rewards", () => sendLoginRewardStatus(player));
+      await safePostRegistrationStep("quests", () => sendQuestState(player));
+      await safePostRegistrationStep("messages", () => sendMessageHistory(player.ws, username.toLowerCase()));
       send(player.ws, { type: "friend_list", friends: [], requests: [] });
       send(player.ws, { type: "trade_list", trades: [] });
       dbUpdateLastSeen(username.toLowerCase()).catch(() => {});
