@@ -10,8 +10,12 @@ const pendingUris = new Set<string>();
 export function preloadImageSources(sources: ImageSourcePropType[]) {
   const uris = new Set<string>();
   for (const source of sources) {
-    const uri = Image.resolveAssetSource(source)?.uri;
-    if (uri && !pendingUris.has(uri)) uris.add(uri);
+    try {
+      const uri = Image.resolveAssetSource(source)?.uri;
+      if (uri && !pendingUris.has(uri)) uris.add(uri);
+    } catch {
+      // A malformed legacy inventory entry must never take down the modal.
+    }
   }
 
   for (const uri of uris) pendingUris.add(uri);

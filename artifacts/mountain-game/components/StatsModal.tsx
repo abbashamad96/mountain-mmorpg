@@ -628,7 +628,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
 
   const validItemBag = useMemo(() => {
     if (!inventoryReady) return [];
-    return itemBag.filter((item) =>
+    return itemBag.slice(0, MAX_INVENTORY_SCAN).filter((item) =>
       item &&
       typeof item.id === "string" &&
       typeof item.name === "string" &&
@@ -660,7 +660,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     const grouped: Record<MaterialType, MaterialEntry[]> = {
       Ore: [], Wood: [], Herb: [], Leather: [], RubyShard: [],
     };
-    for (const entry of materials) {
+    for (const entry of materials.slice(0, MAX_INVENTORY_SCAN)) {
       if (
         entry?.material &&
         Object.prototype.hasOwnProperty.call(grouped, entry.material.type) &&
@@ -678,7 +678,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
   const chestStacks = useMemo(() => {
     if (!inventoryReady) return [];
     const stacks = new Map<string, ChestStack>();
-    for (const chest of chestBag) {
+    for (const chest of chestBag.slice(0, MAX_INVENTORY_SCAN)) {
       if (!chest || !isItemRarity(chest.rarity) || !isItemTier(chest.tier)) continue;
       const key = `${chest.rewardType ?? "standard"}|${chest.rarity}|${chest.tier}`;
       const existing = stacks.get(key);
