@@ -131,6 +131,21 @@ const EMPTY_MATERIAL_COUNTS: Record<MaterialType, number> = {
   RubyShard: 0,
 };
 
+const inventoryRarityRank = (rarity: unknown) => {
+  if (typeof rarity !== "string") return Number.MAX_SAFE_INTEGER;
+  const itemRank = ITEM_RARITIES.indexOf(rarity as ItemRarity);
+  if (itemRank >= 0) return itemRank;
+  return RARITIES.indexOf(rarity as (typeof RARITIES)[number]);
+};
+
+const compareInventoryRarityTier = (
+  a: { rarity?: unknown; tier?: number },
+  b: { rarity?: unknown; tier?: number },
+) => {
+  const rarityDifference = inventoryRarityRank(a.rarity) - inventoryRarityRank(b.rarity);
+  return rarityDifference || (a.tier ?? 0) - (b.tier ?? 0);
+};
+
 const EquipmentInventoryCell = React.memo(function EquipmentInventoryCell({
   item,
   selected,
@@ -647,8 +662,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     for (const item of validItemBag) grouped.get(item.slot)?.push(item);
     for (const items of grouped.values()) {
       items.sort((a, b) => {
-        const rarityDifference = ITEM_RARITIES.indexOf(b.rarity) - ITEM_RARITIES.indexOf(a.rarity);
-        return rarityDifference || b.tier - a.tier;
+        return compareInventoryRarityTier(a, b);
       });
     }
     return grouped;
@@ -674,6 +688,12 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
         grouped[entry.material.type].push(entry);
       }
     }
+    for (const entries of Object.values(grouped)) {
+      entries.sort((a, b) => {
+        const rarityDifference = inventoryRarityRank(a.material.rarity) - inventoryRarityRank(b.material.rarity);
+        return rarityDifference || a.material.version - b.material.version;
+      });
+    }
     return grouped;
   }, [inventoryReady, materials]);
   const chestStacks = useMemo(() => {
@@ -686,7 +706,10 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
       if (existing) existing.count++;
       else stacks.set(key, { rep: chest, count: 1 });
     }
-    return Array.from(stacks.values());
+    return Array.from(stacks.values()).sort((a, b) =>
+      compareInventoryRarityTier(a.rep, b.rep)
+      || String(a.rep.rewardType ?? "standard").localeCompare(String(b.rep.rewardType ?? "standard")),
+    );
   }, [chestBag, inventoryReady]);
   const potionStacks = useMemo(() => {
     if (!inventoryReady) return [];
@@ -705,7 +728,10 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
       if (existing) existing.count++;
       else stacks.set(key, { rep: potion, count: 1 });
     }
-    return Array.from(stacks.values());
+    return Array.from(stacks.values()).sort((a, b) =>
+      compareInventoryRarityTier(a.rep, b.rep)
+      || a.rep.type.localeCompare(b.rep.type),
+    );
   }, [inventoryReady, potionBag]);
 
   // Decode only the art represented by this player's inventory. This runs

@@ -17,6 +17,7 @@ import {
   TOOL_RARITY_COLORS,
   ToolType,
 } from "@/lib/tools";
+import { ITEM_RARITIES } from "@/lib/items";
 import { useGame } from "@/context/GameContext";
 import { ToolImage } from "./ToolImage";
 
@@ -126,7 +127,9 @@ export function ToolsTab({ onListOnAh }: ToolsTabProps) {
         </View>
       ) : (
         <View style={styles.bagList}>
-          {toolBag.map((tool) => {
+          {[...toolBag]
+            .sort((a, b) => ITEM_RARITIES.indexOf(a.rarity) - ITEM_RARITIES.indexOf(b.rarity))
+            .map((tool) => {
             const rc = TOOL_RARITY_COLORS[tool.rarity] ?? "#9CA3AF";
             const isSelected = selectedBagId === tool.id;
             return (
