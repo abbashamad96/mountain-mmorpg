@@ -62,6 +62,10 @@ const SPLASH: Record<MaterialType, Record<RarityName, ImageSourcePropType>> = {
   },
 };
 
+export function getMaterialImageSource(type: MaterialType, rarity: RarityName) {
+  return SPLASH[type][rarity];
+}
+
 const RARITY_BORDER_W: Record<RarityName, number> = {
   Common:    1,
   Uncommon:  1.5,

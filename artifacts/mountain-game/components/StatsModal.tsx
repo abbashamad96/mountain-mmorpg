@@ -30,18 +30,19 @@ import {
   PotionType,
 } from "@/lib/items";
 import { GatheringTool, TOOL_TYPES, ToolType } from "@/lib/tools";
-import { MaterialImage } from "./MaterialImage";
+import { getMaterialImageSource, MaterialImage } from "./MaterialImage";
 import { RarityText } from "./RarityText";
 import { EquipmentTab } from "./EquipmentTab";
-import { ChestImage } from "./ChestImage";
+import { ChestImage, getChestImageSource } from "./ChestImage";
 import { ChestOpenModal } from "./ChestOpenModal";
 import { ItemBagModal } from "./ItemBagModal";
-import { ItemImage } from "./ItemImage";
-import { PotionImage } from "./PotionImage";
+import { getItemImageSource, ItemImage } from "./ItemImage";
+import { getPotionImageSource, PotionImage } from "./PotionImage";
 import { PotionBagModal } from "./PotionBagModal";
 import { ToolsTab } from "./ToolsTab";
-import { ToolImage } from "./ToolImage";
+import { getToolImageSource, ToolImage } from "./ToolImage";
 import { SalvageResultView } from "./SalvageResultView";
+import { preloadImageSources } from "@/lib/imagePreload";
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
@@ -493,7 +494,7 @@ const brm = StyleSheet.create({
 // ─── Main modal ───────────────────────────────────────────────────────────────
 
 export function StatsModal({ visible, onClose, defaultTab = "inventory", onListOnAh, onListItemOnAh, onListPotionOnAh, onListToolOnAh }: StatsModalProps) {
-  const { gameState, addItemToBag, addPotionToBag, removeChestFromBag, equipItem, removeItemFromBag, consumePotion, removePotionFromBag, addToolToBag, salvageItem, salvageItems, sellItemToNpc } = useGame();
+  const { gameState, addItemToBag, addPotionToBag, removeChestFromBag, equipItem, removeItemFromBag, consumePotion, removePotionFromBag, addToolToBag, salvageItem, salvageItems, sellItemToNpc, sellItemsToNpc } = useGame();
   const { fillBuyOrder, recordQuestEvent } = useMultiplayer();
   const char = gameState.character;
   const [selectedEntry, setSelectedEntry] = useState<MaterialEntry | null>(null);
@@ -528,8 +529,10 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
       active = false;
       interaction.cancel();
     };
-  }, [visible, defaultTab, gameState.character.materials]);
-  const [expandedSlots, setExpandedSlots] = useState<Set<string>>(new Set(["Wood", "Ore", "Herb", "Leather", "Chests", "Potions", "Weapon", "Armor", "Boots", "Helmet", "Amulet", "Ring"]));
+  }, [visible, defaultTab]);
+  // Keep the first modal frame cheap. Users can expand the sections they need;
+  // rendering every section on open forces every splash image to decode at once.
+  const [expandedSlots, setExpandedSlots] = useState<Set<string>>(new Set());
   const [multiSelectMode, setMultiSelectMode] = useState(false);
   const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(new Set());
 
@@ -590,17 +593,14 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     });
   };
   const handleBatchSellNpc = () => {
-    const items: { name: string; rarity: string; slot: string; gold: number }[] = [];
-    let total = 0;
-    selectedItemIds.forEach(id => {
-      const item = char.itemBag.find(i => i.id === id);
-      if (!item) return;
-      const g = sellItemToNpc(id);
-      if (g) {
-        total += g;
-        items.push({ name: item.name, rarity: item.rarity, slot: item.slot, gold: g });
-      }
-    });
+    const sold = sellItemsToNpc(selectedItemIds);
+    const items = sold.map(({ item, gold }) => ({
+      name: item.name,
+      rarity: item.rarity,
+      slot: item.slot,
+      gold,
+    }));
+    const total = items.reduce((sum, item) => sum + item.gold, 0);
     exitMultiSelect();
     setBatchResult({ open: true, action: "sell", count: items.length, totalGold: total, items });
   };
@@ -626,7 +626,9 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     return materialCounts[materialType[category as keyof typeof materialType]];
   };
 
-  const validItemBag = useMemo(() => itemBag.filter((item) =>
+  const validItemBag = useMemo(() => {
+    if (!inventoryReady) return [];
+    return itemBag.filter((item) =>
       item &&
       typeof item.id === "string" &&
       typeof item.name === "string" &&
@@ -635,8 +637,10 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
       isItemTier(item.tier) &&
       isItemQuality(item.quality) &&
       isItemStats(item.stats),
-    ), [itemBag]);
+    );
+  }, [inventoryReady, itemBag]);
   const equipmentBySlot = useMemo(() => {
+    if (!inventoryReady) return new Map<string, GameItem[]>();
     const slots = ["Weapon", "Armor", "Boots", "Helmet", "Amulet", "Ring"];
     const grouped = new Map<string, GameItem[]>(slots.map((slot) => [slot, []]));
     for (const item of validItemBag) grouped.get(item.slot)?.push(item);
@@ -647,7 +651,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
       });
     }
     return grouped;
-  }, [validItemBag]);
+  }, [inventoryReady, validItemBag]);
   const openBagItem = useCallback((item: GameItem) => setSelectedBagItem(item), []);
   const groupedInventory = useMemo(() => {
     if (!inventoryReady) {
@@ -702,6 +706,26 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     }
     return Array.from(stacks.values());
   }, [inventoryReady, potionBag]);
+
+  // Decode only the art represented by this player's inventory. This runs
+  // after interactions have settled and does not delay the modal opening.
+  useEffect(() => {
+    if (!visible || !inventoryReady) return;
+    const sources = [
+      ...validItemBag.map((item) => getItemImageSource(item.slot, item.rarity)),
+      ...groupedInventory.Ore.map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
+      ...groupedInventory.Wood.map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
+      ...groupedInventory.Herb.map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
+      ...groupedInventory.Leather.map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
+      ...groupedInventory.RubyShard.map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
+      ...chestStacks.map(({ rep }) => getChestImageSource(rep.rarity)),
+      ...potionStacks.map(({ rep }) => getPotionImageSource(rep.type, rep.rarity)),
+      ...toolBag
+        .filter((tool) => tool && isToolType(tool.type) && isItemRarity(tool.rarity))
+        .map((tool) => getToolImageSource(tool.type, tool.rarity)),
+    ];
+    preloadImageSources(sources);
+  }, [chestStacks, groupedInventory, inventoryReady, potionStacks, toolBag, validItemBag, visible]);
 
   const inventoryCells = useMemo(() => {
     if (!inventoryReady || activeTab !== "inventory") return [];

@@ -46,6 +46,10 @@ const TOOL_IMAGES: Record<ToolType, Record<ItemRarity, any>> = {
   },
 };
 
+export function getToolImageSource(type: ToolType, rarity: ItemRarity) {
+  return TOOL_IMAGES[type][rarity];
+}
+
 interface ToolImageProps {
   type: ToolType;
   rarity: ItemRarity;

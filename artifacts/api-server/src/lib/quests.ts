@@ -466,6 +466,10 @@ export async function recordQuestEvent(
   )
     throw new Error("Invalid quest event.");
   const isDungeonEvent = mapId === DUNGEON_MAP_CONTEXT;
+  // The server owns the dungeon's entry-map context. Older clients may still
+  // send "dungeon", but area-specific quests should progress immediately
+  // against the map where the run began.
+  const effectiveMapId = isDungeonEvent ? questMapContext(gameState) : mapId;
   if (
     !isDungeonEvent &&
     mapId !== undefined &&
@@ -486,14 +490,7 @@ export async function recordQuestEvent(
   };
   for (const q of s.quests) {
     if (q.completed || !category[type]?.includes(q.category)) continue;
-    if (isDungeonEvent && q.mapId) {
-      q.dungeonProgress = Math.min(
-        q.requirement,
-        Number(q.dungeonProgress ?? 0) + a,
-      );
-      continue;
-    }
-    if (matchesQuestEvent(q, category[type] ?? [], mapId)) {
+    if (matchesQuestEvent(q, category[type] ?? [], effectiveMapId)) {
       q.progress = Math.min(q.requirement, q.progress + a);
       q.completed = q.progress >= q.requirement;
     }

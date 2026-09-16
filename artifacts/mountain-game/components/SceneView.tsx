@@ -195,8 +195,27 @@ export function SceneView({ scene, artIndex, mapId, isDungeon = false, dungeonLe
   }, [artIndex]);
 
   const bgPool = MAP_BG_IMAGES[mapId];
-  const bgImage = bgPool[artIndex % bgPool.length];
+  const bgIndex = artIndex % bgPool.length;
+  const bgImage = bgPool[bgIndex];
   const location = MAP_LOCATION[mapId];
+
+  // Warm the current and next scene image while the current one is visible.
+  // Loading the whole map pool up front makes the first screen heavier and
+  // wastes work for maps the player may never visit.
+  useEffect(() => {
+    const nextImage = bgPool[(bgIndex + 1) % bgPool.length];
+    const sources = [bgImage, nextImage].filter(
+      (source): source is number => typeof source === "number",
+    );
+    if (sources.length === 0) return;
+    Promise.all(
+      sources.map((source) =>
+        Image.prefetch(Image.resolveAssetSource(source).uri),
+      ),
+    ).catch((error: unknown) => {
+      console.warn("[SceneView] Could not preload scene art", error);
+    });
+  }, [artIndex, bgIndex, bgImage, bgPool]);
 
   const dungeonSubtitle = DUNGEON_SUBTITLES[dungeonLevel % DUNGEON_SUBTITLES.length];
 

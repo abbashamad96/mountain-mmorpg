@@ -49,6 +49,10 @@ const POTION_SPLASH: Record<PotionType, Record<PotionRarity, any>> = {
   },
 };
 
+export function getPotionImageSource(type: PotionType, rarity: PotionRarity) {
+  return POTION_SPLASH[type][rarity];
+}
+
 // ─── Rarity effects ───────────────────────────────────────────────────────
 
 const RARITY_GLOW_RINGS: Record<PotionRarity, number> = {

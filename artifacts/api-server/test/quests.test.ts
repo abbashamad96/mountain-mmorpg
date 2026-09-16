@@ -200,15 +200,15 @@ test("quest slot capacity is capped at seven", () => {
   );
 });
 
-test("dungeon quest events wait instead of progressing specific map quests", () => {
+test("dungeon quest events progress the entry map immediately", () => {
   const mapQuest = quest({ category: "map_materials", mapId: "m7" });
   assert.equal(
     questTestHelpers.matchesEvent(mapQuest, ["map_materials"], "m1"),
     false,
   );
   assert.equal(
-    questTestHelpers.matchesEvent(mapQuest, ["map_materials"], "dungeon"),
-    false,
+    questTestHelpers.matchesEvent(mapQuest, ["map_materials"], "m7"),
+    true,
   );
   assert.equal(
     questTestHelpers.matchesEvent(quest({ category: "all_materials" }), ["all_materials"], "dungeon"),

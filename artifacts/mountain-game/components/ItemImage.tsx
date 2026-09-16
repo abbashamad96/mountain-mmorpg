@@ -70,6 +70,10 @@ const EQUIPMENT_SPLASH: Record<ItemSlot, Record<ItemRarity, any>> = {
   },
 };
 
+export function getItemImageSource(slot: ItemSlot, rarity: ItemRarity) {
+  return EQUIPMENT_SPLASH[slot][rarity];
+}
+
 // ─── Rarity effects ───────────────────────────────────────────────────────────
 
 const RARITY_GLOW_RINGS: Record<ItemRarity, number> = {

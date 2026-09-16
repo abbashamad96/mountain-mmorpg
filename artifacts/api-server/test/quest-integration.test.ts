@@ -253,7 +253,7 @@ test("authenticated clients can progress, refresh, claim, and receive authoritat
   }
 });
 
-test("dungeon-specific quest progress is applied to the entry map on exit", async () => {
+test("dungeon-specific quest progress is applied to the entry map during the run", async () => {
   const client = await login();
   try {
     client.send({ type: "quest_get" });
@@ -312,7 +312,7 @@ test("dungeon-specific quest progress is applied to the entry map on exit", asyn
       type: "quest_event",
       eventType: "explores",
       amount: 2,
-      mapId: "dungeon",
+      mapId: "m3",
     });
     const duringDungeon = (
       await client.next((message) => message.type === "quest_state")
@@ -326,10 +326,10 @@ test("dungeon-specific quest progress is applied to the entry map on exit", asyn
     const progressingGlobalQuest = duringDungeon.quests.find(
       (quest: Message) => quest.id === "global-explore-quest",
     );
-    assert.equal(pendingMapQuest.progress, 0);
-    assert.equal(pendingMapQuest.dungeonProgress, 2);
+    assert.equal(pendingMapQuest.progress, 2);
+    assert.equal(pendingMapQuest.dungeonProgress, undefined);
     assert.equal(pendingOtherMapQuest.progress, 0);
-    assert.equal(pendingOtherMapQuest.dungeonProgress, 2);
+    assert.equal(pendingOtherMapQuest.dungeonProgress, undefined);
     assert.equal(progressingGlobalQuest.progress, 2);
 
     client.send({ type: "quest_dungeon_exit", mapId: "m3" });

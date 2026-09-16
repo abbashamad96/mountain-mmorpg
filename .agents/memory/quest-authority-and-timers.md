@@ -35,8 +35,8 @@ Account saves wait behind an in-flight quest mutation before validating and pers
 
 **How to apply:** keep the save's revision check inside the account lock so an exited snapshot can persist after the quest-exit mutation, while stale revisions still receive a conflict.
 
-Map-specific quest progress earned inside the dungeon is deferred until exit and is applied only to quests for the map the player entered from; monster kills use that entry map immediately, while dungeon exploration/material progress remains deferred.
+Map-specific quest progress earned inside the dungeon uses the map the player entered from immediately; legacy `"dungeon"` events are resolved server-side against that same entry-map context.
 
-**Why:** the dungeon is not one of the overworld maps, so treating its event context as matching every map-specific quest caused progress to appear on the wrong objectives.
+**Why:** players need area quests to advance during a run, while the dungeon itself is not an overworld map and must not match every map-specific objective.
 
-**How to apply:** map-specific quests retain their map identity when generated in the dungeon; monster events report the entry map directly, while other map-specific events accumulate hidden pending dungeon progress and flush against the saved entry map on exit. Global quests may continue progressing immediately.
+**How to apply:** clients report the saved entry map for every dungeon gameplay event; the server also resolves older `"dungeon"` messages through the authenticated game-state context. Keep exit handling idempotent for any old pending progress.

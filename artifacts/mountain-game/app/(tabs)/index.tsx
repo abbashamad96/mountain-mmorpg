@@ -1201,10 +1201,10 @@ export default function GameScreen() {
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
 
   const char = gameState.character;
-  const questMapId = char.inDungeon ? "dungeon" : gameState.currentMap;
-  // Dungeon battles count toward the overworld map the run started from.
-  // Other dungeon objectives stay deferred until the run exits.
-  const questMonsterMapId = char.inDungeon
+  // Dungeon events belong to the overworld area where the run began. Sending
+  // that map keeps area-specific quests progressing during the run instead of
+  // waiting for the exit message.
+  const questMapId = char.inDungeon
     ? char.lastMapBeforeEntry
     : gameState.currentMap;
 
@@ -1763,7 +1763,7 @@ export default function GameScreen() {
           // React's functional-update batching, so they preserve dungeonCurrentHp.
           const { leveledUp: dungeonLeveledUp, newLevel: dungeonNewLevel } = setDungeonHpAndRegen(remainingHp);
           recordNpcVictory(npc, Math.max(char.dungeonLevel ?? 0, dungeonNewLevel));
-           recordQuestEvent("monsters", 1, questMonsterMapId);
+           recordQuestEvent("monsters", 1, questMapId);
           const goldMult = getActiveBuffMultiplier("Gold");
           const rawGold = npc.goldReward;
           const boostedGold = goldMult > 1 ? Math.floor(rawGold * goldMult) : rawGold;
@@ -1920,7 +1920,7 @@ export default function GameScreen() {
         cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
       }
     },
-     [applyGoldXp, addLogEntry, char, handleDungeonExit, incrementEnemiesDefeated, recordNpcVictory, recordQuestEvent, questMapId, questMonsterMapId, setDungeonHpAndRegen, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonChest, addDungeonPotion, rollDungeonNpcDrop, pushToast, getActiveBuffMultiplier],
+     [applyGoldXp, addLogEntry, char, handleDungeonExit, incrementEnemiesDefeated, recordNpcVictory, recordQuestEvent, questMapId, setDungeonHpAndRegen, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonChest, addDungeonPotion, rollDungeonNpcDrop, pushToast, getActiveBuffMultiplier],
   );
 
   const handleCollectBattleDrops = useCallback(

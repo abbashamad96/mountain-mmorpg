@@ -17,6 +17,10 @@ const CHEST_SPLASH: Record<ItemRarity, any> = {
   Cosmic:    require("../assets/splash/chest_Cosmic.png"),
 };
 
+export function getChestImageSource(rarity: ItemRarity) {
+  return CHEST_SPLASH[rarity];
+}
+
 // ─── Rarity glow rings ────────────────────────────────────────────────────────
 
 const RARITY_GLOW_RINGS: Record<ItemRarity, number> = {
