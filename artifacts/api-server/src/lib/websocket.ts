@@ -694,15 +694,16 @@ async function dbCreateUser(
   passwordHash: string,
   gameState: unknown,
   email: string,
-) {
-  await db.insert(usersTable).values({
+) : Promise<boolean> {
+  const inserted = await db.insert(usersTable).values({
     usernameLower: username.toLowerCase(),
     username,
     passwordHash,
     email,
     emailVerified: false,
     gameState: gameState ?? null,
-  });
+  }).onConflictDoNothing().returning({ usernameLower: usersTable.usernameLower });
+  return inserted.length > 0;
 }
 
 async function dbUpdateVerificationToken(usernameLower: string, token: string, expires: number) {
@@ -1466,7 +1467,22 @@ async function handleMessage(player: Player, raw: string) {
         send(player.ws, { type: "auth_fail", reason: "An account with this email already exists." }); return;
       }
 
-      await dbCreateUser(username, hashPassword(password), msg.gameState ?? null, email);
+      const created = await dbCreateUser(username, hashPassword(password), msg.gameState ?? null, email);
+      if (!created) {
+        const [usernameTaken, emailTaken] = await Promise.all([
+          dbUserExists(username.toLowerCase()),
+          dbEmailExists(email),
+        ]);
+        send(player.ws, {
+          type: "auth_fail",
+          reason: usernameTaken
+            ? "Username is already taken."
+            : emailTaken
+              ? "An account with this email already exists."
+              : "That username or email is already registered.",
+        });
+        return;
+      }
 
       const token = generateToken();
       await dbCreateSession(token, username.toLowerCase());
@@ -1508,7 +1524,7 @@ async function handleMessage(player: Player, raw: string) {
       const errMsg = err instanceof Error ? err.message : String(err);
       const errStack = err instanceof Error ? err.stack : undefined;
       logger.error({ errMsg, errStack, playerId: player.id, msgType: msg.type }, "Error handling register");
-      send(player.ws, { type: "auth_fail", reason: "Server error: " + errMsg });
+      send(player.ws, { type: "auth_fail", reason: "Registration failed. Please try again." });
     }
 
   // ── login ───────────────────────────────────────────────────────────────────
