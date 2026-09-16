@@ -375,12 +375,6 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   const restoringSessionRef = useRef(false);
   // Last gold amount the server confirmed in a state_saved ack.
   const lastConfirmedGoldRef = useRef<number>(0);
-  // ── Heartbeat ──
-  const heartbeatIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const lastPongRef = useRef<number>(0);
-  const HEARTBEAT_INTERVAL_MS = 2_500; // ping frequently to keep proxy alive
-  const HEARTBEAT_DEADLINE_MS = 45_000; // wait longer than server 30s native ping + proxy 60s idle timeout
-
   const addNotification = useCallback((notification: NotificationEntry) => {
     setNotifications((prev) => {
       if (prev.some((entry) => entry.id === notification.id)) return prev;
@@ -589,17 +583,6 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     ws.onopen = () => {
       if (!mountedRef.current) return;
       setStatus("connected");
-      lastPongRef.current = Date.now();
-      if (heartbeatIntervalRef.current) clearInterval(heartbeatIntervalRef.current);
-      heartbeatIntervalRef.current = setInterval(() => {
-        const wsNow = wsRef.current;
-        if (!wsNow || wsNow.readyState !== WebSocket.OPEN) return;
-        if (Date.now() - lastPongRef.current > HEARTBEAT_DEADLINE_MS) {
-          wsNow.close();
-          return;
-        }
-        wsNow.send(JSON.stringify({ type: "ping" }));
-      }, HEARTBEAT_INTERVAL_MS);
       ws.send(JSON.stringify({ type: "join", name: nameRef.current }));
       if (authTokenRef.current) {
         restoringSessionRef.current = true;
@@ -624,9 +607,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
       let msg: any;
       try { msg = JSON.parse(e.data); } catch { return; }
 
-      if (msg.type === "pong") {
-        lastPongRef.current = Date.now();
-      } else if (msg.type === "joined") {
+      if (msg.type === "joined") {
         setYourId(msg.yourId);
       } else if (msg.type === "chat" || msg.type === "system") {
         setMessages((prev) => [...prev, {
@@ -678,8 +659,32 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         });
       } else if (msg.type === "ah_update") {
         setListings(msg.listings ?? []);
+      } else if (msg.type === "ah_delta") {
+        setListings((current) => {
+          if (msg.removeId) {
+            return current.filter((listing) => listing.id !== msg.removeId);
+          }
+          if (!msg.upsert) return current;
+          const index = current.findIndex((listing) => listing.id === msg.upsert.id);
+          if (index < 0) return [...current, msg.upsert];
+          const next = [...current];
+          next[index] = msg.upsert;
+          return next;
+        });
       } else if (msg.type === "bo_update") {
         setBuyOrders(msg.orders ?? []);
+      } else if (msg.type === "bo_delta") {
+        setBuyOrders((current) => {
+          if (msg.removeId) {
+            return current.filter((order) => order.id !== msg.removeId);
+          }
+          if (!msg.upsert) return current;
+          const index = current.findIndex((order) => order.id === msg.upsert.id);
+          if (index < 0) return [...current, msg.upsert];
+          const next = [...current];
+          next[index] = msg.upsert;
+          return next;
+        });
       } else if (msg.type === "ah_bought" && msg.listing) {
         const matType = msg.listing.material?.type;
         const isEquip = matType === "Equipment";
@@ -864,6 +869,31 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
         setQuestState(msg.state as QuestState);
         setQuestLoading(false);
         setQuestError(null);
+      } else if (msg.type === "quest_delta") {
+        setQuestState((current) => {
+          if (!current) return current;
+          const removed = new Set<string>(msg.removedQuestIds ?? []);
+          const changed = new Map<string, Quest>(
+            (msg.quests ?? []).map((quest: Quest) => [quest.id, quest]),
+          );
+          const quests = current.quests
+            .filter((quest) => !removed.has(quest.id))
+            .map((quest) => changed.get(quest.id) ?? quest);
+          for (const quest of changed.values()) {
+            if (!quests.some((existing) => existing.id === quest.id)) quests.push(quest);
+          }
+          return {
+            ...current,
+            points: Number(msg.points ?? current.points),
+            pointCap: Number(msg.pointCap ?? current.pointCap),
+            slots: Number(msg.slots ?? current.slots),
+            nextPointAt: Number(msg.nextPointAt ?? current.nextPointAt),
+            nextSlotAt: Number(msg.nextSlotAt ?? current.nextSlotAt),
+            quests,
+          };
+        });
+        setQuestLoading(false);
+        setQuestError(null);
       } else if (msg.type === "quest_reward_claimed") {
         questClaimPendingRef.current = null;
         setQuestState(msg.state as QuestState);
@@ -1000,13 +1030,6 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
             wsRef.current.send(JSON.stringify(data));
           }
         }
-         // Fetch complete social snapshots after every authentication flow,
-         // including a fresh registration. The server sends the same lists
-         // during session restoration; these requests cover auth_ok flows that
-         // do not have a queued delivery flush.
-        sendWs({ type: "friend_list" });
-         sendWs({ type: "trade_list" });
-         sendWs({ type: "quest_get" });
       } else if (msg.type === "auth_fail") {
         const wasRestoring = restoringSessionRef.current;
         restoringSessionRef.current = false;
@@ -1351,7 +1374,6 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
       authReadyRef.current = false;
       saveInFlightRef.current = false;
       pendingGameSaveRef.current = null;
-      if (heartbeatIntervalRef.current) { clearInterval(heartbeatIntervalRef.current); heartbeatIntervalRef.current = null; }
       setStatus("disconnected");
       // If we were waiting for auth and got disconnected, clear the spinner
       if (authPending) {
@@ -1378,7 +1400,6 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     return () => {
       mountedRef.current = false;
       if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
-      if (heartbeatIntervalRef.current) clearInterval(heartbeatIntervalRef.current);
       wsRef.current?.close();
     };
   }, []);

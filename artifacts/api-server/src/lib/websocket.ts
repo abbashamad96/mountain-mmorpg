@@ -28,6 +28,7 @@ interface Player {
   cachedGameState: unknown;
   cacheDirty: boolean;
   stateRevision: number;
+  questSnapshot: Map<string, string> | null;
 }
 
 interface AuctionListing {
@@ -142,12 +143,20 @@ function broadcastAll(data: object) {
   for (const p of players.values()) send(p.ws, data);
 }
 
-function broadcastAhUpdate() {
-  broadcastAll({ type: "ah_update", listings: Array.from(auctionListings.values()) });
+function broadcastAhUpsert(listing: AuctionListing) {
+  broadcastAll({ type: "ah_delta", upsert: listing });
 }
 
-function broadcastBoUpdate() {
-  broadcastAll({ type: "bo_update", orders: Array.from(buyOrders.values()) });
+function broadcastAhRemove(listingId: string) {
+  broadcastAll({ type: "ah_delta", removeId: listingId });
+}
+
+function broadcastBoMutation(order: BuyOrder) {
+  if (buyOrders.has(order.id)) {
+    broadcastAll({ type: "bo_delta", upsert: order });
+  } else {
+    broadcastAll({ type: "bo_delta", removeId: order.id });
+  }
 }
 
 function sysMsg(text: string) {
@@ -764,10 +773,50 @@ async function sendLoginRewardStatus(player: Player) {
   }
 }
 
+function rememberQuestState(player: Player, state: any) {
+  player.questSnapshot = new Map(
+    (Array.isArray(state?.quests) ? state.quests : []).map((quest: any) => [
+      String(quest.id),
+      JSON.stringify(quest),
+    ]),
+  );
+}
+
+function sendFullQuestState(player: Player, state: any) {
+  send(player.ws, { type: "quest_state", state });
+  rememberQuestState(player, state);
+}
+
+function sendQuestDelta(player: Player, state: any) {
+  if (!player.questSnapshot) {
+    sendFullQuestState(player, state);
+    return;
+  }
+  const quests = Array.isArray(state?.quests) ? state.quests : [];
+  const currentIds = new Set(quests.map((quest: any) => String(quest.id)));
+  const changed = quests.filter((quest: any) =>
+    player.questSnapshot!.get(String(quest.id)) !== JSON.stringify(quest),
+  );
+  const removedQuestIds = Array.from(player.questSnapshot.keys()).filter(
+    (questId) => !currentIds.has(questId),
+  );
+  send(player.ws, {
+    type: "quest_delta",
+    points: state.points,
+    pointCap: state.pointCap,
+    slots: state.slots,
+    nextPointAt: state.nextPointAt,
+    nextSlotAt: state.nextSlotAt,
+    quests: changed,
+    removedQuestIds,
+  });
+  rememberQuestState(player, state);
+}
+
 async function sendQuestState(player: Player) {
   if (!player.username) return;
   const state = await getQuestState(player.username.toLowerCase(), player.cachedGameState);
-  send(player.ws, { type: "quest_state", state });
+  sendFullQuestState(player, state);
 }
 
 async function dbCreateSession(token: string, usernameLower: string) {
@@ -1451,6 +1500,8 @@ async function handleMessage(player: Player, raw: string) {
       await sendLoginRewardStatus(player);
       await sendQuestState(player);
       await sendMessageHistory(player.ws, username.toLowerCase());
+      send(player.ws, { type: "friend_list", friends: [], requests: [] });
+      send(player.ws, { type: "trade_list", trades: [] });
       dbUpdateLastSeen(username.toLowerCase()).catch(() => {});
       logger.info({ username, email }, "User registered and logged in");
     } catch (err) {
@@ -1648,16 +1699,16 @@ async function handleMessage(player: Player, raw: string) {
       const mutateQuest = async () => {
         if (msg.type === "quest_event") {
           const state = await recordQuestEvent(usernameLower, player.cachedGameState, msg.eventType, msg.amount, msg.mapId);
-          send(player.ws, { type: "quest_state", state });
+          sendQuestDelta(player, state);
         } else if (msg.type === "quest_dungeon_exit") {
           const state = await completeDungeonQuestEvents(usernameLower, player.cachedGameState, msg.mapId);
-          send(player.ws, { type: "quest_state", state });
+          sendQuestDelta(player, state);
         } else if (msg.type === "quest_refresh") {
           const state = await refreshQuest(usernameLower, player.cachedGameState, msg.questId);
-          send(player.ws, { type: "quest_state", state });
+          sendFullQuestState(player, state);
         } else if (msg.type === "quest_add") {
           const state = await addQuestToEmptySlot(usernameLower, player.cachedGameState);
-          send(player.ws, { type: "quest_state", state });
+          sendFullQuestState(player, state);
         } else if (msg.type === "quest_claim") {
           const result = await claimQuest(usernameLower, player.cachedGameState, msg.questId);
           player.cachedGameState = result.gameState;
@@ -1924,7 +1975,7 @@ async function handleMessage(player: Player, raw: string) {
       };
       auctionListings.set(listing.id, listing);
       await dbSaveAhListing(listing);
-      broadcastAhUpdate();
+      broadcastAhUpsert(listing);
     } else if (msg.chest && typeof msg.chest === "object") {
       // Chest listing
       const chest = msg.chest as Record<string, unknown>;
@@ -1942,7 +1993,7 @@ async function handleMessage(player: Player, raw: string) {
       };
       auctionListings.set(listing.id, listing);
       await dbSaveAhListing(listing);
-      broadcastAhUpdate();
+      broadcastAhUpsert(listing);
     } else if (msg.potion && typeof msg.potion === "object") {
       // Potion listing
       const potion = msg.potion as Record<string, unknown>;
@@ -1961,7 +2012,7 @@ async function handleMessage(player: Player, raw: string) {
       };
       auctionListings.set(listing.id, listing);
       await dbSaveAhListing(listing);
-      broadcastAhUpdate();
+      broadcastAhUpsert(listing);
     } else if (msg.tool && typeof msg.tool === "object") {
       // Gathering tool listing
       const tool = msg.tool as Record<string, unknown>;
@@ -1978,7 +2029,7 @@ async function handleMessage(player: Player, raw: string) {
       };
       auctionListings.set(listing.id, listing);
       await dbSaveAhListing(listing);
-      broadcastAhUpdate();
+      broadcastAhUpsert(listing);
     } else {
       const mat = msg.material;
       if (!mat?.type || !mat?.rarity) return;
@@ -1994,7 +2045,7 @@ async function handleMessage(player: Player, raw: string) {
       };
       auctionListings.set(listing.id, listing);
       await dbSaveAhListing(listing);
-      broadcastAhUpdate();
+      broadcastAhUpsert(listing);
     }
 
   // ── ah_cancel ───────────────────────────────────────────────────────────────
@@ -2004,7 +2055,7 @@ async function handleMessage(player: Player, raw: string) {
     auctionListings.delete(listing.id);
     await dbDeleteAhListing(listing.id);
     send(player.ws, { type: "ah_cancelled", listing });
-    broadcastAhUpdate();
+    broadcastAhRemove(listing.id);
 
   // ── ah_buy ──────────────────────────────────────────────────────────────────
   } else if (msg.type === "ah_buy") {
@@ -2026,7 +2077,7 @@ async function handleMessage(player: Player, raw: string) {
         await dbQueueDelivery(sellerUname, "ah_sale", { listing, buyerName: player.name });
       }
     }
-    broadcastAhUpdate();
+    broadcastAhRemove(listing.id);
 
   // ── bo_get ──────────────────────────────────────────────────────────────────
   } else if (msg.type === "bo_get") {
@@ -2062,7 +2113,7 @@ async function handleMessage(player: Player, raw: string) {
     };
     buyOrders.set(order.id, order);
     await dbSaveBuyOrder(order);
-    broadcastBoUpdate();
+    broadcastBoMutation(order);
 
   // ── bo_cancel ───────────────────────────────────────────────────────────────
   } else if (msg.type === "bo_cancel") {
@@ -2073,7 +2124,7 @@ async function handleMessage(player: Player, raw: string) {
     await dbDeleteBuyOrder(order.id);
     updateCachedGold(player, goldReturn);
     send(player.ws, { type: "bo_cancelled", orderId: order.id, goldReturn });
-    broadcastBoUpdate();
+    broadcastBoMutation(order);
 
   // ── bo_fill ─────────────────────────────────────────────────────────────────
   } else if (msg.type === "bo_fill") {
@@ -2133,7 +2184,7 @@ async function handleMessage(player: Player, raw: string) {
           await dbQueueDelivery(buyerUname, "bo_received", receivedPayload as Record<string, unknown>);
         }
       }
-      broadcastBoUpdate();
+      broadcastBoMutation(order);
       return;
     }
 
@@ -2185,7 +2236,7 @@ async function handleMessage(player: Player, raw: string) {
           await dbQueueDelivery(buyerUname, "bo_received", { orderId: order.id, count: 1, material: { type: "Equipment", rarity, version: null }, item } as Record<string, unknown>);
         }
       }
-      broadcastBoUpdate();
+      broadcastBoMutation(order);
       return;
     }
 
@@ -2223,7 +2274,7 @@ async function handleMessage(player: Player, raw: string) {
           await dbQueueDelivery(buyerUname, "bo_received", { orderId: order.id, count: 1, material: { type: "Chest", rarity, version: tier }, chest } as Record<string, unknown>);
         }
       }
-      broadcastBoUpdate();
+      broadcastBoMutation(order);
       return;
     }
 
@@ -2264,7 +2315,7 @@ async function handleMessage(player: Player, raw: string) {
           await dbQueueDelivery(buyerUname, "bo_received", { orderId: order.id, count: 1, material: { type: "Potion", rarity, version: tier }, potion } as Record<string, unknown>);
         }
       }
-      broadcastBoUpdate();
+      broadcastBoMutation(order);
       return;
     }
 
@@ -2303,7 +2354,7 @@ async function handleMessage(player: Player, raw: string) {
           await dbQueueDelivery(buyerUname, "bo_received", { orderId: order.id, count: 1, material: { type: "Tool", rarity }, tool } as Record<string, unknown>);
         }
       }
-      broadcastBoUpdate();
+      broadcastBoMutation(order);
       return;
     }
     } catch (err) {
@@ -2654,6 +2705,7 @@ export async function attachWebSocketServer(server: Server): Promise<WebSocketSe
       cachedGameState: null,
       cacheDirty: false,
       stateRevision: 0,
+      questSnapshot: null,
     };
     players.set(player.id, player);
     logger.info({ playerId: player.id }, "WebSocket client connected");

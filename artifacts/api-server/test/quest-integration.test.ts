@@ -43,6 +43,7 @@ function gameState() {
 class TestClient {
   readonly ws: WebSocket;
   private readonly queued: Message[] = [];
+  private questState: Message | null = null;
   private readonly waiting: Array<{
     predicate: (message: Message) => boolean;
     resolve: (message: Message) => void;
@@ -53,7 +54,31 @@ class TestClient {
   constructor(url: string) {
     this.ws = new WebSocket(url);
     this.ws.on("message", (raw) => {
-      const message = JSON.parse(raw.toString()) as Message;
+      let message = JSON.parse(raw.toString()) as Message;
+      if (message.type === "quest_state") {
+        this.questState = message.state;
+      } else if (message.type === "quest_delta" && this.questState) {
+        const removed = new Set<string>(message.removedQuestIds ?? []);
+        const changed = new Map<string, Message>(
+          (message.quests ?? []).map((quest: Message) => [quest.id, quest]),
+        );
+        const quests = this.questState.quests
+          .filter((quest: Message) => !removed.has(quest.id))
+          .map((quest: Message) => changed.get(quest.id) ?? quest);
+        for (const quest of changed.values()) {
+          if (!quests.some((existing: Message) => existing.id === quest.id)) quests.push(quest);
+        }
+        this.questState = {
+          ...this.questState,
+          points: message.points,
+          pointCap: message.pointCap,
+          slots: message.slots,
+          nextPointAt: message.nextPointAt,
+          nextSlotAt: message.nextSlotAt,
+          quests,
+        };
+        message = { ...message, type: "quest_state", state: this.questState, delta: true };
+      }
       const waiterIndex = this.waiting.findIndex(({ predicate }) => predicate(message));
       if (waiterIndex < 0) {
         this.queued.push(message);
