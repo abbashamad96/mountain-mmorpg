@@ -356,7 +356,7 @@ function createQuest(
   const currency = currencies[ri][tier],
     ruby = ri >= 6 ? currency : 0,
     shards = ri < 6 ? currency : 0,
-    count = ri === 6 ? 3 : ri === 7 ? (tier === 3 ? 6 : 4) : 1;
+     count = ri === 6 ? 2 : ri === 7 ? (tier === 3 ? 6 : 4) : 1;
   const contextMapId = validMapId(mapContext);
   const mapId = mapEligible.length
     ? contextMapId && mapEligible.includes(contextMapId)

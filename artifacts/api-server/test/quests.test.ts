@@ -279,8 +279,8 @@ test("every rarity, tier, and category produces the documented reward shape", ()
         ];
         withRandom(randomValues, () => {
           const created = questTestHelpers.createQuest(1_000, 2_000);
-          const expectedCount =
-            rarityIndex === 6 ? 3 : rarityIndex === 7 ? (tierIndex === 3 ? 6 : 4) : 1;
+           const expectedCount =
+             rarityIndex === 6 ? 2 : rarityIndex === 7 ? (tierIndex === 3 ? 6 : 4) : 1;
           const expectedCurrency = expectedCurrencies[rarityIndex][tierIndex];
           assert.equal(created.category, expectedCategories[categoryIndex]);
           assert.equal(created.rarity, expectedRarities[rarityIndex]);
