@@ -6,6 +6,29 @@ import { pool } from "@workspace/db";
 import { runMigrations } from "stripe-replit-sync";
 import { getStripeSync } from "./stripeClient";
 
+/**
+ * Render deployments use an existing external PostgreSQL database and do not
+ * automatically apply Drizzle schema changes. Keep the account table
+ * compatible with the current auth code before the server accepts traffic.
+ * Every statement is additive and safe to run on already-current databases.
+ */
+async function ensureUserAuthColumns() {
+  await pool.query(`
+    ALTER TABLE users
+      ADD COLUMN IF NOT EXISTS email TEXT,
+      ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+      ADD COLUMN IF NOT EXISTS verification_token TEXT,
+      ADD COLUMN IF NOT EXISTS verification_token_expires BIGINT,
+      ADD COLUMN IF NOT EXISTS reset_token TEXT,
+      ADD COLUMN IF NOT EXISTS reset_token_expires BIGINT,
+      ADD COLUMN IF NOT EXISTS game_state JSONB,
+      ADD COLUMN IF NOT EXISTS stripe_customer_id TEXT,
+      ADD COLUMN IF NOT EXISTS last_seen_at BIGINT,
+      ADD COLUMN IF NOT EXISTS created_at TIMESTAMP NOT NULL DEFAULT NOW()
+  `);
+  logger.info("User auth columns verified");
+}
+
 async function ensureSocialTables() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS friends (
@@ -111,6 +134,7 @@ if (Number.isNaN(port) || port <= 0) {
 }
 
 await initStripe();
+await ensureUserAuthColumns();
 await ensureSocialTables();
 
 const server = http.createServer(app);
