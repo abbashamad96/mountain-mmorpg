@@ -91,6 +91,9 @@ export function ChestOpenModal({ chest, onClaim, onClose, onSellRevealedOnAh, pl
   const isTool   = (d: FullChestDrop): d is GatheringTool => "effectChance" in d;
 
   function handleOpen() {
+    // Opening is the quest event. It must be recorded before the player chooses
+    // whether to equip, collect, salvage, sell, or consume the revealed drop.
+    recordQuestEvent("chests_opened", 1);
     let drop: FullChestDrop;
     if (Math.random() < CHEST_TOOL_CHANCE / 100) {
       drop = rollToolDrop(chest.rarity, chest.tier);
@@ -294,7 +297,6 @@ export function ChestOpenModal({ chest, onClaim, onClose, onSellRevealedOnAh, pl
 
               <FantasyButton label="ADD TO BAG" icon="bag-add" variant="gold" fullWidth onPress={() => {
                 onClaim(revealedDrop);
-                recordQuestEvent("chests_opened", 1);
               }} />
             </Animated.View>
           )}

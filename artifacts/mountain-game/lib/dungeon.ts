@@ -102,11 +102,14 @@ export function buildDungeonNpc(
   const playerTotalStat = eff.strength + eff.health + eff.defence + eff.speed;
   const totalPool =
     Math.max(3, baseMultiplier * tierMultiplier * DUNGEON_K * Math.sqrt(playerTotalStat))
-    * Math.pow(1.005, dungeonLevel);
+     * Math.pow(1.005, dungeonLevel)
+     * (char.level >= 1 && char.level <= 5 ? 0.2 : 1);
 
-  const minHP  = 5;
-  const minStr = 5;
-  const minSpd = 2;
+  // New players still need a valid opponent, but levels 1–5 should face NPCs
+  // with 80% fewer stat points. Keep the requested 1 HP / 1 STR / 1 SPD floor.
+  const minHP  = char.level >= 1 && char.level <= 5 ? 1 : 5;
+  const minStr = char.level >= 1 && char.level <= 5 ? 1 : 5;
+  const minSpd = char.level >= 1 && char.level <= 5 ? 1 : 2;
   const [randHP, randStr, randSpd] = randomSplit3(totalPool);
 
   const hpStat = Math.floor(minHP + randHP);

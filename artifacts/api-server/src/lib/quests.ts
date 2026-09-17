@@ -301,6 +301,7 @@ function normalize(
   now: number,
   xpToNext = 987,
   mapContext?: string,
+  playerLevel = 51,
 ): QuestState {
   const state: QuestState = {
     quests: Array.isArray(row?.quests) ? row.quests : [],
@@ -330,7 +331,7 @@ function normalize(
     state.nextSlotAt &&
     now >= state.nextSlotAt
   ) {
-    state.quests.push(createQuest(state.nextSlotAt, xpToNext, mapContext));
+    state.quests.push(createQuest(state.nextSlotAt, xpToNext, mapContext, playerLevel));
     state.nextSlotAt += HOUR_MS;
   }
   if (state.quests.length >= state.slots) state.nextSlotAt = 0;
@@ -340,9 +341,13 @@ function createQuest(
   now: number,
   xpToNext = 987,
   mapContext?: string,
+  playerLevel = 51,
 ): Quest {
+  const availableCategories = playerLevel <= 50
+    ? QUEST_CATEGORIES.filter((candidate) => !candidate.startsWith("map_"))
+    : QUEST_CATEGORIES;
   const category =
-      QUEST_CATEGORIES[Math.floor(Math.random() * QUEST_CATEGORIES.length)],
+      availableCategories[Math.floor(Math.random() * availableCategories.length)],
     rarity = weighted(RARITIES, RARITY_WEIGHTS),
     ri = RARITIES.indexOf(rarity),
     tier = weighted([0, 1, 2, 3], TIER_WEIGHTS),
@@ -408,7 +413,12 @@ function hydrate(state: QuestState, gameState: any, now: number) {
   if (state.quests.length === 0 && !state.nextSlotAt) {
     while (state.quests.length < state.slots)
       state.quests.push(
-        createQuest(now, Number(gameState?.character?.xpToNext ?? 987), mapContext),
+        createQuest(
+          now,
+          Number(gameState?.character?.xpToNext ?? 987),
+          mapContext,
+          Number(gameState?.character?.level ?? 51),
+        ),
       );
   }
   return state;
@@ -427,7 +437,13 @@ async function load(username: string, gameState?: unknown, now = Date.now()) {
       ?.xpToNext ?? 987,
   );
   const state = hydrate(
-    normalize(rows[0], now, xpToNext, questMapContext(gameState)),
+    normalize(
+      rows[0],
+      now,
+      xpToNext,
+      questMapContext(gameState),
+      Number((gameState as any)?.character?.level ?? 51),
+    ),
     gameState,
     now,
   );
@@ -537,6 +553,7 @@ export async function refreshQuest(
     Date.now(),
     Number((gameState as any)?.character?.xpToNext ?? 987),
     questMapContext(gameState),
+    Number((gameState as any)?.character?.level ?? 51),
   );
   await save(username, s);
   return s;
@@ -557,7 +574,13 @@ export async function addQuestToEmptySlot(
         ?.xpToNext ?? 987,
     );
     const s = hydrate(
-      normalize(rows[0], now, xpToNext, questMapContext(gameState)),
+      normalize(
+        rows[0],
+        now,
+        xpToNext,
+        questMapContext(gameState),
+        Number((gameState as any)?.character?.level ?? 51),
+      ),
       gameState,
       now,
     );
@@ -569,7 +592,14 @@ export async function addQuestToEmptySlot(
     const wasFull = s.points === s.pointCap;
     s.points -= 2;
     if (wasFull) s.nextPointAt = now + POINT_MS;
-    s.quests.push(createQuest(now, xpToNext, questMapContext(gameState)));
+    s.quests.push(
+      createQuest(
+        now,
+        xpToNext,
+        questMapContext(gameState),
+        Number((gameState as any)?.character?.level ?? 51),
+      ),
+    );
     if (s.quests.length >= s.slots) s.nextSlotAt = 0;
 
     await tx

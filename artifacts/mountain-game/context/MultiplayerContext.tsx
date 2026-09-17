@@ -375,14 +375,32 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   const restoringSessionRef = useRef(false);
   // Last gold amount the server confirmed in a state_saved ack.
   const lastConfirmedGoldRef = useRef<number>(0);
+  const normalizeNotification = useCallback((notification: NotificationEntry): NotificationEntry => {
+    // Older clients could persist a friend request with the trade notification
+    // label. Normalize those entries so a friend action can never be presented
+    // as a trade request after reconnecting or switching devices.
+    const combined = `${notification.title} ${notification.body}`.toLowerCase();
+    if (
+      notification.kind === "trade_request" &&
+      combined.includes("friend request")
+    ) {
+      return {
+        ...notification,
+        kind: "friend_request",
+        title: "Friend Request",
+      };
+    }
+    return notification;
+  }, []);
   const addNotification = useCallback((notification: NotificationEntry) => {
+    const normalized = normalizeNotification(notification);
     setNotifications((prev) => {
-      if (prev.some((entry) => entry.id === notification.id)) return prev;
-      return [...prev, notification]
+      if (prev.some((entry) => entry.id === normalized.id)) return prev;
+      return [...prev, normalized]
         .sort((a, b) => a.ts - b.ts)
         .slice(-MAX_NOTIFICATION_HISTORY);
     });
-  }, []);
+  }, [normalizeNotification]);
 
   // ── Load from storage, then connect ────────────────────────────────────────
   useEffect(() => {
@@ -439,7 +457,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
               typeof entry.body === "string" &&
               typeof entry.ts === "number" &&
               typeof entry.read === "boolean",
-            ).slice(-MAX_NOTIFICATION_HISTORY)
+            ).map(normalizeNotification).slice(-MAX_NOTIFICATION_HISTORY)
           : [];
         setNotifications((current) => {
           const byId = new Map(restored.map((entry) => [entry.id, entry]));
@@ -458,7 +476,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     return () => {
       cancelled = true;
     };
-  }, [authUsername]);
+  }, [authUsername, normalizeNotification]);
 
   useEffect(() => {
     const username = authUsername?.trim().toLowerCase();

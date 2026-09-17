@@ -348,6 +348,7 @@ function ItemListingCard({
         <Text style={styles.listingMeta}>
           {item?.slot ?? "Equipment"} · T{listing.material.version} · {isOwn ? "YOUR LISTING" : listing.sellerName}
         </Text>
+        {item && <EquipmentStats item={item} compact />}
       </View>
       <View style={styles.listingRight}>
         <View style={styles.priceRow}>
@@ -360,6 +361,28 @@ function ItemListingCard({
           <FantasyButton label="BUY" variant="emerald" size="sm" icon="cart" onPress={onBuy} disabled={!canAfford} />
         )}
       </View>
+    </View>
+  );
+}
+
+function EquipmentStats({ item, compact = false }: { item: GameItem; compact?: boolean }) {
+  const stats = item.stats ?? { strength: 0, health: 0, defence: 0, speed: 0 };
+  const percentStats = item.percentStats ?? { strength: 0, health: 0, defence: 0, speed: 0 };
+  const stat = (label: string, value: number, percent: number) =>
+    `${label} ${Number(value ?? 0).toLocaleString()}${percent ? ` (+${(Number(percent) * 100).toFixed(1)}%)` : ""}`;
+  return (
+    <View style={compact ? styles.equipmentStatsCompact : styles.equipmentStatsFull}>
+      <Text style={styles.equipmentMeta}>
+        {item.quality} · T{item.tier} · {item.rarity}
+      </Text>
+      <Text style={styles.equipmentStatsText} numberOfLines={compact ? 2 : undefined}>
+        {[
+          stat("STR", stats.strength, percentStats.strength),
+          stat("HP", stats.health, percentStats.health),
+          stat("DEF", stats.defence, percentStats.defence),
+          stat("SPD", stats.speed, percentStats.speed),
+        ].join("  ·  ")}
+      </Text>
     </View>
   );
 }
@@ -474,6 +497,7 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
   const [priceStr, setPriceStr] = useState("");
   const [typeFilter, setTypeFilter] = useState<FilterType>("All");
   const [feedback, setFeedback] = useState<{ msg: string; ok: boolean } | null>(null);
+  const [buyPreviewListing, setBuyPreviewListing] = useState<AuctionListing | null>(null);
 
   // Sort state
   const [sortBy, setSortBy] = useState<SortKey>("time");
@@ -603,11 +627,29 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
   // ── Actions ───────────────────────────────────────────────────────────────
 
   const handleBuy = useCallback((listing: AuctionListing) => {
+    if (listing.material.type === "Equipment" && listing.item) {
+      setBuyPreviewListing(listing);
+      return;
+    }
     if (char.gold < listing.price) { showFeedback("Not enough gold!", false); return; }
     applyGoldXp(-listing.price, 0);
     buyAhItem(listing.id);
     showFeedback("Purchase sent — items incoming!");
   }, [char.gold, buyAhItem, applyGoldXp, showFeedback]);
+
+  const confirmBuy = useCallback(() => {
+    const listing = buyPreviewListing;
+    if (!listing) return;
+    if (char.gold < listing.price) {
+      setBuyPreviewListing(null);
+      showFeedback("Not enough gold!", false);
+      return;
+    }
+    applyGoldXp(-listing.price, 0);
+    buyAhItem(listing.id);
+    setBuyPreviewListing(null);
+    showFeedback("Purchase sent — items incoming!");
+  }, [buyPreviewListing, char.gold, buyAhItem, applyGoldXp, showFeedback]);
 
   const handleCancel = useCallback((listing: AuctionListing) => {
     cancelAhListing(listing.id);
@@ -2349,6 +2391,41 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
           {/* ── NPC Shop content ── */}
           {marketView === "shop" && renderShopDrillDown()}
 
+          {buyPreviewListing && (
+            <View style={styles.buyPreviewOverlay}>
+              <View style={styles.buyPreviewCard}>
+                <Text style={styles.buyPreviewTitle}>EQUIPMENT DETAILS</Text>
+                <Text style={styles.buyPreviewName}>
+                  {(buyPreviewListing.item as GameItem).name}
+                </Text>
+                <EquipmentStats item={buyPreviewListing.item as GameItem} />
+                <View style={styles.buyPreviewPrice}>
+                  <Text style={styles.buyPreviewPriceLabel}>PRICE</Text>
+                  <Text style={styles.buyPreviewPriceValue}>
+                    {buyPreviewListing.price.toLocaleString()}G
+                  </Text>
+                </View>
+                <View style={styles.buyPreviewActions}>
+                  <FantasyButton
+                    label="CANCEL"
+                    variant="dark"
+                    size="sm"
+                    onPress={() => setBuyPreviewListing(null)}
+                    style={{ flex: 1 }}
+                  />
+                  <FantasyButton
+                    label="BUY EQUIPMENT"
+                    variant="emerald"
+                    size="sm"
+                    onPress={confirmBuy}
+                    disabled={char.gold < buyPreviewListing.price}
+                    style={{ flex: 1 }}
+                  />
+                </View>
+              </View>
+            </View>
+          )}
+
           <FantasyButton label="CLOSE" variant="dark" size="md" icon="close" onPress={handleClose} fullWidth />
         </LinearGradient>
       </View>
@@ -2374,6 +2451,74 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderBottomWidth: 0,
     borderColor: Colors.game.gold + "55",
+  },
+  buyPreviewOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(7,4,9,0.88)",
+    justifyContent: "center",
+    padding: 18,
+  },
+  buyPreviewCard: {
+    backgroundColor: Colors.game.surface,
+    borderWidth: 1,
+    borderColor: Colors.game.gold,
+    borderRadius: 16,
+    padding: 18,
+  },
+  buyPreviewTitle: {
+    color: Colors.game.gold,
+    fontFamily: "Inter_700Bold",
+    fontSize: 12,
+    letterSpacing: 1.5,
+    textAlign: "center",
+  },
+  buyPreviewName: {
+    color: Colors.game.text,
+    fontFamily: "Inter_700Bold",
+    fontSize: 19,
+    marginTop: 8,
+    textAlign: "center",
+  },
+  equipmentStatsCompact: {
+    marginTop: 4,
+  },
+  equipmentStatsFull: {
+    marginTop: 16,
+    gap: 8,
+  },
+  equipmentMeta: {
+    color: Colors.game.gold,
+    fontFamily: "Inter_700Bold",
+    fontSize: 11,
+  },
+  equipmentStatsText: {
+    color: Colors.game.textDim,
+    fontFamily: "Inter_500Medium",
+    fontSize: 11,
+    lineHeight: 17,
+  },
+  buyPreviewPrice: {
+    borderTopWidth: 1,
+    borderTopColor: Colors.game.border,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 16,
+    paddingTop: 12,
+  },
+  buyPreviewPriceLabel: {
+    color: Colors.game.textMuted,
+    fontFamily: "Inter_700Bold",
+    fontSize: 12,
+  },
+  buyPreviewPriceValue: {
+    color: Colors.game.gold,
+    fontFamily: "Inter_700Bold",
+    fontSize: 16,
+  },
+  buyPreviewActions: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 16,
   },
   handle: {
     width: 40, height: 4,
