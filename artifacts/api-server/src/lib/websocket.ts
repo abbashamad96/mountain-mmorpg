@@ -689,10 +689,7 @@ function scheduleOminousExpiry(session: OminousSession) {
 }
 
 function ominousChance(session: OminousSession, depth: number) {
-  return 0.005
-    + Math.max(0, depth - 10) * 0.000025
-    + session.gatherPressCount * 0.000001
-    + Math.min(session.failedMatchCount, 5) * 0.01;
+  return 0.8;
 }
 
 function ominousLevelRange(session: OminousSession) {
