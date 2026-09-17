@@ -2862,6 +2862,7 @@ export default function GameScreen() {
        <PvpBattleModal
          battle={pvpBattleState}
          logs={pvpBattleLogs}
+         waitingUntil={pvpStatus.waiting ? pvpStatus.waitingUntil : undefined}
          onAction={sendPvpBattleAction}
        />
        <PvpOutcomeModal result={pvpBattleResult ?? pvpPostMortem} onClose={handleClosePvpOutcome} />

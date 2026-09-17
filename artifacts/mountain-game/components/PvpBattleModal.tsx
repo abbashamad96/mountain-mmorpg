@@ -1,21 +1,66 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Colors from "@/constants/colors";
 import { FantasyButton, OrnatePanel } from "@/components/ui";
-import type { PvpBattleLog, PvpBattleResult, PvpBattleState } from "@/context/MultiplayerContext";
+import type { PvpBattleLog, PvpBattleResult, PvpBattleState, PvpLootSummary } from "@/context/MultiplayerContext";
+import type { GameItem, ItemChest, MaterialEntry, Potion } from "@/context/GameContext";
+import type { GatheringTool } from "@/lib/tools";
+import { LootGrid } from "@/components/DungeonExitModal";
 
 export function PvpBattleModal({
   battle,
   logs,
+  waitingUntil,
   onAction,
 }: {
   battle: PvpBattleState | null;
   logs: PvpBattleLog[];
+  waitingUntil?: number;
   onAction: (action: "attack" | "heal", potionId?: string) => void;
 }) {
-  if (!battle) return null;
+  const [now, setNow] = useState(() => Date.now());
+  const [showPotionPicker, setShowPotionPicker] = useState(false);
+
+  useEffect(() => {
+    if (!battle && !waitingUntil) return;
+    const timer = setInterval(() => setNow(Date.now()), 100);
+    return () => clearInterval(timer);
+  }, [battle?.battleId, waitingUntil]);
+
+  useEffect(() => {
+    setShowPotionPicker(false);
+  }, [battle?.battleId, battle?.actionDeadline]);
+
+  if (!battle) {
+    if (!waitingUntil) return null;
+    const remaining = Math.max(0, waitingUntil - now);
+    const progress = Math.max(0, Math.min(1, remaining / 10_000));
+    return (
+      <Modal transparent visible animationType="fade">
+        <View style={styles.overlay}>
+          <OrnatePanel style={styles.panel} contentStyle={styles.content} padding={22} glow>
+            <Text style={styles.kicker}>OMINOUS DUEL</Text>
+            <Text style={styles.title}>Waiting for the other player</Text>
+            <Text style={styles.outcomeText}>
+              You entered the matched dungeon encounter first. The duel begins when your opponent joins.
+            </Text>
+            <View style={styles.timerBlock}>
+              <View style={styles.timerTrack}>
+                <View style={[styles.timerFill, { width: `${progress * 100}%` }]} />
+              </View>
+              <Text style={styles.timerText}>{Math.ceil(remaining / 1000)}s remaining</Text>
+            </View>
+          </OrnatePanel>
+        </View>
+      </Modal>
+    );
+  }
+
   const hpPct = Math.max(0, Math.min(1, battle.hp / Math.max(1, battle.maxHp)));
   const opponentPct = Math.max(0, Math.min(1, battle.opponentHp / Math.max(1, battle.opponentMaxHp)));
+  const actionRemaining = Math.max(0, battle.actionDeadline - now);
+  const actionProgress = Math.max(0, Math.min(1, actionRemaining / Math.max(1, battle.actionDuration)));
+  const canHeal = battle.yourTurn && !battle.healUsed && battle.yourPotions.length > 0;
   return (
     <Modal transparent visible animationType="fade">
       <View style={styles.overlay}>
@@ -39,6 +84,14 @@ export function PvpBattleModal({
           <View style={styles.turn}>
             <Text style={styles.turnText}>{battle.yourTurn ? "YOUR TURN" : "OPPONENT TURN"}</Text>
           </View>
+          <View style={styles.timerBlock}>
+            <View style={styles.timerTrack}>
+              <View style={[styles.timerFill, { width: `${actionProgress * 100}%` }]} />
+            </View>
+            <Text style={styles.timerText}>
+              {Math.ceil(actionRemaining / 1000)}s to {battle.yourTurn ? "act" : "opponent action"}
+            </Text>
+          </View>
           <ScrollView style={styles.log} contentContainerStyle={styles.logContent}>
             {logs.map((line, index) => (
               <Text key={`${index}-${line.attacker}`} style={styles.logLine}>
@@ -47,24 +100,47 @@ export function PvpBattleModal({
               </Text>
             ))}
           </ScrollView>
-          <View style={styles.actions}>
-            <FantasyButton
-              label="ATTACK"
-              variant="ruby"
-              size="md"
-              fullWidth
-              disabled={!battle.yourTurn}
-              onPress={() => onAction("attack")}
-            />
-            <FantasyButton
-              label="HEAL"
-              variant="emerald"
-              size="sm"
-              fullWidth
-              disabled={!battle.yourTurn || battle.yourPotionIds.length === 0}
-              onPress={() => onAction("heal")}
-            />
-          </View>
+          {!showPotionPicker ? (
+            <View style={styles.actions}>
+              <FantasyButton
+                label="ATTACK"
+                variant="ruby"
+                size="md"
+                fullWidth
+                disabled={!battle.yourTurn}
+                onPress={() => onAction("attack")}
+              />
+              <FantasyButton
+                label={battle.healUsed ? "HEAL USED" : "HEAL"}
+                variant="emerald"
+                size="sm"
+                fullWidth
+                disabled={!canHeal}
+                onPress={() => setShowPotionPicker(true)}
+              />
+            </View>
+          ) : (
+            <View style={styles.potionPicker}>
+              <Text style={styles.pickerTitle}>SELECT A POTION</Text>
+              {battle.yourPotions.map((potion) => (
+                <Pressable
+                  key={potion.id}
+                  onPress={() => {
+                    setShowPotionPicker(false);
+                    onAction("heal", potion.id);
+                  }}
+                  style={({ pressed }) => [styles.potionRow, pressed && styles.potionRowPressed]}
+                >
+                  <Text style={styles.potionIcon}>💊</Text>
+                  <View style={styles.potionCopy}>
+                    <Text style={styles.potionName}>{potion.rarity} T{potion.tier}</Text>
+                    <Text style={styles.potionEffect}>Restores {potion.effectPercent}% HP</Text>
+                  </View>
+                </Pressable>
+              ))}
+              <FantasyButton label="CANCEL" variant="dark" size="sm" fullWidth onPress={() => setShowPotionPicker(false)} />
+            </View>
+          )}
         </OrnatePanel>
       </View>
     </Modal>
@@ -82,8 +158,14 @@ export function PvpOutcomeModal({
   const victory = result.outcome === "victory";
   const mortem = result.postMortem as any;
   const wonLoot = result.lootSummary;
-  const recoveredLoot = mortem?.recoveredLoot;
   const lostLoot = mortem?.lostLoot;
+  const gridData = (summary?: PvpLootSummary) => ({
+    materials: (summary?.materials ?? []) as MaterialEntry[],
+    items: (summary?.items ?? []) as GameItem[],
+    chests: (summary?.chests ?? []) as ItemChest[],
+    potions: (summary?.potions ?? []) as Potion[],
+    tools: (summary?.tools ?? []) as GatheringTool[],
+  });
   return (
     <Modal transparent visible animationType="fade">
       <View style={styles.overlay}>
@@ -95,17 +177,27 @@ export function PvpOutcomeModal({
           <Text style={styles.outcomeText}>
             {victory
               ? "The defeated player's lost dungeon loot was transferred to your run."
-              : "You were ejected from the dungeon. Half of your remaining dungeon loot was recovered; the other half went to the winner."}
+              : "You were ejected from the dungeon. This is the loot that was lost and transferred to the winner."}
           </Text>
-          {victory && wonLoot && (
-            <LootSummary title="WON LOOT" summary={wonLoot} color={Colors.game.gold} />
-          )}
-          {!victory && mortem && (
-            <View style={styles.summaryStack}>
-              <LootSummary title="RECOVERED" summary={recoveredLoot} color={Colors.game.green} goldOverride={mortem.goldKept} />
-              <LootSummary title="LOST" summary={lostLoot} color={Colors.game.red} goldOverride={mortem.goldLost ?? mortem.lostGold} />
-            </View>
-          )}
+          <ScrollView style={styles.outcomeScroll} showsVerticalScrollIndicator={false}>
+            {victory && wonLoot && (
+              <>
+                <LootSummary title="WON LOOT" summary={wonLoot} color={Colors.game.gold} />
+                <LootGrid {...gridData(wonLoot)} label="WON LOOT" />
+              </>
+            )}
+            {!victory && mortem && (
+              <>
+                <LootSummary
+                  title="LOST LOOT"
+                  summary={lostLoot}
+                  color={Colors.game.red}
+                  goldOverride={mortem.goldLost ?? mortem.lostGold}
+                />
+                <LootGrid {...gridData(lostLoot)} label="LOST LOOT" />
+              </>
+            )}
+          </ScrollView>
           <FantasyButton label="CONTINUE" variant={victory ? "gold" : "dark"} size="md" fullWidth onPress={onClose} />
         </OrnatePanel>
       </View>
@@ -170,9 +262,22 @@ const styles = StyleSheet.create({
   logContent: { padding: 8, gap: 3 },
   logLine: { color: Colors.game.textDim, fontFamily: "Inter_400Regular", fontSize: 10 },
   actions: { gap: 8 },
+  timerBlock: { gap: 4, marginTop: 2 },
+  timerTrack: { height: 6, borderRadius: 3, overflow: "hidden", backgroundColor: Colors.game.surface },
+  timerFill: { height: "100%", borderRadius: 3, backgroundColor: Colors.game.gold },
+  timerText: { color: Colors.game.textDim, fontFamily: "Inter_500Medium", fontSize: 10, textAlign: "right" },
+  potionPicker: { gap: 7 },
+  pickerTitle: { color: Colors.game.gold, fontFamily: "Inter_700Bold", fontSize: 11, letterSpacing: 1, textAlign: "center" },
+  potionRow: { flexDirection: "row", alignItems: "center", gap: 9, padding: 9, borderRadius: 8, backgroundColor: Colors.game.surfaceAlt, borderWidth: 1, borderColor: Colors.game.green + "55" },
+  potionRowPressed: { backgroundColor: Colors.game.green + "22" },
+  potionIcon: { fontSize: 20 },
+  potionCopy: { flex: 1, gap: 2 },
+  potionName: { color: Colors.game.text, fontFamily: "Inter_700Bold", fontSize: 11 },
+  potionEffect: { color: Colors.game.textDim, fontFamily: "Inter_400Regular", fontSize: 10 },
   outcomeText: { color: Colors.game.textDim, fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 18, textAlign: "center", marginVertical: 8 },
   detailText: { color: Colors.game.goldLight, fontFamily: "Inter_500Medium", fontSize: 11, lineHeight: 17, textAlign: "center" },
   summaryStack: { gap: 8, width: "100%" },
+  outcomeScroll: { maxHeight: 360, width: "100%" },
   summaryCard: { backgroundColor: Colors.game.surfaceAlt, borderRadius: 8, padding: 9, gap: 3 },
   summaryTitle: { fontFamily: "Inter_700Bold", fontSize: 10, letterSpacing: 1, textAlign: "center" },
   summaryLine: { color: Colors.game.textDim, fontFamily: "Inter_400Regular", fontSize: 10, lineHeight: 15, textAlign: "center" },

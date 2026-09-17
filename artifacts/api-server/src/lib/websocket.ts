@@ -31,7 +31,12 @@ interface Player {
   questSnapshot: Map<string, string> | null;
 }
 
-type PvpPotion = { id: string; effectPercent: number };
+type PvpPotion = {
+  id: string;
+  effectPercent: number;
+  rarity: string;
+  tier: number;
+};
 type PvpStats = {
   username: string;
   level: number;
@@ -63,8 +68,10 @@ interface PvpBattle {
   stats: Record<string, PvpStats>;
   hp: Record<string, number>;
   usedPotionIds: Record<string, Set<string>>;
+  healUsed: Record<string, boolean>;
   states: Record<string, any>;
   turn: string;
+  turnDeadline: number;
   timer?: ReturnType<typeof setTimeout>;
   startedAt: number;
 }
@@ -74,6 +81,7 @@ interface PendingPvpMatch {
   a: string;
   b: string;
   entered: Set<string>;
+  waitingUntil?: number;
   timer?: ReturnType<typeof setTimeout>;
 }
 
@@ -333,6 +341,8 @@ function buildPvpStats(player: Player): PvpStats | null {
     .map((potion: any) => ({
       id: String(potion.id),
       effectPercent: Number(potion.effectPercent ?? 0),
+      rarity: String(potion.rarity ?? "Common"),
+      tier: Number(potion.tier ?? 0),
     }));
   return {
     username: player.username.toLowerCase(),
@@ -472,12 +482,18 @@ function sendPvpBattleState(battle: PvpBattle) {
       yourPotionIds: ownStats.potions
         .filter((potion) => !battle.usedPotionIds[username].has(potion.id))
         .map((potion) => potion.id),
+      yourPotions: ownStats.potions
+        .filter((potion) => !battle.usedPotionIds[username].has(potion.id)),
+      healUsed: !!battle.healUsed[username],
+      actionDeadline: battle.turnDeadline,
+      actionDuration: 3500,
     });
   }
 }
 
 function schedulePvpTurn(battle: PvpBattle) {
   if (battle.timer) clearTimeout(battle.timer);
+  battle.turnDeadline = Date.now() + 3500;
   battle.timer = setTimeout(() => {
     if (!pvpBattles.has(battle.id)) return;
     executePvpAttack(battle, battle.turn, true);
@@ -652,22 +668,23 @@ function executePvpAttack(battle: PvpBattle, attacker: string, automatic = false
     return;
   }
   battle.turn = defender;
-  sendPvpBattleState(battle);
   schedulePvpTurn(battle);
+  sendPvpBattleState(battle);
 }
 
 function handlePvpHeal(battle: PvpBattle, username: string, potionId?: string) {
-  if (!pvpBattles.has(battle.id) || battle.turn !== username) return;
+  if (!pvpBattles.has(battle.id) || battle.turn !== username || battle.healUsed[username]) return;
   const stats = battle.stats[username];
   const potion = stats.potions.find((candidate) =>
     (!potionId || candidate.id === potionId) && !battle.usedPotionIds[username].has(candidate.id),
   );
   if (!potion) return;
+  battle.healUsed[username] = true;
   battle.usedPotionIds[username].add(potion.id);
   battle.hp[username] = Math.min(stats.maxHp, battle.hp[username] + Math.floor(stats.maxHp * potion.effectPercent / 100));
   battle.turn = battleOpponent(battle, username);
-  sendPvpBattleState(battle);
   schedulePvpTurn(battle);
+  sendPvpBattleState(battle);
 }
 
 function scheduleOminousExpiry(session: OminousSession) {
@@ -689,7 +706,10 @@ function scheduleOminousExpiry(session: OminousSession) {
 }
 
 function ominousChance(session: OminousSession, depth: number) {
-  return 0.8;
+  return 0.005
+    + Math.max(0, depth - 10) * 0.000025
+    + session.gatherPressCount * 0.000001
+    + Math.min(session.failedMatchCount, 5) * 0.01;
 }
 
 function ominousLevelRange(session: OminousSession) {
@@ -744,6 +764,7 @@ function maybeCreatePvpMatch(session: OminousSession) {
 
 function schedulePvpWaitingTimeout(match: PendingPvpMatch) {
   if (match.timer) clearTimeout(match.timer);
+  match.waitingUntil = Date.now() + 10_000;
   match.timer = setTimeout(() => {
     if (!pendingPvpMatches.has(match.id) || match.entered.size !== 1) return;
     const waiter = [...match.entered][0];
@@ -796,19 +817,21 @@ function startPvpBattle(match: PendingPvpMatch) {
     stats: { [match.a]: firstStats, [match.b]: secondStats },
     hp: { [match.a]: firstStats.hp, [match.b]: secondStats.hp },
     usedPotionIds: { [match.a]: new Set(), [match.b]: new Set() },
+    healUsed: { [match.a]: false, [match.b]: false },
     states: {
       [match.a]: JSON.parse(JSON.stringify(first.cachedGameState ?? {})),
       [match.b]: JSON.parse(JSON.stringify(second.cachedGameState ?? {})),
     },
     turn: firstStats.speed >= secondStats.speed ? match.a : match.b,
+    turnDeadline: 0,
     startedAt: Date.now(),
   };
   pendingPvpMatches.delete(match.id);
   pvpBattles.set(match.id, battle);
+  schedulePvpTurn(battle);
   sendPvpStatus(match.a);
   sendPvpStatus(match.b);
   sendPvpBattleState(battle);
-  schedulePvpTurn(battle);
   logger.info({ battleId: battle.id, a: battle.a, b: battle.b }, "PvP battle started");
 }
 
@@ -820,7 +843,11 @@ function recoverPvpState(player: Player) {
   if (session?.matchId) {
     const pending = pendingPvpMatches.get(session.matchId);
     if (pending?.entered.has(username)) {
-      send(player.ws, { type: "pvp_waiting", battleId: pending.id });
+      send(player.ws, {
+        type: "pvp_waiting",
+        battleId: pending.id,
+        waitingUntil: pending.waitingUntil ?? Date.now() + 10_000,
+      });
     }
     const battle = pvpBattles.get(session.matchId);
     if (battle) sendPvpBattleState(battle);
@@ -848,8 +875,15 @@ async function handlePvpExplore(player: Player, msg: any) {
     if (pending) {
       pending.entered.add(username);
       session.entered = true;
-      send(player.ws, { type: "pvp_waiting", battleId: pending.id, requestId: msg.requestId });
-      if (pending.entered.size === 1) schedulePvpWaitingTimeout(pending);
+      if (pending.entered.size === 1) {
+        schedulePvpWaitingTimeout(pending);
+      }
+      send(player.ws, {
+        type: "pvp_waiting",
+        battleId: pending.id,
+        requestId: msg.requestId,
+        waitingUntil: pending.waitingUntil ?? Date.now(),
+      });
       if (pending.entered.size === 2) startPvpBattle(pending);
       return;
     }

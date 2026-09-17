@@ -20,6 +20,11 @@ function rc(rarity: string): string {
 // ─── Grid cells ───────────────────────────────────────────────────────────────
 
 const CELL_SIZE = 60;
+const RARITY_ORDER = ["Common", "Uncommon", "Rare", "Epic", "Elite", "Legendary", "Superior", "Cosmic"];
+
+function rarityRank(rarity: string): number {
+  return RARITY_ORDER.indexOf(rarity);
+}
 
 function MaterialCell({ entry }: { entry: MaterialEntry }) {
   const color = rc(entry.material.rarity);
@@ -89,7 +94,7 @@ function PotionCell({ potion }: { potion: Potion }) {
   );
 }
 
-function LootGrid({
+export function LootGrid({
   materials, items, chests, potions, tools, label,
 }: {
   materials: MaterialEntry[];
@@ -99,48 +104,71 @@ function LootGrid({
   tools: GatheringTool[];
   label: string;
 }) {
-  const total = materials.length + items.length + chests.length + potions.length + tools.length;
+  const sortedMaterials = [...materials].sort((a, b) =>
+    rarityRank(a.material.rarity) - rarityRank(b.material.rarity)
+    || a.material.type.localeCompare(b.material.type)
+    || b.material.version - a.material.version,
+  );
+  const sortedItems = [...items].sort((a, b) =>
+    rarityRank(a.rarity) - rarityRank(b.rarity)
+    || b.tier - a.tier
+    || a.name.localeCompare(b.name),
+  );
+  const sortedChests = [...chests].sort((a, b) =>
+    rarityRank(a.rarity) - rarityRank(b.rarity)
+    || b.tier - a.tier,
+  );
+  const sortedPotions = [...potions].sort((a, b) =>
+    rarityRank(a.rarity) - rarityRank(b.rarity)
+    || b.tier - a.tier
+    || a.type.localeCompare(b.type),
+  );
+  const sortedTools = [...tools].sort((a, b) =>
+    rarityRank(a.rarity) - rarityRank(b.rarity)
+    || a.type.localeCompare(b.type),
+  );
+  const total = sortedMaterials.length + sortedItems.length + sortedChests.length + sortedPotions.length + sortedTools.length;
   if (total === 0) return null;
   return (
     <View style={gs.lootSection}>
       <Text style={ss.sectionTitle}>{label}</Text>
-      {materials.length > 0 && (
+      {sortedMaterials.length > 0 && (
         <>
           <Text style={gs.typeLabel}>MATERIALS</Text>
           <View style={gs.grid}>
-            {materials.map((e, i) => <MaterialCell key={i} entry={e} />)}
+            {sortedMaterials.map((e, i) => <MaterialCell key={i} entry={e} />)}
           </View>
         </>
       )}
-      {items.length > 0 && (
+      {sortedItems.length > 0 && (
         <>
           <Text style={gs.typeLabel}>EQUIPMENT</Text>
           <View style={gs.grid}>
-            {items.map((item) => <ItemCell key={item.id} item={item} />)}
+            {sortedItems.map((item) => <ItemCell key={item.id} item={item} />)}
           </View>
         </>
       )}
-      {chests.length > 0 && (
+      {sortedChests.length > 0 && (
         <>
           <Text style={gs.typeLabel}>CHESTS</Text>
           <View style={gs.grid}>
-            {chests.map((c) => <ChestCell key={c.id} chest={c} />)}
+            {sortedChests.map((c) => <ChestCell key={c.id} chest={c} />)}
           </View>
         </>
       )}
-      {potions.length > 0 && (
+      {sortedPotions.length > 0 && (
         <>
           <Text style={gs.typeLabel}>POTIONS</Text>
           <View style={gs.grid}>
-            {potions.map((p) => <PotionCell key={p.id} potion={p} />)}
+            {sortedPotions.map((p) => <PotionCell key={p.id} potion={p} />)}
           </View>
         </>
       )}
-      {tools.length > 0 && (
+      {sortedTools.length > 0 && (
         <>
           <Text style={gs.typeLabel}>TOOLS</Text>
           <View style={gs.grid}>
-            {tools.map((tool) => <ToolCell key={tool.id} tool={tool} />)}
+            {sortedTools.map((tool) => <ToolCell key={tool.id} tool={tool} />)}
           </View>
         </>
       )}
