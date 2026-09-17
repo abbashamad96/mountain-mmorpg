@@ -25,6 +25,7 @@ interface GatheringModalProps {
   maxEnergy?: number;
   onComplete: (gathered: Material[]) => void;
   onAttemptXp: (xp: number) => void;
+  onGatherPress?: () => void;
   onSweep?: () => void;
 }
 
@@ -38,6 +39,7 @@ export function GatheringModal({
   maxEnergy = CRAFTING_MAX_ENERGY,
   onComplete,
   onAttemptXp,
+  onGatherPress,
   onSweep,
 }: GatheringModalProps) {
   const [attemptsCompleted, setAttemptsCompleted] = useState(0);
@@ -71,6 +73,7 @@ export function GatheringModal({
 
   const handleGather = () => {
     if (!material || cooldown || doneRef.current || attemptsRef.current <= 0) return;
+    onGatherPress?.();
 
     Animated.sequence([
       Animated.timing(shakeAnim, { toValue: 10, duration: 40, useNativeDriver: true }),

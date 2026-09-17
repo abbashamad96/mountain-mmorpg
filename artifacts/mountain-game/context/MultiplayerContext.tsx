@@ -188,6 +188,44 @@ export interface FriendRequest {
   fromUsername: string;
 }
 
+export interface PvpStatus {
+  active: boolean;
+  activeUntil: number;
+  gatherPressCount: number;
+  failedMatchCount: number;
+  upperBound: number;
+  matchId: string | null;
+  battleActive: boolean;
+  waiting: boolean;
+}
+
+export interface PvpBattleState {
+  battleId: string;
+  yourTurn: boolean;
+  hp: number;
+  maxHp: number;
+  opponentHp: number;
+  opponentMaxHp: number;
+  opponentName: string;
+  opponentLevel: number;
+  opponentStats: { strength: number; defence: number; speed: number };
+  yourPotionIds: string[];
+}
+
+export interface PvpBattleLog {
+  attacker: string;
+  damage: number;
+  blocked: boolean;
+  automatic: boolean;
+}
+
+export interface PvpBattleResult {
+  outcome: "victory" | "defeat";
+  opponent: string;
+  healingExplores?: number;
+  postMortem?: unknown;
+}
+
 interface MultiplayerContextType {
   status: ConnectionStatus;
   isOnline: boolean;
@@ -288,6 +326,15 @@ interface MultiplayerContextType {
   addQuest: () => void;
   claimQuest: (questId: string) => void;
   upgradeQuest: (upgrade: QuestUpgrade) => void;
+  pvpStatus: PvpStatus;
+  pvpBattleState: PvpBattleState | null;
+  pvpBattleLogs: Array<{ attacker: string; damage: number; blocked: boolean; automatic: boolean }>;
+  pvpBattleResult: PvpBattleResult | null;
+  requestPvpExplore: () => Promise<{ allow: boolean; waiting?: boolean }>;
+  recordPvpGatherPress: () => void;
+  sendPvpBattleAction: (action: "attack" | "heal", potionId?: string) => void;
+  resetPvpSession: () => void;
+  clearPvpBattle: () => void;
 }
 
 const MultiplayerContext = createContext<MultiplayerContextType | null>(null);
@@ -359,6 +406,20 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
   const [questError, setQuestError] = useState<string | null>(null);
   const [questClaimed, setQuestClaimed] = useState<QuestReward | null>(null);
   const questClaimPendingRef = useRef<string | null>(null);
+  const [pvpStatus, setPvpStatus] = useState<PvpStatus>({
+    active: false,
+    activeUntil: 0,
+    gatherPressCount: 0,
+    failedMatchCount: 0,
+    upperBound: 5,
+    matchId: null,
+    battleActive: false,
+    waiting: false,
+  });
+  const [pvpBattleState, setPvpBattleState] = useState<PvpBattleState | null>(null);
+  const [pvpBattleLogs, setPvpBattleLogs] = useState<PvpBattleLog[]>([]);
+  const [pvpBattleResult, setPvpBattleResult] = useState<PvpBattleResult | null>(null);
+  const pvpExploreRequestsRef = useRef(new Map<string, (result: { allow: boolean; waiting?: boolean }) => void>());
 
   const wsRef = useRef<WebSocket | null>(null);
   const authReadyRef = useRef(false);
@@ -491,6 +552,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     "trade_update_offer", "trade_confirm", "trade_cancel", "trade_list", "trade_get_history",
     "friend_request", "friend_respond", "friend_remove", "friend_list",
     "save_state", "login_reward_claim", "quest_get", "quest_event", "quest_dungeon_exit", "quest_refresh", "quest_add", "quest_claim", "quest_upgrade",
+    "pvp_explore", "pvp_gather_press", "pvp_battle_action", "pvp_dungeon_exit",
   ]);
 
   const sendWs = useCallback((data: object) => {
@@ -502,6 +564,44 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
     } else {
       pendingMessagesRef.current.push(data);
     }
+  }, []);
+
+  const requestPvpExplore = useCallback(() => {
+    const requestId = `pvp-explore-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    return new Promise<{ allow: boolean; waiting?: boolean }>((resolve) => {
+      pvpExploreRequestsRef.current.set(requestId, resolve);
+      sendWs({
+        type: "pvp_explore",
+        requestId,
+        depth: Number(game.gameState.character.dungeonLevel ?? 0),
+      });
+      setTimeout(() => {
+        const pending = pvpExploreRequestsRef.current.get(requestId);
+        if (!pending) return;
+        pvpExploreRequestsRef.current.delete(requestId);
+        resolve({ allow: true });
+      }, 2500);
+    });
+  }, [game.gameState.character.dungeonLevel, sendWs]);
+
+  const recordPvpGatherPress = useCallback(() => {
+    sendWs({ type: "pvp_gather_press" });
+  }, [sendWs]);
+
+  const sendPvpBattleAction = useCallback((action: "attack" | "heal", potionId?: string) => {
+    if (!pvpBattleState?.battleId) return;
+    sendWs({ type: "pvp_battle_action", battleId: pvpBattleState.battleId, action, potionId });
+  }, [pvpBattleState?.battleId, sendWs]);
+
+  const resetPvpSession = useCallback(() => {
+    sendWs({ type: "pvp_dungeon_exit" });
+    setPvpStatus((prev) => ({ ...prev, active: false, waiting: false, matchId: null, battleActive: false }));
+  }, [sendWs]);
+
+  const clearPvpBattle = useCallback(() => {
+    setPvpBattleState(null);
+    setPvpBattleLogs([]);
+    setPvpBattleResult(null);
   }, []);
 
   type PendingGameSave = {
@@ -1048,6 +1148,64 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
             wsRef.current.send(JSON.stringify(data));
           }
         }
+      } else if (msg.type === "pvp_ominous_state") {
+        setPvpStatus((prev) => ({
+          ...prev,
+          active: !!msg.active,
+          activeUntil: Number(msg.activeUntil ?? 0),
+          gatherPressCount: Number(msg.gatherPressCount ?? 0),
+          failedMatchCount: Number(msg.failedMatchCount ?? 0),
+          upperBound: Number(msg.upperBound ?? 5),
+          matchId: msg.matchId ? String(msg.matchId) : null,
+          battleActive: !!msg.battleActive,
+        }));
+      } else if (msg.type === "pvp_explore_result") {
+        const resolve = pvpExploreRequestsRef.current.get(String(msg.requestId ?? ""));
+        if (resolve) {
+          pvpExploreRequestsRef.current.delete(String(msg.requestId));
+          resolve({ allow: !!msg.allow });
+        }
+      } else if (msg.type === "pvp_waiting") {
+        setPvpStatus((prev) => ({ ...prev, waiting: true, matchId: String(msg.battleId ?? prev.matchId ?? "") }));
+        const resolve = pvpExploreRequestsRef.current.get(String(msg.requestId ?? ""));
+        if (resolve) {
+          pvpExploreRequestsRef.current.delete(String(msg.requestId));
+          resolve({ allow: false, waiting: true });
+        }
+      } else if (msg.type === "pvp_battle_state") {
+        setPvpStatus((prev) => ({ ...prev, waiting: false, battleActive: true, matchId: String(msg.battleId) }));
+        setPvpBattleState({
+          battleId: String(msg.battleId),
+          yourTurn: !!msg.yourTurn,
+          hp: Number(msg.hp ?? 0),
+          maxHp: Number(msg.maxHp ?? 1),
+          opponentHp: Number(msg.opponentHp ?? 0),
+          opponentMaxHp: Number(msg.opponentMaxHp ?? 1),
+          opponentName: String(msg.opponentName ?? "Opponent"),
+          opponentLevel: Number(msg.opponentLevel ?? 0),
+          opponentStats: msg.opponentStats ?? { strength: 0, defence: 0, speed: 0 },
+          yourPotionIds: Array.isArray(msg.yourPotionIds) ? msg.yourPotionIds.map(String) : [],
+        });
+      } else if (msg.type === "pvp_battle_log") {
+        setPvpBattleLogs((prev) => [...prev, {
+          attacker: String(msg.attacker ?? ""),
+          damage: Number(msg.damage ?? 0),
+          blocked: !!msg.blocked,
+          automatic: !!msg.automatic,
+        }].slice(-30));
+      } else if (msg.type === "pvp_battle_result") {
+        setPvpBattleState(null);
+        setPvpStatus((prev) => ({ ...prev, active: false, waiting: false, battleActive: false, matchId: null }));
+        setPvpBattleResult({
+          outcome: msg.outcome === "victory" ? "victory" : "defeat",
+          opponent: String(msg.opponent ?? "Opponent"),
+          healingExplores: Number(msg.healingExplores ?? 0),
+          postMortem: msg.postMortem,
+        });
+        if (msg.gameState) setServerGameState(msg.gameState);
+      } else if (msg.type === "pvp_prebattle_timeout") {
+        setPvpStatus((prev) => ({ ...prev, active: false, waiting: false, matchId: null }));
+        if (msg.gameState) setServerGameState(msg.gameState);
       } else if (msg.type === "auth_fail") {
         const wasRestoring = restoringSessionRef.current;
         restoringSessionRef.current = false;
@@ -1731,7 +1889,9 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
       friendError, clearFriendError,
       sendFriendRequest, respondFriendRequest, removeFriend, refreshFriends,
        questState, questLoading, questError, questClaimed, clearQuestClaimed, clearQuestError,
-         refreshQuests, recordQuestEvent, completeDungeonQuestEvents, refreshQuest, addQuest, claimQuest, upgradeQuest,
+          refreshQuests, recordQuestEvent, completeDungeonQuestEvents, refreshQuest, addQuest, claimQuest, upgradeQuest,
+       pvpStatus, pvpBattleState, pvpBattleLogs, pvpBattleResult,
+       requestPvpExplore, recordPvpGatherPress, sendPvpBattleAction, resetPvpSession, clearPvpBattle,
     }}>
       {children}
     </MultiplayerContext.Provider>

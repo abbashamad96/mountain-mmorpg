@@ -180,6 +180,18 @@ export interface Character {
   dungeonToolBag: GatheringTool[];
   bestDungeonDepth: number;
   codex: CodexState;
+  pvpHealingExploresRemaining?: number;
+  pendingPvpMortem?: {
+    winner: string;
+    battleId: string;
+    lostGold: number;
+    lostMaterials: MaterialEntry[];
+    lostItems: number;
+    lostChests: number;
+    lostPotions: number;
+    lostTools: number;
+    timestamp: number;
+  } | null;
 }
 
 export function getEffectiveStats(char: Character): CharacterStats {
@@ -1985,9 +1997,10 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       const nextLevel = didLevel ? curLevel + 1 : curLevel;
       leveledUp = didLevel;
       newLevel = nextLevel;
-      // HP regen: +0.5% of maxHp per explore
+      // PvP winners receive 2% healing for their next ten explores.
       const maxHp = Math.max(1, Math.floor(getEffectiveStats(char).health * 10));
-      const regenAmt = Math.max(1, Math.round(maxHp * 0.005));
+      const boostedHealing = Number(char.pvpHealingExploresRemaining ?? 0) > 0;
+      const regenAmt = Math.max(1, Math.round(maxHp * (boostedHealing ? 0.02 : 0.005)));
       const newHp = Math.min(maxHp, (char.dungeonCurrentHp ?? 0) + regenAmt);
       const codex = normalizeCodexState(char.codex);
       const next = {
@@ -1997,6 +2010,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           dungeonExploreCount: newCount,
           dungeonLevel: nextLevel,
           dungeonCurrentHp: newHp,
+          pvpHealingExploresRemaining: boostedHealing
+            ? Math.max(0, Number(char.pvpHealingExploresRemaining ?? 0) - 1)
+            : 0,
           codex: { ...codex, bestDungeonDepth: Math.max(codex.bestDungeonDepth, nextLevel) },
         },
       };

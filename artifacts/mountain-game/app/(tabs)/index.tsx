@@ -44,6 +44,7 @@ import { MapDetailsModal } from "@/components/MapDetailsModal";
 import { CodexModal } from "@/components/CodexModal";
 import { LoginRewardSummaryModal } from "@/components/LoginRewardSummaryModal";
 import { QuestModal } from "@/components/QuestModal";
+import { PvpBattleModal, PvpOutcomeModal } from "@/components/PvpBattleModal";
 import { TimerBar } from "@/components/TimerBar";
 import Colors from "@/constants/colors";
 import {
@@ -1094,6 +1095,15 @@ export default function GameScreen() {
     upgradeQuest,
     recordQuestEvent,
     completeDungeonQuestEvents,
+    pvpStatus,
+    pvpBattleState,
+    pvpBattleLogs,
+    pvpBattleResult,
+    requestPvpExplore,
+    recordPvpGatherPress,
+    sendPvpBattleAction,
+    resetPvpSession,
+    clearPvpBattle,
   } = useMultiplayer();
 
   const hasEverConnectedRef = useRef(false);
@@ -1168,6 +1178,11 @@ export default function GameScreen() {
     materials: MaterialEntry[]; items: GameItem[]; chests: ItemChest[]; potions: Potion[]; tools: GatheringTool[];
   }>({ materials: [], items: [], chests: [], potions: [], tools: [] });
   const [pendingDeathRecovery, setPendingDeathRecovery] = useState(false);
+  const [pvpPostMortem, setPvpPostMortem] = useState<{
+    outcome: "defeat";
+    opponent: string;
+    postMortem?: any;
+  } | null>(null);
   const [showDungeonExitSummary, setShowDungeonExitSummary] = useState(false);
   const [dungeonExitSummaryData, setDungeonExitSummaryData] = useState<{
     level: number; gold: number;
@@ -1248,6 +1263,13 @@ export default function GameScreen() {
       // player crashed mid-dungeon. Schedule death-penalty application after
       // the state loads into the component on the next render.
       const savedChar = (serverGameState as any)?.character;
+      if (savedChar?.pendingPvpMortem) {
+        setPvpPostMortem({
+          outcome: "defeat",
+          opponent: String(savedChar.pendingPvpMortem.winner ?? "Opponent"),
+          postMortem: savedChar.pendingPvpMortem,
+        });
+      }
       if (savedChar?.inDungeon === true && (savedChar?.dungeonCurrentHp ?? 1) <= 0) {
         setPendingDeathRecovery(true);
       }
@@ -1453,6 +1475,7 @@ export default function GameScreen() {
       setDungeonDeathSurvived({ materials: survivingMaterials, items: survivingItems, chests: survivingChests, potions: survivingPotions, tools: survivingTools });
       setDungeonDeathLost({ materials: lostMaterials, items: lostItems, chests: lostChests, potions: lostPotions, tools: lostTools });
       exitDungeon(true, { goldKept: kept, survivingMaterials, survivingItems, survivingChests, survivingPotions, survivingTools });
+      resetPvpSession();
       setShowDungeonDeath(true);
     } else {
       setDungeonExitSummaryData({
@@ -1465,9 +1488,10 @@ export default function GameScreen() {
         tools: snapshotTools,
       });
       exitDungeon(false);
+      resetPvpSession();
       setShowDungeonExitSummary(true);
     }
-  }, [char, completeDungeonQuestEvents, exitDungeon]);
+  }, [char, completeDungeonQuestEvents, exitDungeon, resetPvpSession]);
 
   // ── Crash-recovery: apply death penalty if player reloads with hp<=0 in dungeon ──
   useEffect(() => {
@@ -1477,7 +1501,7 @@ export default function GameScreen() {
     }
   }, [pendingDeathRecovery, char.inDungeon, handleDungeonExit]);
 
-  const handleScenePress = useCallback(() => {
+  const handleScenePress = useCallback(async () => {
     if (isInteracting) return;
 
     // ── DUNGEON MODE explore ─────────────────────────────────────────────
@@ -1486,6 +1510,12 @@ export default function GameScreen() {
       const duration = Math.max(600, Math.floor(baseDuration / getActiveBuffMultiplier("Exploration")));
       setCooldownDuration(duration);
       setIsInteracting(true);
+      const pvpDecision = await requestPvpExplore();
+      if (!pvpDecision.allow) {
+        if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
+        setIsInteracting(false);
+        return;
+      }
       recordQuestEvent("explores", 1, questMapId);
 
       // HP regen fires on every explore event
@@ -1679,7 +1709,7 @@ export default function GameScreen() {
     addDungeonMaterial,
     buildDungeonNpc,
     incrementDungeonExplore,
-    handleDungeonExit, recordQuestEvent, gameState.currentMap,
+    handleDungeonExit, recordQuestEvent, requestPvpExplore, gameState.currentMap,
   ]);
 
   const handleGatherComplete = useCallback(
@@ -2092,6 +2122,17 @@ export default function GameScreen() {
     };
   }, [isAuthenticated, logout]);
 
+  const handleClosePvpOutcome = useCallback(() => {
+    if (pvpPostMortem) {
+      loadState({
+        ...gameState,
+        character: { ...gameState.character, pendingPvpMortem: null },
+      });
+      setPvpPostMortem(null);
+    }
+    clearPvpBattle();
+  }, [clearPvpBattle, gameState, loadState, pvpPostMortem]);
+
   return (
     <Pressable
       style={styles.root}
@@ -2316,6 +2357,9 @@ export default function GameScreen() {
             (char.dungeonPotionBag ?? []).length
           }
           onBagPress={() => setShowDungeonBag(true)}
+          ominousActive={pvpStatus.active || pvpStatus.battleActive}
+          ominousWaiting={pvpStatus.waiting}
+          ominousFailedMatches={pvpStatus.failedMatchCount}
         />
       )}
 
@@ -2800,6 +2844,7 @@ export default function GameScreen() {
         sweepCharges={char.craftingEnergy}
         maxEnergy={CRAFTING_MAX_ENERGY + char.energyLimitExtender}
         onComplete={char.inDungeon ? handleDungeonGatherComplete : handleGatherComplete}
+         onGatherPress={recordPvpGatherPress}
         onAttemptXp={(xp) => {
           if (!char.inDungeon) {
             const result = applyGoldXp(0, xp);
@@ -2813,6 +2858,16 @@ export default function GameScreen() {
           if (useSweepCharge()) recordQuestEvent("energy_spent", 1, questMapId);
         }}
       />
+       <PvpBattleModal
+         battle={pvpBattleState}
+         logs={pvpBattleLogs}
+         onAction={sendPvpBattleAction}
+         potionLabels={Object.fromEntries([
+           ...char.potionBag,
+           ...(char.dungeonPotionBag ?? []),
+         ].filter((p) => p.type === "Heal").map((p) => [p.id, formatPotionName(p)]))}
+       />
+       <PvpOutcomeModal result={pvpBattleResult ?? pvpPostMortem} onClose={handleClosePvpOutcome} />
       <BattleModal
         visible={showBattle}
         npc={battleNpc}

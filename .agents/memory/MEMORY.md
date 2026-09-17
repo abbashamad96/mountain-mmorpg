@@ -13,3 +13,4 @@
 - [Autosave snapshot ordering](autosave-snapshot-ordering.md) — never trigger saves from revision acknowledgements; serialize and coalesce snapshots so dungeon inventory/depth cannot move backward.
 - [WebSocket bandwidth protocol](websocket-bandwidth-protocol.md) — routine quest and marketplace updates use deltas; full snapshots are reserved for initial sync and explicit refreshes.
 - [Chest quest event timing](chest-quest-event-timing.md) — count a chest when it opens, exactly once, before any reward disposition is chosen.
+- [PvP duel state authority](pvp-duel-authority.md) — retain server battle snapshots through disconnects and atomically settle both accounts.

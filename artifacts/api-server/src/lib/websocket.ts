@@ -31,6 +31,52 @@ interface Player {
   questSnapshot: Map<string, string> | null;
 }
 
+type PvpPotion = { id: string; effectPercent: number };
+type PvpStats = {
+  username: string;
+  level: number;
+  hp: number;
+  maxHp: number;
+  strength: number;
+  defence: number;
+  speed: number;
+  potions: PvpPotion[];
+};
+
+interface OminousSession {
+  username: string;
+  activeUntil: number;
+  gatherPressCount: number;
+  failedMatchCount: number;
+  upperBound: number;
+  level: number;
+  matchId?: string;
+  entered?: boolean;
+  regrantOnExplore?: boolean;
+  timer?: ReturnType<typeof setTimeout>;
+}
+
+interface PvpBattle {
+  id: string;
+  a: string;
+  b: string;
+  stats: Record<string, PvpStats>;
+  hp: Record<string, number>;
+  usedPotionIds: Record<string, Set<string>>;
+  states: Record<string, any>;
+  turn: string;
+  timer?: ReturnType<typeof setTimeout>;
+  startedAt: number;
+}
+
+interface PendingPvpMatch {
+  id: string;
+  a: string;
+  b: string;
+  entered: Set<string>;
+  timer?: ReturnType<typeof setTimeout>;
+}
+
 interface AuctionListing {
   id: string;
   sellerId: string;
@@ -123,6 +169,9 @@ const tradeExecutionLocks = new Set<string>();
 const accountStateLocks = new Set<string>();
 const accountStateLockWaiters = new Map<string, Array<() => void>>();
 const accountMutationLocks = new Set<string>();
+const ominousSessions = new Map<string, OminousSession>();
+const pendingPvpMatches = new Map<string, PendingPvpMatch>();
+const pvpBattles = new Map<string, PvpBattle>();
 let counter = 0;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -244,6 +293,553 @@ function getOnlineUser(username: string): Player | undefined {
     if (candidate.username?.toLowerCase() === normalized) return candidate;
   }
   return undefined;
+}
+
+function pvpCharacter(player: Player): Record<string, any> | null {
+  const state = player.cachedGameState;
+  if (!state || typeof state !== "object") return null;
+  const character = (state as any).character;
+  return character && typeof character === "object" ? character : null;
+}
+
+function pvpEffectiveStats(character: Record<string, any>) {
+  const stats = character.stats ?? {};
+  const flat = { strength: 0, health: 0, defence: 0, speed: 0 };
+  const pct = { strength: 0, health: 0, defence: 0, speed: 0 };
+  for (const item of Object.values(character.equippedItems ?? {}) as any[]) {
+    for (const key of Object.keys(flat) as Array<keyof typeof flat>) {
+      flat[key] += Number(item?.stats?.[key] ?? 0);
+      pct[key] += Number(item?.percentStats?.[key] ?? 0);
+    }
+  }
+  return Object.fromEntries(
+    (Object.keys(flat) as Array<keyof typeof flat>).map((key) => [
+      key,
+      (Number(stats[key] ?? 0) + flat[key]) * (1 + pct[key]),
+    ]),
+  ) as { strength: number; health: number; defence: number; speed: number };
+}
+
+function buildPvpStats(player: Player): PvpStats | null {
+  const character = pvpCharacter(player);
+  if (!character || character.inDungeon !== true || !player.username) return null;
+  const stats = pvpEffectiveStats(character);
+  const maxHp = Math.max(1, Math.floor(stats.health * 10));
+  const potions = [
+    ...(Array.isArray(character.potionBag) ? character.potionBag : []),
+    ...(Array.isArray(character.dungeonPotionBag) ? character.dungeonPotionBag : []),
+  ]
+    .filter((potion: any) => potion?.type === "Heal")
+    .map((potion: any) => ({
+      id: String(potion.id),
+      effectPercent: Number(potion.effectPercent ?? 0),
+    }));
+  return {
+    username: player.username.toLowerCase(),
+    level: Math.max(0, Number(character.level ?? 0)),
+    hp: Math.max(1, Math.min(maxHp, Number(character.dungeonCurrentHp ?? maxHp))),
+    maxHp,
+    strength: Math.max(1, stats.strength),
+    defence: Math.max(0, stats.defence),
+    speed: Math.max(1, stats.speed),
+    potions,
+  };
+}
+
+function sendPvpStatus(username: string) {
+  const session = ominousSessions.get(username);
+  const player = getOnlineUser(username);
+  if (!player) return;
+  const battle = session?.matchId ? pvpBattles.get(session.matchId) : undefined;
+  send(player.ws, {
+    type: "pvp_ominous_state",
+    active: !!session && session.activeUntil > Date.now(),
+    activeUntil: session?.activeUntil ?? 0,
+    gatherPressCount: session?.gatherPressCount ?? 0,
+    failedMatchCount: session?.failedMatchCount ?? 0,
+    upperBound: session?.upperBound ?? 5,
+    matchId: session?.matchId ?? null,
+    battleActive: !!battle,
+  });
+}
+
+function clearOminousSession(username: string) {
+  const session = ominousSessions.get(username);
+  if (session?.timer) clearTimeout(session.timer);
+  ominousSessions.delete(username);
+  sendPvpStatus(username);
+}
+
+function rollDungeonMaterial(depth: number) {
+  const types = ["Ore", "Wood", "Herb", "Leather"];
+  const rarities = ["Common", "Uncommon", "Rare", "Epic", "Elite", "Legendary", "Superior", "Cosmic"];
+  const baseWeights = [55, 25, 10, 5.9, 2.9, 0.98, 0.2, 0.02];
+  const scaledWeights = baseWeights.map((weight, index) =>
+    index === 0 ? weight : weight * (1 + 0.02 * depth),
+  );
+  const extraWeight = scaledWeights
+    .slice(1)
+    .reduce((sum, weight, index) => sum + weight - baseWeights[index + 1], 0);
+  let overflow = 0;
+  const sourceWeights = scaledWeights.slice(0, 3).map((weight, index) => {
+    const requestedReduction = extraWeight * [0.6, 0.3, 0.1][index] + overflow;
+    const reduction = Math.min(weight, requestedReduction);
+    overflow = requestedReduction - reduction;
+    return weight - reduction;
+  });
+  const weights = [...sourceWeights, ...scaledWeights.slice(3)];
+  let roll = Math.random() * weights.reduce((sum, weight) => sum + weight, 0);
+  let rarity = rarities[0];
+  for (let index = 0; index < weights.length; index += 1) {
+    roll -= weights[index];
+    if (roll <= 0) {
+      rarity = rarities[index];
+      break;
+    }
+  }
+  const versionRoll = Math.random() * 100;
+  const version = versionRoll < 1 ? 3 : versionRoll < 6 ? 2 : versionRoll < 16 ? 1 : 0;
+  return {
+    type: types[Math.floor(Math.random() * types.length)],
+    rarity,
+    version,
+  };
+}
+
+function addPvpMaterial(character: Record<string, any>, material: any, count: number) {
+  const materials = Array.isArray(character.dungeonMaterials) ? [...character.dungeonMaterials] : [];
+  const key = `${material.type}|${material.rarity}|${material.version}`;
+  const index = materials.findIndex((entry: any) => entry.key === key);
+  if (index >= 0) materials[index] = { ...materials[index], count: Number(materials[index].count ?? 0) + count };
+  else materials.push({ key, material, count });
+  character.dungeonMaterials = materials;
+}
+
+function persistPvpState(player: Player) {
+  if (!player.username) return Promise.resolve();
+  player.cacheDirty = true;
+  return runWithAccountStateLock(player.username.toLowerCase(), async () => {
+    if (!player.username) return;
+    await dbUpdateGameState(player.username.toLowerCase(), player.cachedGameState);
+    player.cacheDirty = false;
+  });
+}
+
+async function persistPvpStatesAtomically(
+  winner: string,
+  winnerState: unknown,
+  loser: string,
+  loserState: unknown,
+) {
+  await db.transaction(async (tx) => {
+    await tx.update(usersTable).set({ gameState: winnerState }).where(eq(usersTable.usernameLower, winner));
+    await tx.update(usersTable).set({ gameState: loserState }).where(eq(usersTable.usernameLower, loser));
+  });
+}
+
+function sendPvpGameState(username: string, type: string, extra: Record<string, unknown> = {}) {
+  const player = getOnlineUser(username);
+  if (!player) return;
+  send(player.ws, { type, gameState: player.cachedGameState, ...extra });
+}
+
+function battleOpponent(battle: PvpBattle, username: string) {
+  return battle.a === username ? battle.b : battle.a;
+}
+
+function sendPvpBattleState(battle: PvpBattle) {
+  for (const username of [battle.a, battle.b]) {
+    const player = getOnlineUser(username);
+    if (!player) continue;
+    const opponent = battleOpponent(battle, username);
+    const ownStats = battle.stats[username];
+    const opponentStats = battle.stats[opponent];
+    send(player.ws, {
+      type: "pvp_battle_state",
+      battleId: battle.id,
+      yourTurn: battle.turn === username,
+      hp: battle.hp[username],
+      maxHp: ownStats.maxHp,
+      opponentHp: battle.hp[opponent],
+      opponentMaxHp: opponentStats.maxHp,
+      opponentName: opponent,
+      opponentLevel: opponentStats.level,
+      opponentStats: {
+        strength: Math.round(opponentStats.strength),
+        defence: Math.round(opponentStats.defence),
+        speed: Math.round(opponentStats.speed),
+      },
+      yourPotionIds: ownStats.potions
+        .filter((potion) => !battle.usedPotionIds[username].has(potion.id))
+        .map((potion) => potion.id),
+    });
+  }
+}
+
+function schedulePvpTurn(battle: PvpBattle) {
+  if (battle.timer) clearTimeout(battle.timer);
+  battle.timer = setTimeout(() => {
+    if (!pvpBattles.has(battle.id)) return;
+    executePvpAttack(battle, battle.turn, true);
+  }, 1500);
+}
+
+async function resolvePvpBattle(battle: PvpBattle, winner: string, loser: string) {
+  if (!pvpBattles.has(battle.id)) return;
+  if (battle.timer) clearTimeout(battle.timer);
+  pvpBattles.delete(battle.id);
+  const winnerPlayer = getOnlineUser(winner);
+  const loserPlayer = getOnlineUser(loser);
+  const winnerState = winnerPlayer?.cachedGameState ?? battle.states[winner];
+  const loserState = loserPlayer?.cachedGameState ?? battle.states[loser];
+  if (!winnerState || !loserState || typeof winnerState !== "object" || typeof loserState !== "object") {
+    logger.error({ battleId: battle.id, winner, loser }, "PvP result could not find both cached states");
+    return;
+  }
+
+  const winnerCharacter = { ...((winnerState as any).character ?? {}) };
+  const loserCharacter = { ...((loserState as any).character ?? {}) };
+  const winnerUsedPotions = battle.usedPotionIds[winner];
+  const loserUsedPotions = battle.usedPotionIds[loser];
+  const winnerPotionBag = (Array.isArray(winnerCharacter.potionBag) ? winnerCharacter.potionBag : [])
+    .filter((potion: any) => !winnerUsedPotions.has(String(potion.id)));
+  const winnerDungeonPotionBag = (Array.isArray(winnerCharacter.dungeonPotionBag) ? winnerCharacter.dungeonPotionBag : [])
+    .filter((potion: any) => !winnerUsedPotions.has(String(potion.id)));
+  const loserDungeonPotionBag = (Array.isArray(loserCharacter.dungeonPotionBag) ? loserCharacter.dungeonPotionBag : [])
+    .filter((potion: any) => !loserUsedPotions.has(String(potion.id)));
+  const loserPotionBag = (Array.isArray(loserCharacter.potionBag) ? loserCharacter.potionBag : [])
+    .filter((potion: any) => !loserUsedPotions.has(String(potion.id)));
+  const lostGold = Math.floor(Number(loserCharacter.dungeonGold ?? 0) * 0.5);
+  const lostMaterials: any[] = [];
+  const survivingMaterials: any[] = [];
+  for (const entry of Array.isArray(loserCharacter.dungeonMaterials) ? loserCharacter.dungeonMaterials : []) {
+    const lost = Math.floor(Number(entry.count ?? 0) / 2);
+    if (lost > 0) lostMaterials.push({ ...entry, count: lost });
+    if (Number(entry.count ?? 0) - lost > 0) survivingMaterials.push({ ...entry, count: Number(entry.count ?? 0) - lost });
+  }
+  const splitUnique = (values: any[]) => ({
+    lost: values.slice(0, Math.floor(values.length / 2)),
+    survived: values.slice(Math.floor(values.length / 2)),
+  });
+  const items = splitUnique(Array.isArray(loserCharacter.dungeonItemBag) ? loserCharacter.dungeonItemBag : []);
+  const chests = splitUnique(Array.isArray(loserCharacter.dungeonChestBag) ? loserCharacter.dungeonChestBag : []);
+  const potions = splitUnique(loserDungeonPotionBag);
+  const tools = splitUnique(Array.isArray(loserCharacter.dungeonToolBag) ? loserCharacter.dungeonToolBag : []);
+
+  const winnerMaterials = Array.isArray(winnerCharacter.dungeonMaterials)
+    ? winnerCharacter.dungeonMaterials.map((entry: any) => ({ ...entry }))
+    : [];
+  for (const entry of lostMaterials) {
+    const index = winnerMaterials.findIndex((existing: any) => existing.key === entry.key);
+    if (index >= 0) winnerMaterials[index].count += entry.count;
+    else winnerMaterials.push(entry);
+  }
+  const winnerMaxHp = battle.stats[winner].maxHp;
+  const winnerCharacterNext = {
+    ...winnerCharacter,
+    dungeonCurrentHp: Math.max(1, Math.min(winnerMaxHp, battle.hp[winner])),
+    dungeonGold: Number(winnerCharacter.dungeonGold ?? 0) + lostGold,
+    dungeonMaterials: winnerMaterials,
+    dungeonItemBag: [...(winnerCharacter.dungeonItemBag ?? []), ...items.lost],
+    dungeonChestBag: [...(winnerCharacter.dungeonChestBag ?? []), ...chests.lost],
+    potionBag: winnerPotionBag,
+    dungeonPotionBag: [...winnerDungeonPotionBag, ...potions.lost],
+    dungeonToolBag: [...(winnerCharacter.dungeonToolBag ?? []), ...tools.lost],
+    pvpHealingExploresRemaining: 10,
+  };
+  const loserCurrentMap = loserCharacter.lastMapBeforeEntry ?? (loserState as any).currentMap;
+  const loserCharacterNext = {
+    ...loserCharacter,
+    inDungeon: false,
+    dungeonCurrentHp: 0,
+    dungeonLevel: 0,
+    dungeonExploreCount: 0,
+    dungeonGold: 0,
+    dungeonMaterials: [],
+    dungeonItemBag: [],
+    dungeonChestBag: [],
+    dungeonPotionBag: [],
+    dungeonToolBag: [],
+    gold: Number(loserCharacter.gold ?? 0) + Number(loserCharacter.dungeonGold ?? 0) - lostGold,
+    materials: [...(loserCharacter.materials ?? []), ...survivingMaterials],
+    itemBag: [...(loserCharacter.itemBag ?? []), ...items.survived],
+    chestBag: [...(loserCharacter.chestBag ?? []), ...chests.survived],
+    potionBag: [...loserPotionBag, ...potions.survived],
+    toolBag: [...(loserCharacter.toolBag ?? []), ...tools.survived],
+    pendingPvpMortem: {
+      winner,
+      battleId: battle.id,
+      lostGold,
+      lostMaterials,
+      lostItems: items.lost.length,
+      lostChests: chests.lost.length,
+      lostPotions: potions.lost.length,
+      lostTools: tools.lost.length,
+      timestamp: Date.now(),
+    },
+  };
+
+  const winnerNext = { ...(winnerState as any), character: winnerCharacterNext };
+  const loserNext = { ...(loserState as any), currentMap: loserCurrentMap, character: loserCharacterNext };
+  if (winnerPlayer) winnerPlayer.cachedGameState = winnerNext;
+  if (loserPlayer) loserPlayer.cachedGameState = loserNext;
+  await persistPvpStatesAtomically(winner, winnerNext, loser, loserNext);
+  if (winnerPlayer) winnerPlayer.cacheDirty = false;
+  if (loserPlayer) loserPlayer.cacheDirty = false;
+  clearOminousSession(winner);
+  clearOminousSession(loser);
+  sendPvpGameState(winner, "pvp_battle_result", { outcome: "victory", opponent: loser, healingExplores: 10 });
+  sendPvpGameState(loser, "pvp_battle_result", {
+    outcome: "defeat",
+    opponent: winner,
+    postMortem: loserCharacterNext.pendingPvpMortem,
+  });
+  logger.info({ battleId: battle.id, winner, loser, lostGold }, "PvP duel resolved");
+}
+
+function executePvpAttack(battle: PvpBattle, attacker: string, automatic = false) {
+  if (!pvpBattles.has(battle.id) || battle.turn !== attacker) return;
+  const defender = battleOpponent(battle, attacker);
+  const attackerStats = battle.stats[attacker];
+  const defenderStats = battle.stats[defender];
+  const blocked = Math.random() * 100 < (defenderStats.defence / (defenderStats.defence + 15000)) * 100;
+  const damage = blocked ? 0 : Math.max(1, Math.round(attackerStats.strength * (0.9 + Math.random() * 0.2)));
+  battle.hp[defender] = Math.max(0, battle.hp[defender] - damage);
+  for (const username of [battle.a, battle.b]) {
+    const player = getOnlineUser(username);
+    if (player) send(player.ws, {
+      type: "pvp_battle_log",
+      battleId: battle.id,
+      attacker,
+      damage,
+      blocked,
+      automatic,
+    });
+  }
+  if (battle.hp[defender] <= 0) {
+    void resolvePvpBattle(battle, attacker, defender);
+    return;
+  }
+  battle.turn = defender;
+  sendPvpBattleState(battle);
+  schedulePvpTurn(battle);
+}
+
+function handlePvpHeal(battle: PvpBattle, username: string, potionId: string) {
+  if (!pvpBattles.has(battle.id) || battle.turn !== username) return;
+  const stats = battle.stats[username];
+  const potion = stats.potions.find((candidate) => candidate.id === potionId);
+  if (!potion || battle.usedPotionIds[username].has(potionId)) return;
+  battle.usedPotionIds[username].add(potionId);
+  battle.hp[username] = Math.min(stats.maxHp, battle.hp[username] + Math.floor(stats.maxHp * potion.effectPercent / 100));
+  battle.turn = battleOpponent(battle, username);
+  sendPvpBattleState(battle);
+  schedulePvpTurn(battle);
+}
+
+function scheduleOminousExpiry(session: OminousSession) {
+  if (session.timer) clearTimeout(session.timer);
+  session.timer = setTimeout(() => {
+    const current = ominousSessions.get(session.username);
+    if (!current || current.matchId || current.activeUntil > Date.now()) return;
+    current.failedMatchCount += 1;
+    current.upperBound += 5 + current.failedMatchCount;
+    current.activeUntil = 0;
+    current.timer = undefined;
+    logger.info({
+      username: current.username,
+      failedMatchCount: current.failedMatchCount,
+      upperBound: current.upperBound,
+    }, "Ominous matchmaking attempt expired");
+    sendPvpStatus(current.username);
+  }, Math.max(1, session.activeUntil - Date.now()));
+}
+
+function ominousChance(session: OminousSession, depth: number) {
+  return 0.005
+    + Math.max(0, depth - 10) * 0.000025
+    + session.gatherPressCount * 0.000001
+    + Math.min(session.failedMatchCount, 5) * 0.01;
+}
+
+function maybeCreatePvpMatch(session: OminousSession) {
+  if (session.matchId || session.activeUntil <= Date.now()) return;
+  const lower = Math.round(session.level * 0.95);
+  const upper = Math.round(session.level * (1 + session.upperBound / 100));
+  for (const candidate of ominousSessions.values()) {
+    if (
+      candidate.username === session.username ||
+      candidate.matchId ||
+      candidate.activeUntil <= Date.now() ||
+      !getOnlineUser(candidate.username) ||
+      candidate.level < lower ||
+      candidate.level > upper
+    ) continue;
+    const matchId = `pvp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    session.matchId = matchId;
+    candidate.matchId = matchId;
+    session.gatherPressCount = 0;
+    session.failedMatchCount = 0;
+    session.upperBound = 5;
+    candidate.gatherPressCount = 0;
+    candidate.failedMatchCount = 0;
+    candidate.upperBound = 5;
+    if (session.timer) clearTimeout(session.timer);
+    if (candidate.timer) clearTimeout(candidate.timer);
+    pendingPvpMatches.set(matchId, {
+      id: matchId,
+      a: session.username,
+      b: candidate.username,
+      entered: new Set(),
+    });
+    sendPvpStatus(session.username);
+    sendPvpStatus(candidate.username);
+    logger.info({ matchId, first: session.username, second: candidate.username }, "Ominous players matched");
+    return;
+  }
+}
+
+function schedulePvpWaitingTimeout(match: PendingPvpMatch) {
+  if (match.timer) clearTimeout(match.timer);
+  match.timer = setTimeout(() => {
+    if (!pendingPvpMatches.has(match.id) || match.entered.size !== 1) return;
+    const waiter = [...match.entered][0];
+    const afk = match.a === waiter ? match.b : match.a;
+    const waiterPlayer = getOnlineUser(waiter);
+    const afkSession = ominousSessions.get(afk);
+    const waiterSession = ominousSessions.get(waiter);
+    if (waiterPlayer) {
+      const character = pvpCharacter(waiterPlayer);
+      if (character) {
+        const depth = Number(character.dungeonLevel ?? 0);
+        for (let index = 0; index < 10; index += 1) addPvpMaterial(character, rollDungeonMaterial(depth), 1);
+        waiterPlayer.cachedGameState = {
+          ...(waiterPlayer.cachedGameState as any),
+          character: { ...character },
+        };
+        void persistPvpState(waiterPlayer);
+        sendPvpGameState(waiter, "pvp_prebattle_timeout", { role: "waiter", materials: 10 });
+      }
+    }
+    if (afkSession) {
+      afkSession.matchId = undefined;
+      afkSession.activeUntil = 0;
+      afkSession.regrantOnExplore = true;
+      afkSession.failedMatchCount += 1;
+      afkSession.upperBound += 5 + afkSession.failedMatchCount;
+      sendPvpStatus(afk);
+    }
+    if (waiterSession) {
+      waiterSession.matchId = undefined;
+      waiterSession.activeUntil = 0;
+      sendPvpStatus(waiter);
+    }
+    pendingPvpMatches.delete(match.id);
+    logger.info({ matchId: match.id, waiter, afk }, "PvP pre-battle wait timed out");
+  }, 10_000);
+}
+
+function startPvpBattle(match: PendingPvpMatch) {
+  const first = getOnlineUser(match.a);
+  const second = getOnlineUser(match.b);
+  if (!first || !second) return;
+  const firstStats = buildPvpStats(first);
+  const secondStats = buildPvpStats(second);
+  if (!firstStats || !secondStats) return;
+  const battle: PvpBattle = {
+    id: match.id,
+    a: match.a,
+    b: match.b,
+    stats: { [match.a]: firstStats, [match.b]: secondStats },
+    hp: { [match.a]: firstStats.hp, [match.b]: secondStats.hp },
+    usedPotionIds: { [match.a]: new Set(), [match.b]: new Set() },
+    states: {
+      [match.a]: JSON.parse(JSON.stringify(first.cachedGameState ?? {})),
+      [match.b]: JSON.parse(JSON.stringify(second.cachedGameState ?? {})),
+    },
+    turn: firstStats.speed >= secondStats.speed ? match.a : match.b,
+    startedAt: Date.now(),
+  };
+  pendingPvpMatches.delete(match.id);
+  pvpBattles.set(match.id, battle);
+  sendPvpStatus(match.a);
+  sendPvpStatus(match.b);
+  sendPvpBattleState(battle);
+  schedulePvpTurn(battle);
+  logger.info({ battleId: battle.id, a: battle.a, b: battle.b }, "PvP battle started");
+}
+
+function recoverPvpState(player: Player) {
+  if (!player.username) return;
+  const username = player.username.toLowerCase();
+  const session = ominousSessions.get(username);
+  if (session) sendPvpStatus(username);
+  if (session?.matchId) {
+    const pending = pendingPvpMatches.get(session.matchId);
+    if (pending?.entered.has(username)) {
+      send(player.ws, { type: "pvp_waiting", battleId: pending.id });
+    }
+    const battle = pvpBattles.get(session.matchId);
+    if (battle) sendPvpBattleState(battle);
+  }
+}
+
+async function handlePvpExplore(player: Player, msg: any) {
+  if (!player.username) return;
+  const username = player.username.toLowerCase();
+  const character = pvpCharacter(player);
+  if (!character || character.inDungeon !== true) {
+    send(player.ws, { type: "pvp_explore_result", requestId: msg.requestId, allow: true });
+    return;
+  }
+  const now = Date.now();
+  let session = ominousSessions.get(username);
+  if (session?.regrantOnExplore) {
+    session.regrantOnExplore = false;
+    session.activeUntil = now + 45_000;
+    scheduleOminousExpiry(session);
+    sendPvpStatus(username);
+  }
+  if (session?.matchId) {
+    const pending = pendingPvpMatches.get(session.matchId);
+    if (pending) {
+      pending.entered.add(username);
+      session.entered = true;
+      send(player.ws, { type: "pvp_waiting", battleId: pending.id });
+      if (pending.entered.size === 1) schedulePvpWaitingTimeout(pending);
+      if (pending.entered.size === 2) startPvpBattle(pending);
+      return;
+    }
+    if (pvpBattles.has(session.matchId)) {
+      send(player.ws, { type: "pvp_battle_active", battleId: session.matchId });
+      return;
+    }
+  }
+  const depth = Math.max(0, Number(character.dungeonLevel ?? msg.depth ?? 0));
+  if (depth < 10) {
+    send(player.ws, { type: "pvp_explore_result", requestId: msg.requestId, allow: true });
+    return;
+  }
+  if (!session) {
+    session = {
+      username,
+      activeUntil: 0,
+      gatherPressCount: 0,
+      failedMatchCount: 0,
+      upperBound: 5,
+      level: Math.max(0, Number(character.level ?? 0)),
+    };
+    ominousSessions.set(username, session);
+  }
+  session.level = Math.max(0, Number(character.level ?? session.level));
+  if (session.activeUntil <= now && Math.random() < ominousChance(session, depth)) {
+    session.activeUntil = now + 45_000;
+    scheduleOminousExpiry(session);
+    logger.info({ username, depth, chance: ominousChance(session, depth) }, "Ominous status triggered");
+    sendPvpStatus(username);
+    maybeCreatePvpMatch(session);
+  }
+  send(player.ws, { type: "pvp_explore_result", requestId: msg.requestId, allow: true });
 }
 
 function rollWeightedIndex(weights: readonly number[]): number {
@@ -1513,6 +2109,7 @@ async function handleMessage(player: Player, raw: string) {
         stateRevision: player.stateRevision,
         yourId: username,
       });
+      recoverPvpState(player);
       const safePostRegistrationStep = async (step: string, task: () => Promise<void>) => {
         try {
           await task();
@@ -1577,6 +2174,7 @@ async function handleMessage(player: Player, raw: string) {
         stateRevision: player.stateRevision,
         yourId: user.username,
       });
+      recoverPvpState(player);
       await sendLoginRewardStatus(player);
       await sendQuestState(player);
       await sendMessageHistory(ws, uname);
@@ -1650,6 +2248,7 @@ async function handleMessage(player: Player, raw: string) {
         stateRevision: player.stateRevision,
         yourId: user.username,
       });
+      recoverPvpState(player);
       await sendLoginRewardStatus(player);
       await sendQuestState(player);
        await sendMessageHistory(ws, session.usernameLower);
@@ -1675,6 +2274,44 @@ async function handleMessage(player: Player, raw: string) {
       const errStack = err instanceof Error ? err.stack : undefined;
       logger.error({ errMsg, errStack, playerId: player.id, msgType: msg.type }, "Error handling auth");
       send(player.ws, { type: "auth_fail", reason: "Server error: " + errMsg });
+    }
+
+  // ── ominous / live PvP ───────────────────────────────────────────────────────
+  } else if (msg.type === "pvp_explore") {
+    await handlePvpExplore(player, msg);
+  } else if (msg.type === "pvp_gather_press") {
+    if (player.username) {
+      const session = ominousSessions.get(player.username.toLowerCase());
+      if (session && session.activeUntil > Date.now()) {
+        session.gatherPressCount += 1;
+        sendPvpStatus(player.username.toLowerCase());
+      }
+    }
+  } else if (msg.type === "pvp_battle_action") {
+    if (!player.username) return;
+    const battle = pvpBattles.get(String(msg.battleId));
+    if (!battle || ![battle.a, battle.b].includes(player.username.toLowerCase())) return;
+    const username = player.username.toLowerCase();
+    if (msg.action === "attack") executePvpAttack(battle, username, false);
+    else if (msg.action === "heal") handlePvpHeal(battle, username, String(msg.potionId ?? ""));
+  } else if (msg.type === "pvp_dungeon_exit") {
+    if (player.username) {
+      const username = player.username.toLowerCase();
+      const session = ominousSessions.get(username);
+      if (session?.matchId) {
+        const pending = pendingPvpMatches.get(session.matchId);
+        if (pending) {
+          const other = pending.a === username ? pending.b : pending.a;
+          pendingPvpMatches.delete(pending.id);
+          const otherSession = ominousSessions.get(other);
+          if (otherSession) {
+            otherSession.matchId = undefined;
+            otherSession.entered = false;
+            sendPvpStatus(other);
+          }
+        }
+      }
+      clearOminousSession(username);
     }
 
   // ── resend_verification ──────────────────────────────────────────────────────
@@ -1862,6 +2499,17 @@ async function handleMessage(player: Player, raw: string) {
   // ── save_state ──────────────────────────────────────────────────────────────
   } else if (msg.type === "save_state") {
     if (!player.username) return;
+    const activePvpBattle = [...pvpBattles.values()].find((battle) =>
+      battle.a === player.username!.toLowerCase() || battle.b === player.username!.toLowerCase()
+    );
+    if (activePvpBattle) {
+      send(player.ws, {
+        type: "state_conflict",
+        gameState: player.cachedGameState,
+        stateRevision: player.stateRevision,
+      });
+      return;
+    }
 
     const requestedUsername = typeof msg.clientUsername === "string"
       ? msg.clientUsername.trim().toLowerCase()

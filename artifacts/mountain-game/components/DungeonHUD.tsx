@@ -11,6 +11,9 @@ interface DungeonHUDProps {
   exploreCount: number;
   lootCount: number;
   onBagPress: () => void;
+  ominousActive?: boolean;
+  ominousWaiting?: boolean;
+  ominousFailedMatches?: number;
 }
 
 export function DungeonHUD({
@@ -21,6 +24,9 @@ export function DungeonHUD({
   exploreCount,
   lootCount,
   onBagPress,
+  ominousActive = false,
+  ominousWaiting = false,
+  ominousFailedMatches = 0,
 }: DungeonHUDProps) {
   const pct = maxHp > 0 ? Math.max(0, Math.min(1, currentHp / maxHp)) : 0;
   const hpColor =
@@ -42,6 +48,11 @@ export function DungeonHUD({
             <Text style={ss.levelText}>DUNGEON LV {dungeonLevel}</Text>
           </View>
           <Text style={ss.nextLvl}>Next in {exploresLeft} explores</Text>
+          {(ominousActive || ominousWaiting) && (
+            <View style={ss.ominousBadge}>
+              <Text style={ss.ominousText}>{ominousWaiting ? "⚔ WAITING" : "✦ OMINOUS"}</Text>
+            </View>
+          )}
         </View>
 
         {/* HP Bar */}
@@ -74,6 +85,9 @@ export function DungeonHUD({
             )}
           </Pressable>
         </View>
+        {ominousFailedMatches > 0 && (
+          <Text style={ss.failedText}>Matchmaking range +{ominousFailedMatches} failed attempt{ominousFailedMatches === 1 ? "" : "s"}</Text>
+        )}
       </LinearGradient>
     </View>
   );
@@ -207,5 +221,24 @@ const ss = StyleSheet.create({
     fontSize: 8,
     fontFamily: "Inter_700Bold",
     color: "#fff",
+  },
+  ominousBadge: {
+    backgroundColor: "#7F1D1D",
+    borderColor: "#F87171",
+    borderWidth: 1,
+    borderRadius: 7,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+  },
+  ominousText: {
+    color: "#FCA5A5",
+    fontSize: 9,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 0.5,
+  },
+  failedText: {
+    color: "#FCA5A5",
+    fontSize: 9,
+    fontFamily: "Inter_500Medium",
   },
 });
