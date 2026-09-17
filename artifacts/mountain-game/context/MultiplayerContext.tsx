@@ -219,10 +219,20 @@ export interface PvpBattleLog {
   automatic: boolean;
 }
 
+export interface PvpLootSummary {
+  gold: number;
+  materials: unknown[];
+  items: unknown[];
+  chests: unknown[];
+  potions: unknown[];
+  tools: unknown[];
+}
+
 export interface PvpBattleResult {
   outcome: "victory" | "defeat";
   opponent: string;
   healingExplores?: number;
+  lootSummary?: PvpLootSummary;
   postMortem?: unknown;
 }
 
@@ -1192,7 +1202,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           damage: Number(msg.damage ?? 0),
           blocked: !!msg.blocked,
           automatic: !!msg.automatic,
-        }].slice(-30));
+        }]);
       } else if (msg.type === "pvp_battle_result") {
         setPvpBattleState(null);
         setPvpStatus((prev) => ({ ...prev, active: false, waiting: false, battleActive: false, matchId: null }));
@@ -1200,6 +1210,7 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           outcome: msg.outcome === "victory" ? "victory" : "defeat",
           opponent: String(msg.opponent ?? "Opponent"),
           healingExplores: Number(msg.healingExplores ?? 0),
+          lootSummary: msg.lootSummary,
           postMortem: msg.postMortem,
         });
         if (msg.gameState) setServerGameState(msg.gameState);

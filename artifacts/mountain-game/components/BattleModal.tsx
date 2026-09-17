@@ -126,7 +126,7 @@ interface BattleModalProps {
   startingHp?: number;
 }
 
-type BattlePhase = "intro" | "fighting" | "player_turn" | "heal_picker" | "victory" | "defeat" | "fled";
+type BattlePhase = "intro" | "fighting" | "player_turn" | "heal_picker" | "victory" | "defeat";
 interface LogLine { id: number; text: string; color: string }
 let lineId = 0;
 
@@ -146,7 +146,7 @@ export function BattleModal({ visible, npc, playerStats, playerLevel, healingPot
   const healingPotionsRef = useRef(healingPotions);
   healingPotionsRef.current = healingPotions;
 
-  // Always call the latest onComplete — handleAttack/handleFlee have empty deps
+  // Always call the latest onComplete — handleAttack has empty deps
   // and would otherwise capture a stale closure from the initial render.
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
@@ -381,16 +381,6 @@ export function BattleModal({ visible, npc, playerStats, playerLevel, healingPot
     startPulse();
   }, []);
 
-  const handleFlee = useCallback(() => {
-    if (phaseRef.current !== "fighting" && phaseRef.current !== "player_turn") return;
-    clearPending();
-    stopPulse();
-    phaseRef.current = "fled";
-    setPhase("fled");
-    addLine("You flee from battle!", Colors.game.textMuted);
-    setTimeout(() => closeModal(false), 600);
-  }, []);
-
   // ── Render ───────────────────────────────────────────────────────────────
   if (!npc) return null;
 
@@ -494,13 +484,6 @@ export function BattleModal({ visible, npc, playerStats, playerLevel, healingPot
             {isFighting && !isHealPicker && (
               <View style={styles.btnRow}>
                 <FantasyButton
-                  label="FLEE"
-                  icon="exit-outline"
-                  variant="dark"
-                  onPress={handleFlee}
-                  style={styles.fleeBtn}
-                />
-                <FantasyButton
                   label="HEAL"
                   variant="emerald"
                   onPress={handleShowHealPicker}
@@ -582,9 +565,9 @@ export function BattleModal({ visible, npc, playerStats, playerLevel, healingPot
                 </View>
               </View>
             )}
-            {(phase === "defeat" || phase === "fled") && (
+            {phase === "defeat" && (
               <View style={styles.resultRow}>
-                <Text style={styles.defeatTxt}>{phase === "fled" ? "FLED" : "DEFEATED"}</Text>
+                <Text style={styles.defeatTxt}>DEFEATED</Text>
               </View>
             )}
 
@@ -648,9 +631,8 @@ const styles = StyleSheet.create({
   logLine: { fontSize: 12, fontFamily: "Inter_500Medium", marginBottom: 2, lineHeight: 18 },
 
   btnRow: { flexDirection: "row", gap: 10, alignItems: "center" },
-  fleeBtn: { flex: 1 },
   healBtn: { minWidth: 48 },
-  atkWrap: { flex: 2 },
+  atkWrap: { flex: 1 },
 
   resultRow: { alignItems: "center", gap: 6 },
   victoryTxt: { fontSize: 24, fontFamily: "Inter_700Bold", color: Colors.game.gold, letterSpacing: 4 },

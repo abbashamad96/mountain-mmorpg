@@ -481,7 +481,7 @@ function schedulePvpTurn(battle: PvpBattle) {
   battle.timer = setTimeout(() => {
     if (!pvpBattles.has(battle.id)) return;
     executePvpAttack(battle, battle.turn, true);
-  }, 1500);
+  }, 3500);
 }
 
 async function resolvePvpBattle(battle: PvpBattle, winner: string, loser: string) {
@@ -525,6 +525,23 @@ async function resolvePvpBattle(battle: PvpBattle, winner: string, loser: string
   const chests = splitUnique(Array.isArray(loserCharacter.dungeonChestBag) ? loserCharacter.dungeonChestBag : []);
   const potions = splitUnique(loserDungeonPotionBag);
   const tools = splitUnique(Array.isArray(loserCharacter.dungeonToolBag) ? loserCharacter.dungeonToolBag : []);
+  const recoveredGold = Number(loserCharacter.dungeonGold ?? 0) - lostGold;
+  const wonLootSummary = {
+    gold: lostGold,
+    materials: lostMaterials,
+    items: items.lost,
+    chests: chests.lost,
+    potions: potions.lost,
+    tools: tools.lost,
+  };
+  const recoveredLootSummary = {
+    gold: recoveredGold,
+    materials: survivingMaterials,
+    items: items.survived,
+    chests: chests.survived,
+    potions: potions.survived,
+    tools: tools.survived,
+  };
 
   const winnerMaterials = Array.isArray(winnerCharacter.dungeonMaterials)
     ? winnerCharacter.dungeonMaterials.map((entry: any) => ({ ...entry }))
@@ -569,11 +586,20 @@ async function resolvePvpBattle(battle: PvpBattle, winner: string, loser: string
     pendingPvpMortem: {
       winner,
       battleId: battle.id,
+      goldKept: recoveredGold,
+      goldLost: lostGold,
       lostGold,
+      recoveredLoot: recoveredLootSummary,
+      lostLoot: wonLootSummary,
       lostMaterials,
+      survivingMaterials,
+      survivingItems: items.survived,
       lostItems: items.lost.length,
+      survivingChests: chests.survived,
       lostChests: chests.lost.length,
+      survivingPotions: potions.survived,
       lostPotions: potions.lost.length,
+      survivingTools: tools.survived,
       lostTools: tools.lost.length,
       timestamp: Date.now(),
     },
@@ -588,7 +614,12 @@ async function resolvePvpBattle(battle: PvpBattle, winner: string, loser: string
   if (loserPlayer) loserPlayer.cacheDirty = false;
   clearOminousSession(winner);
   clearOminousSession(loser);
-  sendPvpGameState(winner, "pvp_battle_result", { outcome: "victory", opponent: loser, healingExplores: 10 });
+  sendPvpGameState(winner, "pvp_battle_result", {
+    outcome: "victory",
+    opponent: loser,
+    healingExplores: 10,
+    lootSummary: wonLootSummary,
+  });
   sendPvpGameState(loser, "pvp_battle_result", {
     outcome: "defeat",
     opponent: winner,
@@ -625,12 +656,14 @@ function executePvpAttack(battle: PvpBattle, attacker: string, automatic = false
   schedulePvpTurn(battle);
 }
 
-function handlePvpHeal(battle: PvpBattle, username: string, potionId: string) {
+function handlePvpHeal(battle: PvpBattle, username: string, potionId?: string) {
   if (!pvpBattles.has(battle.id) || battle.turn !== username) return;
   const stats = battle.stats[username];
-  const potion = stats.potions.find((candidate) => candidate.id === potionId);
-  if (!potion || battle.usedPotionIds[username].has(potionId)) return;
-  battle.usedPotionIds[username].add(potionId);
+  const potion = stats.potions.find((candidate) =>
+    (!potionId || candidate.id === potionId) && !battle.usedPotionIds[username].has(candidate.id),
+  );
+  if (!potion) return;
+  battle.usedPotionIds[username].add(potion.id);
   battle.hp[username] = Math.min(stats.maxHp, battle.hp[username] + Math.floor(stats.maxHp * potion.effectPercent / 100));
   battle.turn = battleOpponent(battle, username);
   sendPvpBattleState(battle);
@@ -656,22 +689,37 @@ function scheduleOminousExpiry(session: OminousSession) {
 }
 
 function ominousChance(session: OminousSession, depth: number) {
-  // Temporary test override; restore the normal formula on the next command.
-  return 0.8;
+  return 0.005
+    + Math.max(0, depth - 10) * 0.000025
+    + session.gatherPressCount * 0.000001
+    + Math.min(session.failedMatchCount, 5) * 0.01;
+}
+
+function ominousLevelRange(session: OminousSession) {
+  return {
+    lower: Math.round(session.level * 0.95),
+    upper: Math.round(session.level * (1 + session.upperBound / 100)),
+  };
+}
+
+function ominousPlayersCanMatch(first: OminousSession, second: OminousSession) {
+  const firstRange = ominousLevelRange(first);
+  const secondRange = ominousLevelRange(second);
+  return (
+    (second.level >= firstRange.lower && second.level <= firstRange.upper) ||
+    (first.level >= secondRange.lower && first.level <= secondRange.upper)
+  );
 }
 
 function maybeCreatePvpMatch(session: OminousSession) {
   if (session.matchId || session.activeUntil <= Date.now()) return;
-  const lower = Math.round(session.level * 0.95);
-  const upper = Math.round(session.level * (1 + session.upperBound / 100));
   for (const candidate of ominousSessions.values()) {
     if (
       candidate.username === session.username ||
       candidate.matchId ||
       candidate.activeUntil <= Date.now() ||
       !getOnlineUser(candidate.username) ||
-      candidate.level < lower ||
-      candidate.level > upper
+      !ominousPlayersCanMatch(session, candidate)
     ) continue;
     const matchId = `pvp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     session.matchId = matchId;
@@ -803,13 +851,14 @@ async function handlePvpExplore(player: Player, msg: any) {
     if (pending) {
       pending.entered.add(username);
       session.entered = true;
-      send(player.ws, { type: "pvp_waiting", battleId: pending.id });
+      send(player.ws, { type: "pvp_waiting", battleId: pending.id, requestId: msg.requestId });
       if (pending.entered.size === 1) schedulePvpWaitingTimeout(pending);
       if (pending.entered.size === 2) startPvpBattle(pending);
       return;
     }
     if (pvpBattles.has(session.matchId)) {
       send(player.ws, { type: "pvp_battle_active", battleId: session.matchId });
+      send(player.ws, { type: "pvp_explore_result", requestId: msg.requestId, allow: false });
       return;
     }
   }
@@ -830,12 +879,17 @@ async function handlePvpExplore(player: Player, msg: any) {
     ominousSessions.set(username, session);
   }
   session.level = Math.max(0, Number(character.level ?? session.level));
+  for (const activeSession of ominousSessions.values()) {
+    maybeCreatePvpMatch(activeSession);
+  }
   if (session.activeUntil <= now && Math.random() < ominousChance(session, depth)) {
     session.activeUntil = now + 45_000;
     scheduleOminousExpiry(session);
     logger.info({ username, depth, chance: ominousChance(session, depth) }, "Ominous status triggered");
     sendPvpStatus(username);
-    maybeCreatePvpMatch(session);
+    for (const activeSession of ominousSessions.values()) {
+      maybeCreatePvpMatch(activeSession);
+    }
   }
   send(player.ws, { type: "pvp_explore_result", requestId: msg.requestId, allow: true });
 }

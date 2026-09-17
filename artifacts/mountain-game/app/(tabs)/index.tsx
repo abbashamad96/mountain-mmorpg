@@ -2123,7 +2123,8 @@ export default function GameScreen() {
   }, [isAuthenticated, logout]);
 
   const handleClosePvpOutcome = useCallback(() => {
-    if (pvpPostMortem) {
+    const defeatResult = pvpBattleResult?.outcome === "defeat" ? pvpBattleResult : pvpPostMortem;
+    if (defeatResult) {
       loadState({
         ...gameState,
         character: { ...gameState.character, pendingPvpMortem: null },
@@ -2131,7 +2132,7 @@ export default function GameScreen() {
       setPvpPostMortem(null);
     }
     clearPvpBattle();
-  }, [clearPvpBattle, gameState, loadState, pvpPostMortem]);
+  }, [clearPvpBattle, gameState, loadState, pvpBattleResult, pvpPostMortem]);
 
   return (
     <Pressable
@@ -2862,10 +2863,6 @@ export default function GameScreen() {
          battle={pvpBattleState}
          logs={pvpBattleLogs}
          onAction={sendPvpBattleAction}
-         potionLabels={Object.fromEntries([
-           ...char.potionBag,
-           ...(char.dungeonPotionBag ?? []),
-         ].filter((p) => p.type === "Heal").map((p) => [p.id, formatPotionName(p)]))}
        />
        <PvpOutcomeModal result={pvpBattleResult ?? pvpPostMortem} onClose={handleClosePvpOutcome} />
       <BattleModal

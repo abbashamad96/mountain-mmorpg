@@ -8,12 +8,10 @@ export function PvpBattleModal({
   battle,
   logs,
   onAction,
-  potionLabels,
 }: {
   battle: PvpBattleState | null;
   logs: PvpBattleLog[];
   onAction: (action: "attack" | "heal", potionId?: string) => void;
-  potionLabels: Record<string, string>;
 }) {
   if (!battle) return null;
   const hpPct = Math.max(0, Math.min(1, battle.hp / Math.max(1, battle.maxHp)));
@@ -24,7 +22,7 @@ export function PvpBattleModal({
         <OrnatePanel style={styles.panel} contentStyle={styles.content} padding={18} glow>
           <Text style={styles.kicker}>LIVE PVP DUEL</Text>
           <Text style={styles.title}>Against {battle.opponentName}</Text>
-          <Text style={styles.subtitle}>Level {battle.opponentLevel} · server timer 1.5s</Text>
+          <Text style={styles.subtitle}>Level {battle.opponentLevel} · server timer 3.5s</Text>
           <View style={styles.fighters}>
             <View style={styles.fighter}>
               <Text style={styles.name}>YOU</Text>
@@ -46,7 +44,6 @@ export function PvpBattleModal({
               <Text key={`${index}-${line.attacker}`} style={styles.logLine}>
                 {line.attacker === battle.opponentName.toLowerCase() ? "Opponent" : line.attacker === battle.opponentName ? line.attacker : "You"}
                 {line.blocked ? " was blocked" : ` dealt ${line.damage} damage`}
-                {line.automatic ? " (auto)" : ""}
               </Text>
             ))}
           </ScrollView>
@@ -59,17 +56,14 @@ export function PvpBattleModal({
               disabled={!battle.yourTurn}
               onPress={() => onAction("attack")}
             />
-            {battle.yourPotionIds.map((id) => (
-              <FantasyButton
-                key={id}
-                label={`HEAL · ${potionLabels[id] ?? "POTION"}`}
-                variant="emerald"
-                size="sm"
-                fullWidth
-                disabled={!battle.yourTurn}
-                onPress={() => onAction("heal", id)}
-              />
-            ))}
+            <FantasyButton
+              label="HEAL"
+              variant="emerald"
+              size="sm"
+              fullWidth
+              disabled={!battle.yourTurn || battle.yourPotionIds.length === 0}
+              onPress={() => onAction("heal")}
+            />
           </View>
         </OrnatePanel>
       </View>
@@ -87,6 +81,9 @@ export function PvpOutcomeModal({
   if (!result) return null;
   const victory = result.outcome === "victory";
   const mortem = result.postMortem as any;
+  const wonLoot = result.lootSummary;
+  const recoveredLoot = mortem?.recoveredLoot;
+  const lostLoot = mortem?.lostLoot;
   return (
     <Modal transparent visible animationType="fade">
       <View style={styles.overlay}>
@@ -97,21 +94,51 @@ export function PvpOutcomeModal({
           <Text style={styles.title}>{victory ? `You defeated ${result.opponent}` : `Defeated by ${result.opponent}`}</Text>
           <Text style={styles.outcomeText}>
             {victory
-              ? "The defeated player's lost dungeon loot was transferred to your run. Your next 10 explores heal for 2% of max HP."
+              ? "The defeated player's lost dungeon loot was transferred to your run."
               : "You were ejected from the dungeon. Half of your remaining dungeon loot was recovered; the other half went to the winner."}
           </Text>
+          {victory && wonLoot && (
+            <LootSummary title="WON LOOT" summary={wonLoot} color={Colors.game.gold} />
+          )}
           {!victory && mortem && (
-            <Text style={styles.detailText}>
-              Lost: {Number(mortem.lostGold ?? 0).toLocaleString()} dungeon gold ·{" "}
-              {Array.isArray(mortem.lostMaterials)
-                ? mortem.lostMaterials.reduce((sum: number, entry: any) => sum + Number(entry.count ?? 0), 0)
-                : 0} materials · {mortem.lostItems ?? 0} equipment · {mortem.lostChests ?? 0} chests
-            </Text>
+            <View style={styles.summaryStack}>
+              <LootSummary title="RECOVERED" summary={recoveredLoot} color={Colors.game.green} goldOverride={mortem.goldKept} />
+              <LootSummary title="LOST" summary={lostLoot} color={Colors.game.red} goldOverride={mortem.goldLost ?? mortem.lostGold} />
+            </View>
           )}
           <FantasyButton label="CONTINUE" variant={victory ? "gold" : "dark"} size="md" fullWidth onPress={onClose} />
         </OrnatePanel>
       </View>
     </Modal>
+  );
+}
+
+function LootSummary({
+  title,
+  summary,
+  color,
+  goldOverride,
+}: {
+  title: string;
+  summary?: any;
+  color: string;
+  goldOverride?: number;
+}) {
+  const materials = Array.isArray(summary?.materials)
+    ? summary.materials.reduce((sum: number, entry: any) => sum + Number(entry?.count ?? 0), 0)
+    : 0;
+  const items = Array.isArray(summary?.items) ? summary.items.length : 0;
+  const chests = Array.isArray(summary?.chests) ? summary.chests.length : 0;
+  const potions = Array.isArray(summary?.potions) ? summary.potions.length : 0;
+  const tools = Array.isArray(summary?.tools) ? summary.tools.length : 0;
+  return (
+    <View style={styles.summaryCard}>
+      <Text style={[styles.summaryTitle, { color }]}>{title}</Text>
+      <Text style={styles.summaryLine}>
+        {Number(goldOverride ?? summary?.gold ?? 0).toLocaleString()} dungeon gold ·{" "}
+        {materials} materials · {items} equipment · {chests} chests · {potions} potions · {tools} tools
+      </Text>
+    </View>
   );
 }
 
@@ -145,4 +172,8 @@ const styles = StyleSheet.create({
   actions: { gap: 8 },
   outcomeText: { color: Colors.game.textDim, fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 18, textAlign: "center", marginVertical: 8 },
   detailText: { color: Colors.game.goldLight, fontFamily: "Inter_500Medium", fontSize: 11, lineHeight: 17, textAlign: "center" },
+  summaryStack: { gap: 8, width: "100%" },
+  summaryCard: { backgroundColor: Colors.game.surfaceAlt, borderRadius: 8, padding: 9, gap: 3 },
+  summaryTitle: { fontFamily: "Inter_700Bold", fontSize: 10, letterSpacing: 1, textAlign: "center" },
+  summaryLine: { color: Colors.game.textDim, fontFamily: "Inter_400Regular", fontSize: 10, lineHeight: 15, textAlign: "center" },
 });
