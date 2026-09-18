@@ -89,7 +89,8 @@ export function PvpBattleModal({
   const isOpponentAttack = latestLog
     ? latestLog.attacker.trim().toLowerCase() === battle.opponentName.trim().toLowerCase()
     : false;
-  const damageColor = isOpponentAttack ? Colors.game.redLight : Colors.game.greenLight;
+  const logColor = isOpponentAttack ? Colors.game.redLight : Colors.game.greenLight;
+  const floatingColor = latestLog?.blocked ? Colors.game.blueLight : Colors.game.redLight;
   const damageLabel = latestLog?.blocked ? "BLOCKED" : `-${latestLog?.damage ?? 0} HP`;
   return (
     <Modal transparent visible animationType="fade">
@@ -102,7 +103,7 @@ export function PvpBattleModal({
             <View style={styles.fighter}>
               <Text style={styles.name}>YOU</Text>
               {latestLog && isOpponentAttack && (
-                <Animated.Text style={[styles.floatingDamage, { color: damageColor, opacity: floatingOpacity, transform: [{ translateY: floatingY }] }]}>
+                <Animated.Text style={[styles.floatingDamage, { color: floatingColor, opacity: floatingOpacity, transform: [{ translateY: floatingY }] }]}>
                   {damageLabel}
                 </Animated.Text>
               )}
@@ -113,7 +114,7 @@ export function PvpBattleModal({
             <View style={styles.fighter}>
               <Text style={styles.name}>{battle.opponentName}</Text>
               {latestLog && !isOpponentAttack && (
-                <Animated.Text style={[styles.floatingDamage, { color: damageColor, opacity: floatingOpacity, transform: [{ translateY: floatingY }] }]}>
+                <Animated.Text style={[styles.floatingDamage, { color: floatingColor, opacity: floatingOpacity, transform: [{ translateY: floatingY }] }]}>
                   {damageLabel}
                 </Animated.Text>
               )}
@@ -133,14 +134,15 @@ export function PvpBattleModal({
             </Text>
           </View>
           <View style={styles.log}>
-            {latestLog ? (
-              <Text style={[styles.logLine, { color: damageColor }]}>
-                {isOpponentAttack ? "OPPONENT" : "YOU"}
-                {latestLog.blocked ? " was blocked" : ` dealt ${latestLog.damage} damage`}
-              </Text>
-            ) : (
-              <Text style={styles.logLine}>No attacks yet</Text>
-            )}
+            {logs.map((line) => {
+              const lineIsOpponentAttack = line.attacker.trim().toLowerCase() === battle.opponentName.trim().toLowerCase();
+              return (
+                <Text key={line.eventId} style={[styles.logLine, { color: lineIsOpponentAttack ? Colors.game.redLight : Colors.game.greenLight }]}>
+                  {lineIsOpponentAttack ? "OPPONENT" : "YOU"}
+                  {line.blocked ? " was blocked" : ` dealt ${line.damage} damage`}
+                </Text>
+              );
+            })}
           </View>
           {!showPotionPicker ? (
             <View style={styles.actions}>

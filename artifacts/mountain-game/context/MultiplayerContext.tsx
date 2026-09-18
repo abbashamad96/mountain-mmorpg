@@ -1214,13 +1214,13 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           actionDuration: Number(msg.actionDuration ?? 3500),
         });
       } else if (msg.type === "pvp_battle_log") {
-        setPvpBattleLogs([{
+        setPvpBattleLogs((prev) => [...prev, {
           eventId: String(msg.eventId ?? `${msg.battleId ?? "pvp"}-${Date.now()}`),
           attacker: String(msg.attacker ?? ""),
           damage: Number(msg.damage ?? 0),
           blocked: !!msg.blocked,
           automatic: !!msg.automatic,
-        }]);
+        }].slice(-8));
       } else if (msg.type === "pvp_battle_result") {
         setPvpBattleState(null);
         setPvpStatus((prev) => ({ ...prev, active: false, waiting: false, waitingUntil: 0, battleActive: false, matchId: null }));

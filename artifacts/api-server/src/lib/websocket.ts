@@ -739,12 +739,6 @@ function maybeCreatePvpMatch(session: OminousSession) {
     const matchId = `pvp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     session.matchId = matchId;
     candidate.matchId = matchId;
-    session.gatherPressCount = 0;
-    session.failedMatchCount = 0;
-    session.upperBound = 5;
-    candidate.gatherPressCount = 0;
-    candidate.failedMatchCount = 0;
-    candidate.upperBound = 5;
     if (session.timer) clearTimeout(session.timer);
     if (candidate.timer) clearTimeout(candidate.timer);
     pendingPvpMatches.set(matchId, {
