@@ -102,23 +102,27 @@ export function PvpBattleModal({
           <View style={styles.fighters}>
             <View style={styles.fighter}>
               <Text style={styles.name}>YOU</Text>
-              {latestLog && isOpponentAttack && (
-                <Animated.Text style={[styles.floatingDamage, { color: floatingColor, opacity: floatingOpacity, transform: [{ translateY: floatingY }] }]}>
-                  {damageLabel}
-                </Animated.Text>
-              )}
-              <Bar pct={hpPct} color={Colors.game.green} />
+              <View style={styles.barZone}>
+                {latestLog && isOpponentAttack && (
+                  <Animated.Text style={[styles.floatingDamage, { color: floatingColor, opacity: floatingOpacity, transform: [{ translateY: floatingY }] }]}>
+                    {damageLabel}
+                  </Animated.Text>
+                )}
+                <Bar pct={hpPct} color={Colors.game.green} />
+              </View>
               <Text style={styles.hp}>{battle.hp.toLocaleString()} / {battle.maxHp.toLocaleString()} HP</Text>
             </View>
             <Text style={styles.vs}>VS</Text>
             <View style={styles.fighter}>
               <Text style={styles.name}>{battle.opponentName}</Text>
-              {latestLog && !isOpponentAttack && (
-                <Animated.Text style={[styles.floatingDamage, { color: floatingColor, opacity: floatingOpacity, transform: [{ translateY: floatingY }] }]}>
-                  {damageLabel}
-                </Animated.Text>
-              )}
-              <Bar pct={opponentPct} color={Colors.game.red} />
+              <View style={styles.barZone}>
+                {latestLog && !isOpponentAttack && (
+                  <Animated.Text style={[styles.floatingDamage, { color: floatingColor, opacity: floatingOpacity, transform: [{ translateY: floatingY }] }]}>
+                    {damageLabel}
+                  </Animated.Text>
+                )}
+                <Bar pct={opponentPct} color={Colors.game.red} />
+              </View>
               <Text style={styles.hp}>{battle.opponentHp.toLocaleString()} / {battle.opponentMaxHp.toLocaleString()} HP</Text>
             </View>
           </View>
@@ -203,6 +207,7 @@ export function PvpOutcomeModal({
   const mortem = result.postMortem as any;
   const wonLoot = result.lootSummary;
   const lostLoot = mortem?.lostLoot;
+  const recoveredLoot = mortem?.recoveredLoot;
   const gridData = (summary?: PvpLootSummary) => ({
     materials: (summary?.materials ?? []) as MaterialEntry[],
     items: (summary?.items ?? []) as GameItem[],
@@ -221,7 +226,7 @@ export function PvpOutcomeModal({
           <Text style={styles.outcomeText}>
             {victory
               ? "The defeated player's lost dungeon loot was transferred to your run."
-              : "You were ejected from the dungeon. This is the loot that was lost and transferred to the winner."}
+              : "You were ejected from the dungeon. The summary shows what was lost and what you managed to bring out."}
           </Text>
           <ScrollView style={styles.outcomeScroll} showsVerticalScrollIndicator={false}>
             {victory && wonLoot && (
@@ -239,6 +244,8 @@ export function PvpOutcomeModal({
                   goldOverride={mortem.goldLost ?? mortem.lostGold}
                 />
                 <LootGrid {...gridData(lostLoot)} label="LOST LOOT" />
+                <LootSummary title="RECOVERED LOOT" summary={recoveredLoot} color={Colors.game.greenLight} />
+                <LootGrid {...gridData(recoveredLoot)} label="RECOVERED LOOT" />
               </>
             )}
           </ScrollView>
@@ -294,17 +301,17 @@ const styles = StyleSheet.create({
   title: { color: Colors.game.text, fontFamily: "Inter_700Bold", fontSize: 20, textAlign: "center" },
   subtitle: { color: Colors.game.textDim, fontFamily: "Inter_400Regular", fontSize: 11, textAlign: "center" },
   fighters: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 },
-  fighter: { flex: 1, gap: 4, position: "relative" },
+  fighter: { flex: 1, gap: 4 },
+  barZone: { position: "relative" },
   name: { color: Colors.game.text, fontFamily: "Inter_700Bold", fontSize: 11, textAlign: "center" },
   vs: { color: Colors.game.gold, fontFamily: "Inter_700Bold", fontSize: 12 },
   barTrack: { backgroundColor: Colors.game.surface, borderRadius: 5, height: 10, overflow: "hidden" },
   barFill: { borderRadius: 5, height: "100%" },
   hp: { color: Colors.game.text, fontFamily: "Inter_700Bold", fontSize: 10, textAlign: "center" },
-  floatingDamage: { position: "absolute", left: 0, right: 0, top: 10, zIndex: 2, fontFamily: "Inter_700Bold", fontSize: 13, textAlign: "center", textShadowColor: Colors.game.backgroundDeep, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
+  floatingDamage: { position: "absolute", left: 0, right: 0, top: -18, zIndex: 2, fontFamily: "Inter_700Bold", fontSize: 13, textAlign: "center", textShadowColor: Colors.game.backgroundDeep, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
   turn: { backgroundColor: Colors.game.surfaceAlt, borderRadius: 8, padding: 8 },
   turnText: { color: Colors.game.goldLight, fontFamily: "Inter_700Bold", fontSize: 11, textAlign: "center", letterSpacing: 1 },
-  log: { backgroundColor: Colors.game.backgroundDeep, borderRadius: 8, maxHeight: 110 },
-  logContent: { padding: 8, gap: 3 },
+  log: { backgroundColor: Colors.game.backgroundDeep, borderRadius: 8, height: 154, padding: 8, gap: 3, overflow: "hidden" },
   logLine: { color: Colors.game.textDim, fontFamily: "Inter_400Regular", fontSize: 10 },
   actions: { gap: 8 },
   timerBlock: { gap: 4, marginTop: 2 },
