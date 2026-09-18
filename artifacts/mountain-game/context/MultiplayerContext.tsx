@@ -218,6 +218,7 @@ export interface PvpBattleState {
 }
 
 export interface PvpBattleLog {
+  eventId: string;
   attacker: string;
   damage: number;
   blocked: boolean;
@@ -343,7 +344,7 @@ interface MultiplayerContextType {
   upgradeQuest: (upgrade: QuestUpgrade) => void;
   pvpStatus: PvpStatus;
   pvpBattleState: PvpBattleState | null;
-  pvpBattleLogs: Array<{ attacker: string; damage: number; blocked: boolean; automatic: boolean }>;
+  pvpBattleLogs: PvpBattleLog[];
   pvpBattleResult: PvpBattleResult | null;
   requestPvpExplore: () => Promise<{ allow: boolean; waiting?: boolean }>;
   recordPvpGatherPress: () => void;
@@ -1213,7 +1214,8 @@ export function MultiplayerProvider({ children }: { children: React.ReactNode })
           actionDuration: Number(msg.actionDuration ?? 3500),
         });
       } else if (msg.type === "pvp_battle_log") {
-        setPvpBattleLogs((prev) => [...prev, {
+        setPvpBattleLogs([{
+          eventId: String(msg.eventId ?? `${msg.battleId ?? "pvp"}-${Date.now()}`),
           attacker: String(msg.attacker ?? ""),
           damage: Number(msg.damage ?? 0),
           blocked: !!msg.blocked,

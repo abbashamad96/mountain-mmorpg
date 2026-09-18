@@ -657,6 +657,7 @@ function executePvpAttack(battle: PvpBattle, attacker: string, automatic = false
     if (player) send(player.ws, {
       type: "pvp_battle_log",
       battleId: battle.id,
+      eventId: `${battle.id}-${Date.now()}-${attacker}`,
       attacker,
       damage,
       blocked,
@@ -863,7 +864,7 @@ async function handlePvpExplore(player: Player, msg: any) {
   let session = ominousSessions.get(username);
   if (session?.regrantOnExplore) {
     session.regrantOnExplore = false;
-    session.activeUntil = now + 45_000;
+    session.activeUntil = now + 5_000;
     scheduleOminousExpiry(session);
     sendPvpStatus(username);
   }
@@ -911,7 +912,7 @@ async function handlePvpExplore(player: Player, msg: any) {
     maybeCreatePvpMatch(activeSession);
   }
   if (session.activeUntil <= now && Math.random() < ominousChance(session, depth)) {
-    session.activeUntil = now + 45_000;
+    session.activeUntil = now + 5_000;
     scheduleOminousExpiry(session);
     logger.info({ username, depth, chance: ominousChance(session, depth) }, "Ominous status triggered");
     sendPvpStatus(username);

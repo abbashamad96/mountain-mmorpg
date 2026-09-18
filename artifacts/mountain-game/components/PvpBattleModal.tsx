@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Colors from "@/constants/colors";
 import { FantasyButton, OrnatePanel } from "@/components/ui";
 import type { PvpBattleLog, PvpBattleResult, PvpBattleState, PvpLootSummary } from "@/context/MultiplayerContext";
@@ -20,6 +20,9 @@ export function PvpBattleModal({
 }) {
   const [now, setNow] = useState(() => Date.now());
   const [showPotionPicker, setShowPotionPicker] = useState(false);
+  const floatingOpacity = useRef(new Animated.Value(0)).current;
+  const floatingY = useRef(new Animated.Value(0)).current;
+  const latestLog = logs[logs.length - 1];
 
   useEffect(() => {
     if (!battle && !waitingUntil) return;
@@ -30,6 +33,28 @@ export function PvpBattleModal({
   useEffect(() => {
     setShowPotionPicker(false);
   }, [battle?.battleId, battle?.actionDeadline]);
+
+  useEffect(() => {
+    if (!latestLog) return;
+    floatingOpacity.stopAnimation();
+    floatingY.stopAnimation();
+    floatingOpacity.setValue(1);
+    floatingY.setValue(0);
+    Animated.parallel([
+      Animated.timing(floatingOpacity, {
+        toValue: 0,
+        duration: 900,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }),
+      Animated.timing(floatingY, {
+        toValue: -24,
+        duration: 900,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [floatingOpacity, floatingY, latestLog?.eventId]);
 
   if (!battle) {
     if (!waitingUntil) return null;
@@ -61,6 +86,11 @@ export function PvpBattleModal({
   const actionRemaining = Math.max(0, battle.actionDeadline - now);
   const actionProgress = Math.max(0, Math.min(1, actionRemaining / Math.max(1, battle.actionDuration)));
   const canHeal = battle.yourTurn && !battle.healUsed && battle.yourPotions.length > 0;
+  const isOpponentAttack = latestLog
+    ? latestLog.attacker.trim().toLowerCase() === battle.opponentName.trim().toLowerCase()
+    : false;
+  const damageColor = isOpponentAttack ? Colors.game.redLight : Colors.game.greenLight;
+  const damageLabel = latestLog?.blocked ? "BLOCKED" : `-${latestLog?.damage ?? 0} HP`;
   return (
     <Modal transparent visible animationType="fade">
       <View style={styles.overlay}>
@@ -71,14 +101,24 @@ export function PvpBattleModal({
           <View style={styles.fighters}>
             <View style={styles.fighter}>
               <Text style={styles.name}>YOU</Text>
+              {latestLog && isOpponentAttack && (
+                <Animated.Text style={[styles.floatingDamage, { color: damageColor, opacity: floatingOpacity, transform: [{ translateY: floatingY }] }]}>
+                  {damageLabel}
+                </Animated.Text>
+              )}
               <Bar pct={hpPct} color={Colors.game.green} />
-              <Text style={styles.hp}>{battle.hp}/{battle.maxHp}</Text>
+              <Text style={styles.hp}>{battle.hp.toLocaleString()} / {battle.maxHp.toLocaleString()} HP</Text>
             </View>
             <Text style={styles.vs}>VS</Text>
             <View style={styles.fighter}>
               <Text style={styles.name}>{battle.opponentName}</Text>
+              {latestLog && !isOpponentAttack && (
+                <Animated.Text style={[styles.floatingDamage, { color: damageColor, opacity: floatingOpacity, transform: [{ translateY: floatingY }] }]}>
+                  {damageLabel}
+                </Animated.Text>
+              )}
               <Bar pct={opponentPct} color={Colors.game.red} />
-              <Text style={styles.hp}>{battle.opponentHp}/{battle.opponentMaxHp}</Text>
+              <Text style={styles.hp}>{battle.opponentHp.toLocaleString()} / {battle.opponentMaxHp.toLocaleString()} HP</Text>
             </View>
           </View>
           <View style={styles.turn}>
@@ -92,14 +132,16 @@ export function PvpBattleModal({
               {Math.ceil(actionRemaining / 1000)}s to {battle.yourTurn ? "act" : "opponent action"}
             </Text>
           </View>
-          <ScrollView style={styles.log} contentContainerStyle={styles.logContent}>
-            {logs.map((line, index) => (
-              <Text key={`${index}-${line.attacker}`} style={styles.logLine}>
-                {line.attacker === battle.opponentName.toLowerCase() ? "Opponent" : line.attacker === battle.opponentName ? line.attacker : "You"}
-                {line.blocked ? " was blocked" : ` dealt ${line.damage} damage`}
+          <View style={styles.log}>
+            {latestLog ? (
+              <Text style={[styles.logLine, { color: damageColor }]}>
+                {isOpponentAttack ? "OPPONENT" : "YOU"}
+                {latestLog.blocked ? " was blocked" : ` dealt ${latestLog.damage} damage`}
               </Text>
-            ))}
-          </ScrollView>
+            ) : (
+              <Text style={styles.logLine}>No attacks yet</Text>
+            )}
+          </View>
           {!showPotionPicker ? (
             <View style={styles.actions}>
               <FantasyButton
@@ -250,12 +292,13 @@ const styles = StyleSheet.create({
   title: { color: Colors.game.text, fontFamily: "Inter_700Bold", fontSize: 20, textAlign: "center" },
   subtitle: { color: Colors.game.textDim, fontFamily: "Inter_400Regular", fontSize: 11, textAlign: "center" },
   fighters: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 },
-  fighter: { flex: 1, gap: 4 },
+  fighter: { flex: 1, gap: 4, position: "relative" },
   name: { color: Colors.game.text, fontFamily: "Inter_700Bold", fontSize: 11, textAlign: "center" },
   vs: { color: Colors.game.gold, fontFamily: "Inter_700Bold", fontSize: 12 },
   barTrack: { backgroundColor: Colors.game.surface, borderRadius: 5, height: 10, overflow: "hidden" },
   barFill: { borderRadius: 5, height: "100%" },
-  hp: { color: Colors.game.textDim, fontFamily: "Inter_500Medium", fontSize: 10, textAlign: "center" },
+  hp: { color: Colors.game.text, fontFamily: "Inter_700Bold", fontSize: 10, textAlign: "center" },
+  floatingDamage: { position: "absolute", left: 0, right: 0, top: 10, zIndex: 2, fontFamily: "Inter_700Bold", fontSize: 13, textAlign: "center", textShadowColor: Colors.game.backgroundDeep, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
   turn: { backgroundColor: Colors.game.surfaceAlt, borderRadius: 8, padding: 8 },
   turnText: { color: Colors.game.goldLight, fontFamily: "Inter_700Bold", fontSize: 11, textAlign: "center", letterSpacing: 1 },
   log: { backgroundColor: Colors.game.backgroundDeep, borderRadius: 8, maxHeight: 110 },
