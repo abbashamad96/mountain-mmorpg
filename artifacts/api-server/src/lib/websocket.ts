@@ -891,7 +891,7 @@ async function handlePvpExplore(player: Player, msg: any) {
     }
   }
   const depth = Math.max(0, Number(character.dungeonLevel ?? msg.depth ?? 0));
-  if (depth < 10) {
+  if (depth < 1) {
     send(player.ws, { type: "pvp_explore_result", requestId: msg.requestId, allow: true });
     return;
   }
