@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
   },
   headerLeft: { flexDirection: "row", alignItems: "center", gap: 10 },
   headerRight: { flexDirection: "row", alignItems: "center", gap: 12 },
-  headerTitle: { fontSize: 16, fontFamily: "Inter_700Bold", color: Colors.game.text },
+  headerTitle: { fontSize: 16, fontFamily: "Cinzel_700Bold", color: Colors.game.text },
   badge: {
     backgroundColor: Colors.game.red,
     borderRadius: 10,
@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  badgeText: { fontSize: 10, fontFamily: "Inter_700Bold", color: "#fff" },
+  badgeText: { fontSize: 10, fontFamily: "Cinzel_700Bold", color: "#fff" },
   markAllBtn: {
     backgroundColor: Colors.game.surface,
     borderRadius: 8,
@@ -215,7 +215,7 @@ const styles = StyleSheet.create({
   closeBtn: { padding: 4 },
   divider: { height: 1, backgroundColor: Colors.game.border, marginHorizontal: 16 },
   empty: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, paddingHorizontal: 40 },
-  emptyTitle: { fontSize: 15, fontFamily: "Inter_700Bold", color: Colors.game.textMuted },
+  emptyTitle: { fontSize: 15, fontFamily: "Cinzel_700Bold", color: Colors.game.textMuted },
   emptySub: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
   },
   rowBody: { flex: 1, gap: 3 },
   title: { fontSize: 13, fontFamily: "Inter_600SemiBold", color: Colors.game.text },
-  titleUnread: { color: Colors.game.text, fontFamily: "Inter_700Bold" },
+  titleUnread: { color: Colors.game.text, fontFamily: "Cinzel_700Bold" },
   body: { fontSize: 12, fontFamily: "Inter_400Regular", color: Colors.game.textDim, lineHeight: 17 },
   time: { fontSize: 10, fontFamily: "Inter_500Medium", color: Colors.game.textMuted, marginTop: 2 },
   unreadDot: {

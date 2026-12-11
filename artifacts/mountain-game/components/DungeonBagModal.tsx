@@ -395,7 +395,7 @@ const ss = StyleSheet.create({
   },
   title: {
     fontSize: 18,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.text,
   },
   subtitle: {
@@ -447,7 +447,7 @@ const ss = StyleSheet.create({
   },
   tabBadgeText: {
     fontSize: 9,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.text,
   },
   divider: {
@@ -476,7 +476,7 @@ const ss = StyleSheet.create({
   },
   matCount: {
     fontSize: 13,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
   },
   matLabel: {
     fontSize: 8,
@@ -505,7 +505,7 @@ const ss = StyleSheet.create({
   },
   itemName: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
   },
   itemSub: {
     fontSize: 10,
@@ -521,7 +521,7 @@ const ss = StyleSheet.create({
   },
   readOnlyText: {
     fontSize: 8,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 0.5,
   },
@@ -538,7 +538,7 @@ const ss = StyleSheet.create({
   },
   consumeBtnText: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     letterSpacing: 1,
   },
 
@@ -566,7 +566,7 @@ const ss = StyleSheet.create({
   },
   closeBtnText: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 2,
   },

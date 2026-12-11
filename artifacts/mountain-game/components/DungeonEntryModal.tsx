@@ -90,7 +90,7 @@ export function DungeonEntryModal({ visible, gold, playerLevel, onConfirm, onClo
 const ss = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(7,4,9,0.88)",
+    backgroundColor: "rgba(5,4,3,0.88)",
     justifyContent: "center",
     alignItems: "center",
     padding: 20,
@@ -98,7 +98,7 @@ const ss = StyleSheet.create({
   wrap: { width: "100%", maxWidth: 360 },
   title: {
     fontSize: 22,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold,
     textAlign: "center",
   },
@@ -143,7 +143,7 @@ const ss = StyleSheet.create({
   },
   reqVal: {
     fontSize: 14,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold,
   },
   insufficient: {

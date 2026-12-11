@@ -103,7 +103,7 @@ export function TradeSummaryModal({ summary, onClose }: TradeSummaryModalProps) 
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(7,4,9,0.82)",
+    backgroundColor: "rgba(5,4,3,0.82)",
     justifyContent: "center",
     paddingHorizontal: 14,
   },
@@ -130,14 +130,14 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     letterSpacing: 2,
     color: Colors.game.green,
   },
   title: {
     fontSize: 23,
     lineHeight: 28,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.text,
   },
   partner: {
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
   column: { flex: 1, gap: 7, minWidth: 0 },
   columnLabel: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 1,
   },
@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
   },
   goldText: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold,
   },
   receivedText: { color: Colors.game.green },
@@ -211,7 +211,7 @@ const styles = StyleSheet.create({
   },
   doneText: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     letterSpacing: 1,
     color: "#2a1e00",
   },

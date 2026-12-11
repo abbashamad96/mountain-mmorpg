@@ -84,7 +84,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 26,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold,
     letterSpacing: 5,
     marginBottom: 4,
@@ -118,12 +118,12 @@ const styles = StyleSheet.create({
   btnIcon: { fontSize: 22 },
   btnLabel: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     letterSpacing: 0.5,
   },
   btnCurrent: {
     fontSize: 20,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.text,
   },
   btnBonus: {

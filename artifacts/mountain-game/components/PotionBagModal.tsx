@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
   },
   name: {
     fontSize: 16,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     textAlign: "center",
   },
   tag: {
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
   },
   tagTxt: {
     fontSize: 9,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     letterSpacing: 1.2,
   },
   desc: {
@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
   },
   consumeBtnTxt: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     letterSpacing: 1.5,
   },
   ahBtn: {
@@ -204,11 +204,11 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     alignItems: "center",
     borderColor: Colors.game.gold,
-    backgroundColor: "rgba(201,168,76,0.10)",
+    backgroundColor: "rgba(224,138,46,0.10)",
   },
   ahBtnTxt: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold,
     letterSpacing: 1.5,
   },
@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
   },
   closeBtnTxt: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 2,
   },

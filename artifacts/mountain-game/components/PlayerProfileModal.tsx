@@ -365,7 +365,7 @@ export function PlayerProfileModal({ visible, username, onClose }: PlayerProfile
                       <View style={styles.tradeStatusBox}>
                         <Text style={styles.tradeStatusLabel}>Active Trade</Text>
                         <Text style={styles.tradeStatusText}>
-                          Status: <Text style={{ color: Colors.game.gold, fontFamily: "Inter_700Bold" }}>{activeTrade.status.toUpperCase()}</Text>
+                          Status: <Text style={{ color: Colors.game.gold, fontFamily: "Cinzel_700Bold" }}>{activeTrade.status.toUpperCase()}</Text>
                         </Text>
                         <Text style={styles.tradeStatusSub}>Open the Trade window to manage this trade.</Text>
                       </View>
@@ -515,7 +515,7 @@ const styles = StyleSheet.create({
   kavWrap: { flex: 1 },
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(7,4,9,0.8)",
+    backgroundColor: "rgba(5,4,3,0.8)",
     justifyContent: "flex-end",
   },
   sheet: {
@@ -562,7 +562,7 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 0.8,
   },
@@ -579,7 +579,7 @@ const styles = StyleSheet.create({
   },
   tabBadgeText: {
     fontSize: 9,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.text,
   },
   divider: {
@@ -594,12 +594,12 @@ const styles = StyleSheet.create({
   errorText: { fontSize: 13, fontFamily: "Inter_600SemiBold", color: Colors.game.red, textAlign: "center" },
   profileScroll: { flex: 1 },
   headerRow: { flexDirection: "row", alignItems: "center", gap: 8, justifyContent: "center", marginBottom: 4 },
-  nameText: { fontSize: 18, fontFamily: "Inter_700Bold", color: Colors.game.text },
+  nameText: { fontSize: 18, fontFamily: "Cinzel_700Bold", color: Colors.game.text },
   onlineDot: { width: 8, height: 8, borderRadius: 4 },
   onlineLabel: { fontSize: 11, fontFamily: "Inter_500Medium", color: Colors.game.textMuted },
   levelRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "center", marginBottom: 14 },
   lvLabel: { fontSize: 14, fontFamily: "Inter_400Regular", color: Colors.game.textDim },
-  lvValue: { fontSize: 30, fontFamily: "Inter_700Bold", color: Colors.game.gold, lineHeight: 34 },
+  lvValue: { fontSize: 30, fontFamily: "Cinzel_700Bold", color: Colors.game.gold, lineHeight: 34 },
   statsRow: { flexDirection: "row", gap: 8, marginBottom: 8 },
   statCard: {
     flex: 1, alignItems: "center", gap: 3, paddingVertical: 10,
@@ -607,7 +607,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: Colors.game.gold + "22",
   },
   statLabel: { fontSize: 9, fontFamily: "Inter_600SemiBold", color: Colors.game.textMuted, letterSpacing: 0.5 },
-  statValue: { fontSize: 15, fontFamily: "Inter_700Bold", color: Colors.game.gold },
+  statValue: { fontSize: 15, fontFamily: "Cinzel_700Bold", color: Colors.game.gold },
 
   // ── Gear tab ─────────────────────────────────────────────────────────────
   sectionLabel: { fontSize: 10, fontFamily: "Inter_600SemiBold", color: Colors.game.textMuted, letterSpacing: 2, marginBottom: 8 },
@@ -638,14 +638,14 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   historyHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  historyStatus: { fontSize: 10, fontFamily: "Inter_700Bold", color: Colors.game.green, letterSpacing: 1 },
+  historyStatus: { fontSize: 10, fontFamily: "Cinzel_700Bold", color: Colors.game.green, letterSpacing: 1 },
   historyDate: { fontSize: 10, fontFamily: "Inter_400Regular", color: Colors.game.textMuted },
   historyLine: { fontSize: 11, fontFamily: "Inter_400Regular", color: Colors.game.textDim, lineHeight: 16 },
 
   // ── Trade tab ─────────────────────────────────────────────────────────────
   tradeWrap: { flex: 1 },
   tradePadded: { flex: 1, gap: 16 },
-  tradeTitle: { fontSize: 16, fontFamily: "Inter_700Bold", color: Colors.game.text, textAlign: "center" },
+  tradeTitle: { fontSize: 16, fontFamily: "Cinzel_700Bold", color: Colors.game.text, textAlign: "center" },
   tradeDesc: { fontSize: 12, fontFamily: "Inter_400Regular", color: Colors.game.textDim, textAlign: "center", lineHeight: 18 },
   tradeErrorBox: {
     flexDirection: "row",
@@ -702,7 +702,7 @@ const styles = StyleSheet.create({
     color: Colors.game.text,
   },
   dmSendBtn: { backgroundColor: Colors.game.gold, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 11, alignItems: "center", justifyContent: "center" },
-  dmSendText: { fontSize: 11, fontFamily: "Inter_700Bold", color: "#1a0a00", letterSpacing: 1 },
+  dmSendText: { fontSize: 11, fontFamily: "Cinzel_700Bold", color: "#1a0a00", letterSpacing: 1 },
 
   closeBtn: { marginTop: 10 },
 });

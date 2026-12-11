@@ -457,7 +457,7 @@ export function DungeonExitSummaryModal({
 const ss = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(7,4,9,0.90)",
+    backgroundColor: "rgba(5,4,3,0.90)",
     justifyContent: "center",
     alignItems: "center",
     padding: 20,
@@ -465,7 +465,7 @@ const ss = StyleSheet.create({
   wrap: { width: "100%", maxWidth: 360 },
   title: {
     fontSize: 20,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold,
     textAlign: "center",
   },
@@ -512,12 +512,12 @@ const ss = StyleSheet.create({
   },
   statVal: {
     fontSize: 14,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.text,
   },
   sectionTitle: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 0.8,
     marginBottom: 6,
@@ -556,7 +556,7 @@ const ss = StyleSheet.create({
   },
   tabBtnTxt: {
     fontSize: 11,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textDim,
     letterSpacing: 0.5,
   },
@@ -566,7 +566,7 @@ const gs = StyleSheet.create({
   lootSection: { gap: 4 },
   typeLabel: {
     fontSize: 9,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 0.8,
     marginTop: 8,

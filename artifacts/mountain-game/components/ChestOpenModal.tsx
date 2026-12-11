@@ -309,7 +309,7 @@ export function ChestOpenModal({ chest, onClaim, onClose, onSellRevealedOnAh, pl
 
 const styles = StyleSheet.create({
   overlay: {
-    flex: 1, backgroundColor: "rgba(7,4,9,0.8)",
+    flex: 1, backgroundColor: "rgba(5,4,3,0.8)",
     justifyContent: "center", alignItems: "center", padding: 20,
   },
   cardWrap: { width: "100%", maxWidth: 420 },
@@ -324,10 +324,10 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.game.border,
   },
   victoryLabel: {
-    fontSize: 10, fontFamily: "Inter_700Bold",
+    fontSize: 10, fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold, letterSpacing: 4,
   },
-  npcName: { fontSize: 18, fontFamily: "Inter_700Bold", color: Colors.game.text },
+  npcName: { fontSize: 18, fontFamily: "Cinzel_700Bold", color: Colors.game.text },
   lootLabel: {
     fontSize: 10, fontFamily: "Inter_500Medium",
     color: Colors.game.textMuted, letterSpacing: 2,
@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
   },
   dropRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   dropInfo: { flex: 1, gap: 3 },
-  dropName: { fontSize: 14, fontFamily: "Inter_700Bold" },
+  dropName: { fontSize: 14, fontFamily: "Cinzel_700Bold" },
   dropMeta: { fontSize: 11, fontFamily: "Inter_500Medium", color: Colors.game.textMuted },
   ahCardBtn: {
     marginTop: 4,
@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.game.blue + "11",
   },
   ahCardBtnTxt: {
-    fontSize: 11, fontFamily: "Inter_700Bold",
+    fontSize: 11, fontFamily: "Cinzel_700Bold",
     color: Colors.game.blue, letterSpacing: 1,
   },
   closeBtn: {
@@ -362,7 +362,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: Colors.game.border,
   },
   closeBtnText: {
-    fontSize: 13, fontFamily: "Inter_700Bold",
+    fontSize: 13, fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted, letterSpacing: 2,
   },
   openingMsg: { fontSize: 13, fontFamily: "Inter_600SemiBold", textAlign: "center", letterSpacing: 0.5 },

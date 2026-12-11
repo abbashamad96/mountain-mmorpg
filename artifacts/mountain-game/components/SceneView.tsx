@@ -247,7 +247,7 @@ export function SceneView({ scene, artIndex, mapId, isDungeon = false, dungeonLe
 
             {/* Cinematic vignette */}
             <LinearGradient
-              colors={["rgba(8,4,12,0.55)", "rgba(8,4,12,0)", "rgba(8,4,12,0.85)"]}
+              colors={["rgba(6,5,4,0.55)", "rgba(6,5,4,0)", "rgba(6,5,4,0.85)"]}
               locations={[0, 0.4, 1]}
               style={StyleSheet.absoluteFill}
               pointerEvents="none"
@@ -325,7 +325,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "rgba(13,10,20,0.78)",
+    backgroundColor: "rgba(10,8,7,0.78)",
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 5,
@@ -338,7 +338,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(20,0,40,0.85)",
   },
   labelText: {
-    fontSize: 11, fontFamily: "Inter_700Bold",
+    fontSize: 11, fontFamily: "Cinzel_700Bold",
     color: Colors.game.goldLight, letterSpacing: 1.2, textTransform: "uppercase",
   },
   labelTextDungeon: {

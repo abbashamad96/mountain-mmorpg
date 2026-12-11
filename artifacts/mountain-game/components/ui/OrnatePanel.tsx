@@ -58,7 +58,7 @@ export function OrnatePanel({
           >
             {/* top inner highlight */}
             <LinearGradient
-              colors={["rgba(255,233,160,0.10)", "rgba(255,233,160,0)"]}
+              colors={["rgba(255,217,160,0.10)", "rgba(255,217,160,0)"]}
               start={{ x: 0, y: 0 }}
               end={{ x: 0, y: 1 }}
               style={styles.topSheen}

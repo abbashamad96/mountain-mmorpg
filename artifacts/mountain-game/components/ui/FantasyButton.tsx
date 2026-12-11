@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   label: {
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     letterSpacing: 0.8,
     textAlign: "center",
   },

@@ -184,13 +184,13 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 4,
   },
   rarityTitle: {
     fontSize: 22,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     letterSpacing: 1,
   },
   imageWrap: {
@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
   },
   boundText: {
     fontSize: 9,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     letterSpacing: 2,
   },
   tapHint: {
@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
   },
   collectBtnText: {
     fontSize: 16,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     letterSpacing: 4,
   },
   optionBtn: {
@@ -244,7 +244,7 @@ const styles = StyleSheet.create({
   },
   optionBtnText: {
     fontSize: 13,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     letterSpacing: 2,
   },
   backBtn: {
@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
   },
   backBtnText: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 2,
   },
@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
   },
   closeBtnText: {
     fontSize: 14,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 3,
   },

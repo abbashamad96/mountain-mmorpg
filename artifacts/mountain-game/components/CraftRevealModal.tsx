@@ -311,13 +311,13 @@ const ss = StyleSheet.create({
     paddingHorizontal: 18, paddingVertical: 14,
     borderBottomWidth: 1, borderBottomColor: Colors.game.border,
   },
-  headerTitle: { flex: 1, fontSize: 16, fontFamily: "Inter_700Bold", color: Colors.game.text },
+  headerTitle: { flex: 1, fontSize: 16, fontFamily: "Cinzel_700Bold", color: Colors.game.text },
   counter: {
     backgroundColor: Colors.game.surfaceAlt,
     borderRadius: 8, borderWidth: 1, borderColor: Colors.game.border,
     paddingHorizontal: 10, paddingVertical: 3,
   },
-  counterTxt: { fontSize: 11, fontFamily: "Inter_700Bold", color: Colors.game.textDim },
+  counterTxt: { fontSize: 11, fontFamily: "Cinzel_700Bold", color: Colors.game.textDim },
 
   dotsRow: {
     flexDirection: "row", justifyContent: "center", gap: 6,
@@ -334,7 +334,7 @@ const ss = StyleSheet.create({
   scrollContent: { padding: 18, paddingBottom: 10, gap: 14 },
 
   kindLabel: {
-    fontSize: 10, fontFamily: "Inter_700Bold", letterSpacing: 1.5,
+    fontSize: 10, fontFamily: "Cinzel_700Bold", letterSpacing: 1.5,
     textAlign: "center",
   },
 
@@ -344,15 +344,15 @@ const ss = StyleSheet.create({
     padding: 14, gap: 10,
   },
   artRow: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
-  itemName: { fontSize: 14, fontFamily: "Inter_700Bold", marginBottom: 4, lineHeight: 20 },
+  itemName: { fontSize: 14, fontFamily: "Cinzel_700Bold", marginBottom: 4, lineHeight: 20 },
   qualBadge: {
     alignSelf: "flex-start", borderWidth: 1, borderRadius: 6,
     paddingHorizontal: 7, paddingVertical: 2, marginBottom: 4,
   },
-  qualBadgeTxt: { fontSize: 8, fontFamily: "Inter_700Bold", letterSpacing: 1.2 },
+  qualBadgeTxt: { fontSize: 8, fontFamily: "Cinzel_700Bold", letterSpacing: 1.2 },
   tagRow: { flexDirection: "row", gap: 5, flexWrap: "wrap" },
   tag: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5, borderWidth: 1 },
-  tagTxt: { fontSize: 9, fontFamily: "Inter_700Bold", letterSpacing: 0.8 },
+  tagTxt: { fontSize: 9, fontFamily: "Cinzel_700Bold", letterSpacing: 0.8 },
   npcHint: { fontSize: 10, fontFamily: "Inter_500Medium", color: Colors.game.gold, opacity: 0.8, marginTop: 4 },
   potionEffect: { fontSize: 11, fontFamily: "Inter_500Medium", color: Colors.game.textDim },
 
@@ -365,7 +365,7 @@ const ss = StyleSheet.create({
   },
   statIcon:  { fontSize: 12, width: 18, textAlign: "center" },
   statLabel: { flex: 1, fontSize: 11, fontFamily: "Inter_500Medium", color: Colors.game.textDim },
-  flatVal:   { fontSize: 12, fontFamily: "Inter_700Bold", color: Colors.game.green },
+  flatVal:   { fontSize: 12, fontFamily: "Cinzel_700Bold", color: Colors.game.green },
   pctVal:    { fontSize: 11, fontFamily: "Inter_600SemiBold", color: Colors.game.blueLight },
   noStat:    { fontSize: 11, fontFamily: "Inter_400Regular", color: Colors.game.textMuted, textAlign: "center", paddingVertical: 6 },
 
@@ -375,7 +375,7 @@ const ss = StyleSheet.create({
     borderRadius: 10, borderWidth: 1.5,
     paddingVertical: 11, alignItems: "center",
   },
-  actionBtnTxt: { fontSize: 11, fontFamily: "Inter_700Bold", letterSpacing: 1 },
+  actionBtnTxt: { fontSize: 11, fontFamily: "Cinzel_700Bold", letterSpacing: 1 },
   btnDim: { opacity: 0.5 },
 
   nextBtn: {
@@ -383,5 +383,5 @@ const ss = StyleSheet.create({
     borderRadius: 14, borderWidth: 2,
     paddingVertical: 14, alignItems: "center",
   },
-  nextBtnTxt: { fontSize: 14, fontFamily: "Inter_700Bold", letterSpacing: 0.5 },
+  nextBtnTxt: { fontSize: 14, fontFamily: "Cinzel_700Bold", letterSpacing: 0.5 },
 });

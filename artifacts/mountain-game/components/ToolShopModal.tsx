@@ -196,11 +196,11 @@ const ss = StyleSheet.create({
     color: Colors.game.textDim, letterSpacing: 1.5,
   },
   title: {
-    fontSize: 20, fontFamily: "Inter_700Bold", color: Colors.game.text,
+    fontSize: 20, fontFamily: "Cinzel_700Bold", color: Colors.game.text,
   },
   goldRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 2 },
   goldIcon: { fontSize: 14 },
-  goldAmt: { fontSize: 14, fontFamily: "Inter_700Bold", color: Colors.game.gold },
+  goldAmt: { fontSize: 14, fontFamily: "Cinzel_700Bold", color: Colors.game.gold },
   goldLow: { color: Colors.game.red },
 
   // rarity selector
@@ -213,7 +213,7 @@ const ss = StyleSheet.create({
     borderRadius: 8, borderWidth: 1, borderColor: Colors.game.border,
   },
   rarityChipLabel: {
-    fontSize: 9, fontFamily: "Inter_700Bold", letterSpacing: 0.5,
+    fontSize: 9, fontFamily: "Cinzel_700Bold", letterSpacing: 0.5,
   },
   rarityChipPrice: {
     fontSize: 10, fontFamily: "Inter_500Medium", marginTop: 1,
@@ -238,8 +238,8 @@ const ss = StyleSheet.create({
     padding: 12,
   },
   cardInfo: { flex: 1, gap: 2 },
-  cardRarity: { fontSize: 10, fontFamily: "Inter_700Bold", letterSpacing: 0.5 },
-  cardName: { fontSize: 15, fontFamily: "Inter_700Bold", color: Colors.game.text },
+  cardRarity: { fontSize: 10, fontFamily: "Cinzel_700Bold", letterSpacing: 0.5 },
+  cardName: { fontSize: 15, fontFamily: "Cinzel_700Bold", color: Colors.game.text },
   cardMaterial: { fontSize: 11, fontFamily: "Inter_500Medium", color: Colors.game.textDim },
   cardStats: { fontSize: 10, fontFamily: "Inter_400Regular", color: Colors.game.textDim, marginTop: 1 },
 
@@ -255,8 +255,8 @@ const ss = StyleSheet.create({
     borderColor: Colors.game.border,
     backgroundColor: "transparent",
   },
-  buyBtnPrice: { fontSize: 11, fontFamily: "Inter_700Bold" },
-  buyBtnLabel: { fontSize: 12, fontFamily: "Inter_700Bold", letterSpacing: 0.5 },
+  buyBtnPrice: { fontSize: 11, fontFamily: "Cinzel_700Bold" },
+  buyBtnLabel: { fontSize: 12, fontFamily: "Cinzel_700Bold", letterSpacing: 0.5 },
 
   // close
   closeBtn: {
@@ -266,7 +266,7 @@ const ss = StyleSheet.create({
     alignItems: "center",
   },
   closeTxt: {
-    fontSize: 13, fontFamily: "Inter_700Bold",
+    fontSize: 13, fontFamily: "Cinzel_700Bold",
     color: Colors.game.textDim, letterSpacing: 0.8,
   },
 });

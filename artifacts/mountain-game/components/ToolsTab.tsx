@@ -217,7 +217,7 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   sectionLabel: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 3,
     marginTop: 16,
@@ -248,13 +248,13 @@ const styles = StyleSheet.create({
   slotMatIcon: { fontSize: 13 },
   slotMatName: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 2,
   },
   equippedRarity: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     marginTop: 2,
   },
   equippedToolName: {
@@ -291,7 +291,7 @@ const styles = StyleSheet.create({
   actionDisabled: { opacity: 0.45 },
   unequipTxt: {
     fontSize: 9,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 1,
   },
@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
   },
   ahSlotTxt: {
     fontSize: 9,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     letterSpacing: 1,
   },
   emptySlot: {
@@ -356,7 +356,7 @@ const styles = StyleSheet.create({
   bagItemInfo: { flex: 1, gap: 2 },
   bagItemRarity: {
     fontSize: 13,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
   },
   bagItemMaterial: {
     fontSize: 11,
@@ -403,7 +403,7 @@ const styles = StyleSheet.create({
   },
   equipBtnTxt: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     letterSpacing: 2,
   },
   equipBtnLocked: {
@@ -420,7 +420,7 @@ const styles = StyleSheet.create({
   },
   ahBagTxt: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textDim,
     letterSpacing: 1,
   },

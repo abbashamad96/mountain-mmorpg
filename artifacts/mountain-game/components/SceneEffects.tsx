@@ -448,7 +448,7 @@ function TreasureEffect() {
       yAnim: new Animated.Value(Math.random()),
       opacity: new Animated.Value(0),
       size: 3 + Math.random() * 5,
-      color: ["#F59E0B", "#FCD34D", "#C9A84C", "#FFF8DC"][Math.floor(Math.random() * 4)],
+      color: ["#F59E0B", "#FCD34D", "#E08A2E", "#FFF8DC"][Math.floor(Math.random() * 4)],
       duration: 1200 + Math.random() * 1000,
       delay: i * 250,
     }))

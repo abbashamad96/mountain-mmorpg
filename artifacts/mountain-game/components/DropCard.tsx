@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
   },
   dropName: {
     fontSize: 14,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
   },
   dropMeta: {
     fontSize: 11,
@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
   },
   dropCount: {
     fontSize: 18,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
   },
   statRow: {
     flexDirection: "row",
@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
   },
   toolBadgeTxt: {
     fontSize: 9,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     letterSpacing: 1,
   },
   ahCardBtn: {
@@ -298,7 +298,7 @@ const styles = StyleSheet.create({
   },
   ahCardBtnTxt: {
     fontSize: 11,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.blue,
     letterSpacing: 1,
   },
@@ -315,7 +315,7 @@ const styles = StyleSheet.create({
   },
   claimedTxt: {
     fontSize: 9,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: "#4CAF50",
     letterSpacing: 0.8,
   },
@@ -325,7 +325,7 @@ const styles = StyleSheet.create({
   },
   tapHintTxt: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 1,
   },

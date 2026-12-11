@@ -577,7 +577,7 @@ export function CraftingModal({ visible, onClose }: Props) {
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const s = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: "rgba(7,4,9,0.8)", justifyContent: "flex-end" },
+  overlay: { flex: 1, backgroundColor: "rgba(5,4,3,0.8)", justifyContent: "flex-end" },
   sheet: {
     borderTopLeftRadius: 20, borderTopRightRadius: 20,
     borderTopWidth: 1.5, borderLeftWidth: 1, borderRightWidth: 1,
@@ -591,13 +591,13 @@ const s = StyleSheet.create({
     paddingHorizontal: 18, paddingVertical: 14,
     borderBottomWidth: 1, borderBottomColor: Colors.game.gold + "22",
   },
-  titleText: { flex: 1, fontSize: 16, fontFamily: "Inter_700Bold", color: Colors.game.gold, letterSpacing: 0.5 },
+  titleText: { flex: 1, fontSize: 16, fontFamily: "Cinzel_700Bold", color: Colors.game.gold, letterSpacing: 0.5 },
   levelBadge: {
     backgroundColor: Colors.game.blue + "22",
     borderRadius: 8, borderWidth: 1, borderColor: Colors.game.blue + "55",
     paddingHorizontal: 8, paddingVertical: 3,
   },
-  levelText: { fontSize: 11, fontFamily: "Inter_700Bold", color: Colors.game.blueLight },
+  levelText: { fontSize: 11, fontFamily: "Cinzel_700Bold", color: Colors.game.blueLight },
   closeBtn: {},
 
   topSection: {
@@ -615,7 +615,7 @@ const s = StyleSheet.create({
   sectionHeading: { marginBottom: 8, alignSelf: "flex-start" },
   sectionLabel: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textDim,
     textTransform: "uppercase",
     letterSpacing: 1,
@@ -631,9 +631,9 @@ const s = StyleSheet.create({
     padding: 10, marginBottom: 8, gap: 6, overflow: "hidden",
   },
   jobInfo: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  jobRarity: { fontSize: 12, fontFamily: "Inter_700Bold" },
+  jobRarity: { fontSize: 12, fontFamily: "Cinzel_700Bold" },
   jobMat: { fontSize: 11, fontFamily: "Inter_400Regular", color: Colors.game.textDim },
-  jobTimer: { fontSize: 18, fontFamily: "Inter_700Bold", color: Colors.game.text, textAlign: "right" },
+  jobTimer: { fontSize: 18, fontFamily: "Cinzel_700Bold", color: Colors.game.text, textAlign: "right" },
   jobProgress: {
     height: 5, backgroundColor: Colors.game.backgroundDeep, borderRadius: 3, overflow: "hidden",
   },
@@ -647,7 +647,7 @@ const s = StyleSheet.create({
     padding: 10, marginBottom: 8,
   },
   batchInfo: { flex: 1, gap: 2 },
-  batchRarity: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  batchRarity: { fontSize: 13, fontFamily: "Cinzel_700Bold" },
   batchSub: { fontSize: 11, fontFamily: "Inter_400Regular", color: Colors.game.green },
 
   // Rarity + Tier selectors
@@ -658,7 +658,7 @@ const s = StyleSheet.create({
     backgroundColor: Colors.game.surface,
   },
   rarityBtnLocked: { opacity: 0.45 },
-  rarityBtnLabel: { fontSize: 10, fontFamily: "Inter_700Bold" },
+  rarityBtnLabel: { fontSize: 10, fontFamily: "Cinzel_700Bold" },
   lockText: { fontSize: 7, fontFamily: "Inter_400Regular", color: Colors.game.textMuted, marginTop: 1 },
   tierRow: { flexDirection: "row", gap: 8, marginBottom: 2 },
   tierBtn: {
@@ -666,7 +666,7 @@ const s = StyleSheet.create({
     height: 34, borderRadius: 10,
     backgroundColor: Colors.game.surface,
   },
-  tierBtnText: { fontSize: 12, fontFamily: "Inter_700Bold" },
+  tierBtnText: { fontSize: 12, fontFamily: "Cinzel_700Bold" },
   qtyRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 2 },
   qtyBtn: {
     width: "18%", alignItems: "center", justifyContent: "center",
@@ -695,7 +695,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 10, paddingVertical: 4,
   },
   allocProgressFull: { borderColor: Colors.game.green },
-  allocProgressTxt: { fontSize: 12, fontFamily: "Inter_700Bold" },
+  allocProgressTxt: { fontSize: 12, fontFamily: "Cinzel_700Bold" },
   allocGrid: { gap: 6 },
   allocRow: {
     flexDirection: "row", alignItems: "center", gap: 10,
@@ -705,18 +705,18 @@ const s = StyleSheet.create({
   },
   allocRowDisabled: { opacity: 0.4 },
   allocInfo: { flex: 1, gap: 2 },
-  allocType: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  allocType: { fontSize: 13, fontFamily: "Cinzel_700Bold" },
   allocAvail: { fontSize: 10, fontFamily: "Inter_400Regular", color: Colors.game.textDim },
   allocStepper: { flexDirection: "row", alignItems: "center", gap: 8 },
   stepBtn: { width: 38 },
-  stepQty: { minWidth: 28, textAlign: "center", fontSize: 15, fontFamily: "Inter_700Bold" },
+  stepQty: { minWidth: 28, textAlign: "center", fontSize: 15, fontFamily: "Cinzel_700Bold" },
 
   // Cost panel
   costPanelWrap: { marginTop: 12 },
   costPanel: { gap: 8, padding: 8 },
   costRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   costLabel: { fontSize: 11, fontFamily: "Inter_500Medium", color: Colors.game.textDim, flexShrink: 0, marginRight: 8 },
-  costVal: { fontSize: 11, fontFamily: "Inter_700Bold", color: Colors.game.text, flexShrink: 1, textAlign: "right", flexWrap: "wrap" },
+  costVal: { fontSize: 11, fontFamily: "Cinzel_700Bold", color: Colors.game.text, flexShrink: 1, textAlign: "right", flexWrap: "wrap" },
 
   // Locked / hint notices
   lockedNotice: {

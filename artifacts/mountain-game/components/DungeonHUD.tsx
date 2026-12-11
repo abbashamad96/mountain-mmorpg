@@ -122,7 +122,7 @@ const ss = StyleSheet.create({
   },
   levelText: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: "#A78BFA",
     letterSpacing: 0.5,
   },
@@ -142,7 +142,7 @@ const ss = StyleSheet.create({
   },
   exitText: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: "#EF4444",
     letterSpacing: 0.3,
   },
@@ -153,7 +153,7 @@ const ss = StyleSheet.create({
   },
   hpLabel: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textDim,
     width: 18,
   },
@@ -170,7 +170,7 @@ const ss = StyleSheet.create({
   },
   hpText: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     minWidth: 60,
     textAlign: "right",
   },
@@ -181,7 +181,7 @@ const ss = StyleSheet.create({
   goldIcon: { fontSize: 12 },
   goldText: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold,
     marginLeft: 3,
   },
@@ -219,7 +219,7 @@ const ss = StyleSheet.create({
   },
   bagBadgeText: {
     fontSize: 8,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: "#fff",
   },
   ominousBadge: {
@@ -233,7 +233,7 @@ const ss = StyleSheet.create({
   ominousText: {
     color: "#FCA5A5",
     fontSize: 9,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     letterSpacing: 0.5,
   },
   failedText: {

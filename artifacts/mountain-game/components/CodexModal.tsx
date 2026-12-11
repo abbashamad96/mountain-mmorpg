@@ -110,7 +110,7 @@ export function CodexModal({ visible, onClose }: CodexModalProps) {
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: "rgba(7,4,9,0.82)", justifyContent: "flex-end" },
+  overlay: { flex: 1, backgroundColor: "rgba(5,4,3,0.82)", justifyContent: "flex-end" },
   sheet: {
     maxHeight: "92%",
     minHeight: 420,
@@ -122,24 +122,24 @@ const styles = StyleSheet.create({
     borderColor: Colors.game.gold + "55",
   },
   handle: { width: 44, height: 4, borderRadius: 2, alignSelf: "center", backgroundColor: Colors.game.gold + "66", marginBottom: 12 },
-  title: { color: Colors.game.gold, fontSize: 17, fontFamily: "Inter_700Bold", textAlign: "center", letterSpacing: 2 },
+  title: { color: Colors.game.gold, fontSize: 17, fontFamily: "Cinzel_700Bold", textAlign: "center", letterSpacing: 2 },
   subtitle: { color: Colors.game.textMuted, fontSize: 11, fontFamily: "Inter_400Regular", textAlign: "center", marginTop: 4, marginBottom: 12 },
   scroll: { flexGrow: 0 },
   scrollContent: { gap: 9, paddingBottom: 8 },
   summaryRow: { flexDirection: "row", gap: 8, marginBottom: 2 },
   summaryCard: { flex: 1, backgroundColor: Colors.game.background, borderRadius: 9, borderWidth: 1, borderColor: Colors.game.border, alignItems: "center", paddingVertical: 9 },
-  summaryValue: { color: Colors.game.goldLight, fontSize: 16, fontFamily: "Inter_700Bold" },
-  summaryLabel: { color: Colors.game.textMuted, fontSize: 8, fontFamily: "Inter_700Bold", letterSpacing: 0.5, marginTop: 3 },
+  summaryValue: { color: Colors.game.goldLight, fontSize: 16, fontFamily: "Cinzel_700Bold" },
+  summaryLabel: { color: Colors.game.textMuted, fontSize: 8, fontFamily: "Cinzel_700Bold", letterSpacing: 0.5, marginTop: 3 },
   bestiaryCard: { flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 10, borderWidth: 1, borderColor: Colors.game.border, backgroundColor: Colors.game.background },
   bestiaryIcon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: Colors.game.red + "22" },
   bestiaryIconText: { color: Colors.game.redLight, fontSize: 17 },
   bestiaryCopy: { flex: 1, minWidth: 0 },
-  bestiaryName: { color: Colors.game.text, fontSize: 13, fontFamily: "Inter_700Bold" },
+  bestiaryName: { color: Colors.game.text, fontSize: 13, fontFamily: "Cinzel_700Bold" },
   bestiaryRarity: { color: Colors.game.goldLight, fontSize: 10, fontFamily: "Inter_600SemiBold", marginTop: 2 },
   bestiaryStats: { color: Colors.game.textMuted, fontSize: 10, fontFamily: "Inter_400Regular", marginTop: 2 },
   emptyState: { alignItems: "center", paddingVertical: 50, gap: 7 },
   emptyIcon: { color: Colors.game.gold, fontSize: 28 },
-  emptyTitle: { color: Colors.game.goldLight, fontSize: 12, fontFamily: "Inter_700Bold", letterSpacing: 1 },
+  emptyTitle: { color: Colors.game.goldLight, fontSize: 12, fontFamily: "Cinzel_700Bold", letterSpacing: 1 },
   emptyText: { color: Colors.game.textMuted, fontSize: 11, fontFamily: "Inter_400Regular", textAlign: "center" },
   closeButton: { marginTop: 10 },
 });

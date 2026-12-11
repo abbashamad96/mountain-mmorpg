@@ -155,25 +155,25 @@ export function MapDetailsModal({
 
 const styles = StyleSheet.create({
   overlay: {
-    flex: 1, backgroundColor: "rgba(7,4,9,0.85)",
+    flex: 1, backgroundColor: "rgba(5,4,3,0.85)",
     justifyContent: "center", alignItems: "center", padding: 20,
   },
   cardWrap: { width: "100%", maxWidth: 340 },
   header: { alignItems: "center", gap: 2 },
-  mapName: { fontSize: 18, fontFamily: "Inter_700Bold", color: Colors.game.gold },
+  mapName: { fontSize: 18, fontFamily: "Cinzel_700Bold", color: Colors.game.gold },
   theme: { fontSize: 11, fontFamily: "Inter_400Regular", color: Colors.game.textMuted },
   section: { gap: 4 },
   sectionTitle: {
-    fontSize: 10, fontFamily: "Inter_700Bold", color: Colors.game.textMuted,
+    fontSize: 10, fontFamily: "Cinzel_700Bold", color: Colors.game.textMuted,
     letterSpacing: 1.5, marginBottom: 2,
   },
   rateRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   rateKey: { fontSize: 11, fontFamily: "Inter_500Medium", color: Colors.game.textDim },
-  rateVal: { fontSize: 11, fontFamily: "Inter_700Bold", color: Colors.game.text },
+  rateVal: { fontSize: 11, fontFamily: "Cinzel_700Bold", color: Colors.game.text },
   travelSection: { gap: 8, paddingTop: 4 },
   costRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   costKey: { fontSize: 12, fontFamily: "Inter_500Medium", color: Colors.game.textDim },
-  costVal: { fontSize: 13, fontFamily: "Inter_700Bold", color: Colors.game.gold },
+  costVal: { fontSize: 13, fontFamily: "Cinzel_700Bold", color: Colors.game.gold },
   cannotAfford: { color: Colors.game.red },
   currentBadge: {
     alignSelf: "center",
@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14, paddingVertical: 6,
   },
   currentBadgeText: {
-    fontSize: 11, fontFamily: "Inter_700Bold", color: Colors.game.green,
+    fontSize: 11, fontFamily: "Cinzel_700Bold", color: Colors.game.green,
     letterSpacing: 0.5,
   },
   confirmBox: {
@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
     fontSize: 13, fontFamily: "Inter_600SemiBold", color: Colors.game.text,
   },
   confirmCost: {
-    fontSize: 12, fontFamily: "Inter_700Bold", color: Colors.game.gold,
+    fontSize: 12, fontFamily: "Cinzel_700Bold", color: Colors.game.gold,
   },
   confirmRow: {
     flexDirection: "row", gap: 10, width: "100%",
@@ -209,13 +209,13 @@ const styles = StyleSheet.create({
     borderColor: Colors.game.green + "66",
   },
   confirmYesTxt: {
-    fontSize: 13, fontFamily: "Inter_700Bold", color: Colors.game.green,
+    fontSize: 13, fontFamily: "Cinzel_700Bold", color: Colors.game.green,
   },
   confirmNo: {
     backgroundColor: Colors.game.red + "18",
     borderColor: Colors.game.red + "55",
   },
   confirmNoTxt: {
-    fontSize: 13, fontFamily: "Inter_700Bold", color: Colors.game.redLight,
+    fontSize: 13, fontFamily: "Cinzel_700Bold", color: Colors.game.redLight,
   },
 });

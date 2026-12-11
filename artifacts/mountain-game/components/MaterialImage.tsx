@@ -388,7 +388,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   stripText: {
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     letterSpacing: 1,
     textShadowColor: "rgba(0,0,0,0.9)",
     textShadowOffset: { width: 0, height: 1 },

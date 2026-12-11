@@ -35,7 +35,7 @@ export function SalvageResultView({ result, xp }: Props) {
 const ss = StyleSheet.create({
   root: { alignItems: "center", gap: 10, paddingVertical: 8 },
   title: {
-    fontSize: 13, fontFamily: "Inter_700Bold",
+    fontSize: 13, fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold, letterSpacing: 1,
   },
   matRow: {
@@ -44,7 +44,7 @@ const ss = StyleSheet.create({
   },
   matCell: { alignItems: "center", gap: 4 },
   matCount: {
-    fontSize: 11, fontFamily: "Inter_700Bold",
+    fontSize: 11, fontFamily: "Cinzel_700Bold",
     color: Colors.game.text,
   },
   xp: {

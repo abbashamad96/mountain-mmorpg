@@ -286,10 +286,10 @@ const ss = StyleSheet.create({
   },
   header: { flexDirection: "row", gap: 14, alignItems: "flex-start" },
   headerInfo: { flex: 1, gap: 6 },
-  name: { fontSize: 15, fontFamily: "Inter_700Bold", lineHeight: 20 },
+  name: { fontSize: 15, fontFamily: "Cinzel_700Bold", lineHeight: 20 },
   tagRow: { flexDirection: "row", gap: 6, flexWrap: "wrap" },
   tag: { paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, borderWidth: 1 },
-  tagTxt: { fontSize: 8, fontFamily: "Inter_700Bold", letterSpacing: 1.2 },
+  tagTxt: { fontSize: 8, fontFamily: "Cinzel_700Bold", letterSpacing: 1.2 },
   slotRow: { flexDirection: "row", alignItems: "center", gap: 5 },
   slotIcon: { fontSize: 14 },
   slotLabel: { fontSize: 12, fontFamily: "Inter_600SemiBold", color: Colors.game.textDim },
@@ -298,13 +298,13 @@ const ss = StyleSheet.create({
   divider: { height: 1, backgroundColor: Colors.game.border },
   statsScroll: { maxHeight: 150 },
   sectionLabel: {
-    fontSize: 9, fontFamily: "Inter_700Bold", letterSpacing: 2,
+    fontSize: 9, fontFamily: "Cinzel_700Bold", letterSpacing: 2,
     color: Colors.game.textMuted, marginBottom: 4,
   },
   statRow: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 3 },
   statIcon: { fontSize: 13, width: 18 },
   statLabel: { flex: 1, fontSize: 12, fontFamily: "Inter_500Medium", color: Colors.game.text },
-  statVal: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  statVal: { fontSize: 13, fontFamily: "Cinzel_700Bold" },
   noStats: {
     fontSize: 12, fontFamily: "Inter_400Regular",
     color: Colors.game.textMuted, textAlign: "center", paddingVertical: 8,
@@ -324,14 +324,14 @@ const ss = StyleSheet.create({
     flex: 1, borderRadius: 12, borderWidth: 1.5,
     paddingVertical: 10, alignItems: "center",
   },
-  actionBtnTxt: { fontSize: 12, fontFamily: "Inter_700Bold", letterSpacing: 1.5 },
+  actionBtnTxt: { fontSize: 12, fontFamily: "Cinzel_700Bold", letterSpacing: 1.5 },
   btnDim: { opacity: 0.4 },
   ahBtn: {
     borderColor: Colors.game.gold,
-    backgroundColor: "rgba(201,168,76,0.10)",
+    backgroundColor: "rgba(224,138,46,0.10)",
   },
   ahBtnTxt: {
-    fontSize: 12, fontFamily: "Inter_700Bold",
+    fontSize: 12, fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold, letterSpacing: 1.5,
   },
 
@@ -341,7 +341,7 @@ const ss = StyleSheet.create({
     backgroundColor: "rgba(124,101,68,0.15)",
   },
   salvageBtnTxt: {
-    fontSize: 12, fontFamily: "Inter_700Bold",
+    fontSize: 12, fontFamily: "Cinzel_700Bold",
     color: "#C4A06A", letterSpacing: 1,
   },
   salvageResultBox: {
@@ -350,11 +350,11 @@ const ss = StyleSheet.create({
     padding: 14, gap: 8,
   },
   salvageResultTitle: {
-    fontSize: 13, fontFamily: "Inter_700Bold", color: "#C4A06A", marginBottom: 2,
+    fontSize: 13, fontFamily: "Cinzel_700Bold", color: "#C4A06A", marginBottom: 2,
   },
   salvageResultRowWrap: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10 },
   salvageResultCell: { alignItems: "center", gap: 4 },
-  salvageResultCount: { fontSize: 11, fontFamily: "Inter_700Bold", color: Colors.game.text },
+  salvageResultCount: { fontSize: 11, fontFamily: "Cinzel_700Bold", color: Colors.game.text },
   salvageResultXp: {
     fontSize: 11, fontFamily: "Inter_500Medium", color: Colors.game.purpleLight,
     textAlign: "center",
@@ -363,7 +363,7 @@ const ss = StyleSheet.create({
     borderRadius: 10, borderWidth: 1, borderColor: "#7C6544",
     backgroundColor: "rgba(124,101,68,0.15)", paddingVertical: 10, alignItems: "center",
   },
-  salvageDoneBtnTxt: { fontSize: 12, fontFamily: "Inter_700Bold", color: "#C4A06A", letterSpacing: 1 },
+  salvageDoneBtnTxt: { fontSize: 12, fontFamily: "Cinzel_700Bold", color: "#C4A06A", letterSpacing: 1 },
 
   // NPC sell
   npcBtn: {
@@ -371,7 +371,7 @@ const ss = StyleSheet.create({
     backgroundColor: Colors.game.green + "18",
   },
   npcBtnTxt: {
-    fontSize: 12, fontFamily: "Inter_700Bold",
+    fontSize: 12, fontFamily: "Cinzel_700Bold",
     color: Colors.game.green, letterSpacing: 1,
   },
 
@@ -381,7 +381,7 @@ const ss = StyleSheet.create({
     backgroundColor: "rgba(245,158,11,0.15)",
   },
   confirmBtnTxt: {
-    fontSize: 11, fontFamily: "Inter_700Bold",
+    fontSize: 11, fontFamily: "Cinzel_700Bold",
     color: "#F59E0B", letterSpacing: 0.8,
   },
 
@@ -391,7 +391,7 @@ const ss = StyleSheet.create({
     borderWidth: 1, borderColor: Colors.game.border,
   },
   closeBtnTxt: {
-    fontSize: 12, fontFamily: "Inter_700Bold",
+    fontSize: 12, fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted, letterSpacing: 2,
   },
 });

@@ -104,7 +104,7 @@ const styles = StyleSheet.create({
   },
   levelValue: {
     fontSize: 30,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold,
     lineHeight: 34,
   },
@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
   },
   goldValue: {
     fontSize: 16,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold,
   },
   statPointBadge: {
@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
   },
   statPointText: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.purpleLight,
     letterSpacing: 0.5,
   },
@@ -146,7 +146,7 @@ const styles = StyleSheet.create({
   },
   xpLabel: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 1,
     width: 18,
@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
   },
   blockValue: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.blue,
   },
 });

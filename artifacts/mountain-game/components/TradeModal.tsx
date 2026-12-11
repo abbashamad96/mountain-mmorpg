@@ -393,7 +393,7 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
               {/* ── PENDING: respond ─── */}
               {isPending && amRecipient && (
                 <View style={styles.pendingBox}>
-                  <Text style={styles.pendingText}><Text style={{ color: Colors.game.gold, fontFamily: "Inter_700Bold" }}>{otherUsername}</Text> wants to trade with you!</Text>
+                  <Text style={styles.pendingText}><Text style={{ color: Colors.game.gold, fontFamily: "Cinzel_700Bold" }}>{otherUsername}</Text> wants to trade with you!</Text>
                   <View style={styles.pendingBtns}>
                     <FantasyButton size="sm" variant="gold" label="ACCEPT" onPress={handleAccept} style={{ flex: 1 }} />
                     <FantasyButton size="sm" variant="dark" label="DECLINE" onPress={handleDecline} style={{ flex: 1 }} />
@@ -403,7 +403,7 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
 
               {isPending && !amRecipient && (
                 <View style={styles.pendingBox}>
-                  <Text style={styles.pendingText}>Waiting for <Text style={{ color: Colors.game.gold, fontFamily: "Inter_700Bold" }}>{otherUsername}</Text> to accept...</Text>
+                  <Text style={styles.pendingText}>Waiting for <Text style={{ color: Colors.game.gold, fontFamily: "Cinzel_700Bold" }}>{otherUsername}</Text> to accept...</Text>
                   <FantasyButton size="sm" variant="dark" label="CANCEL REQUEST" onPress={handleCancel} style={{ marginTop: 8 }} />
                 </View>
               )}
@@ -627,7 +627,7 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(7,4,9,0.85)",
+    backgroundColor: "rgba(5,4,3,0.85)",
     justifyContent: "flex-end",
   },
   sheet: {
@@ -649,7 +649,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 16,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold,
     textAlign: "center",
     letterSpacing: 2,
@@ -699,12 +699,12 @@ const styles = StyleSheet.create({
   statusBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: Colors.game.surface, borderWidth: 1, borderColor: Colors.game.border },
   statusPending: { borderColor: Colors.game.textMuted + "88" },
   statusActive: { borderColor: Colors.game.gold + "88", backgroundColor: Colors.game.gold + "15" },
-  statusText: { fontSize: 9, fontFamily: "Inter_700Bold", color: Colors.game.textMuted, letterSpacing: 1 },
+  statusText: { fontSize: 9, fontFamily: "Cinzel_700Bold", color: Colors.game.textMuted, letterSpacing: 1 },
   pendingBox: { backgroundColor: Colors.game.surface, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: Colors.game.border, gap: 12 },
   pendingText: { fontSize: 13, fontFamily: "Inter_400Regular", color: Colors.game.textDim, textAlign: "center" },
   pendingBtns: { flexDirection: "row", gap: 8 },
   activeArea: { flex: 1 },
-  offerLabel: { fontSize: 10, fontFamily: "Inter_700Bold", color: Colors.game.textMuted, letterSpacing: 2, marginBottom: 6 },
+  offerLabel: { fontSize: 10, fontFamily: "Cinzel_700Bold", color: Colors.game.textMuted, letterSpacing: 2, marginBottom: 6 },
   offerBox: {
     backgroundColor: Colors.game.surface,
     borderRadius: 12,
@@ -720,7 +720,7 @@ const styles = StyleSheet.create({
   offerItemName: { flex: 1, fontSize: 12, fontFamily: "Inter_600SemiBold", color: Colors.game.text },
   offerItemRarity: { fontSize: 10, fontFamily: "Inter_400Regular", color: Colors.game.textMuted },
   confirmedBadge: { alignSelf: "flex-start", backgroundColor: Colors.game.green + "33", borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 1, borderColor: Colors.game.green + "66" },
-  confirmedText: { fontSize: 10, fontFamily: "Inter_700Bold", color: Colors.game.green, letterSpacing: 1 },
+  confirmedText: { fontSize: 10, fontFamily: "Cinzel_700Bold", color: Colors.game.green, letterSpacing: 1 },
   goldRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   goldLabel: { fontSize: 13, fontFamily: "Inter_500Medium", color: Colors.game.textDim },
   goldInput: {
@@ -762,11 +762,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginRight: 9,
   },
-  inventoryCategoryIconText: { fontSize: 17, fontFamily: "Inter_700Bold" },
+  inventoryCategoryIconText: { fontSize: 17, fontFamily: "Cinzel_700Bold" },
   inventoryCategoryCopy: { flex: 1 },
   inventoryCategoryTitle: {
     fontSize: 11,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     letterSpacing: 1,
   },
   inventoryCategoryCount: {
@@ -798,7 +798,7 @@ const styles = StyleSheet.create({
   },
   inventorySubgroupTitle: {
     fontSize: 9,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     letterSpacing: 0.8,
     color: Colors.game.textDim,
   },
@@ -836,14 +836,14 @@ const styles = StyleSheet.create({
   },
   bagItemName: { fontSize: 11, fontFamily: "Inter_600SemiBold", color: Colors.game.text },
   bagItemRarity: { fontSize: 9, fontFamily: "Inter_400Regular", color: Colors.game.textMuted },
-  addItemText: { fontSize: 10, fontFamily: "Inter_700Bold", color: Colors.game.gold, marginTop: 2 },
+  addItemText: { fontSize: 10, fontFamily: "Cinzel_700Bold", color: Colors.game.gold, marginTop: 2 },
   actionRow: { flexDirection: "row", gap: 8, marginTop: 12 },
   inventoryOverlay: {
     ...StyleSheet.absoluteFillObject,
     zIndex: 5,
     justifyContent: "center",
     padding: 12,
-    backgroundColor: "rgba(7,4,9,0.92)",
+    backgroundColor: "rgba(5,4,3,0.92)",
   },
   inventoryPanel: {
     maxHeight: "88%",
@@ -855,7 +855,7 @@ const styles = StyleSheet.create({
   },
   inventoryTitle: {
     fontSize: 13,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold,
     letterSpacing: 1.2,
     textAlign: "center",

@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
   rootCompact: { minHeight: 50, padding: 4 },
   image: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
   copy: { flex: 1, minWidth: 0, gap: 2 },
-  title: { fontSize: 11, fontFamily: "Inter_700Bold" },
+  title: { fontSize: 11, fontFamily: "Cinzel_700Bold" },
   subtitle: { fontSize: 9, fontFamily: "Inter_600SemiBold", color: Colors.game.textDim },
   details: { fontSize: 9, lineHeight: 12, fontFamily: "Inter_400Regular", color: Colors.game.textMuted },
   invalidIcon: {

@@ -75,11 +75,11 @@ const ss = StyleSheet.create({
     alignItems: "center", justifyContent: "center",
   },
   qtyBtnDisabled: { opacity: 0.35 },
-  qtyBtnTxt: { fontSize: 16, fontFamily: "Inter_700Bold", color: Colors.game.text },
-  qtyValue: { fontSize: 15, fontFamily: "Inter_700Bold", color: Colors.game.text, minWidth: 36, textAlign: "center" },
+  qtyBtnTxt: { fontSize: 16, fontFamily: "Cinzel_700Bold", color: Colors.game.text },
+  qtyValue: { fontSize: 15, fontFamily: "Cinzel_700Bold", color: Colors.game.text, minWidth: 36, textAlign: "center" },
   btnStack: { alignItems: "center", gap: 3 },
   quickSellTxt: {
-    fontSize: 12, fontFamily: "Inter_700Bold",
+    fontSize: 12, fontFamily: "Cinzel_700Bold",
     color: "#E6FFEE", letterSpacing: 1, textAlign: "center",
   },
   quickSellSub: {

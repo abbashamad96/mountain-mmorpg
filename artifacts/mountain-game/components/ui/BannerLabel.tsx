@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   title: {
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.goldBright,
     letterSpacing: 1.5,
     textAlign: "center",

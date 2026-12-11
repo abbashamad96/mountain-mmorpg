@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
   slotIcon: { fontSize: 22 },
   slotName: {
     fontSize: 8,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 1.2,
   },
@@ -334,7 +334,7 @@ const styles = StyleSheet.create({
   },
   slotBadgeTxt: {
     fontSize: 8,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
   },
   slotStatRow: {
     flexDirection: "row",
@@ -345,7 +345,7 @@ const styles = StyleSheet.create({
   },
   slotStatTxt: {
     fontSize: 8,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
   },
   slotEmpty: {
     fontSize: 10,
@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
   },
   summaryTitle: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 2,
   },
@@ -377,7 +377,7 @@ const styles = StyleSheet.create({
   summaryBase: { fontSize: 13, fontFamily: "Inter_400Regular", color: Colors.game.textMuted },
   summaryBonus: { fontSize: 12, fontFamily: "Inter_600SemiBold", color: Colors.game.green },
   summaryPct:   { fontSize: 12, fontFamily: "Inter_600SemiBold", color: Colors.game.gold },
-  summaryEff:   { fontSize: 14, fontFamily: "Inter_700Bold" },
+  summaryEff:   { fontSize: 14, fontFamily: "Cinzel_700Bold" },
 
   emptyState: {
     paddingVertical: 48,
@@ -386,7 +386,7 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 15,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
   },
   emptySub: {
@@ -430,7 +430,7 @@ const styles = StyleSheet.create({
   detailSlotIcon: { fontSize: 28, marginTop: 2 },
   detailName: {
     fontSize: 15,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     marginBottom: 6,
   },
   detailTagRow: { flexDirection: "row", gap: 6, flexWrap: "wrap" },
@@ -440,12 +440,12 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     borderWidth: 1,
   },
-  detailTagTxt: { fontSize: 9, fontFamily: "Inter_700Bold", letterSpacing: 1 },
+  detailTagTxt: { fontSize: 9, fontFamily: "Cinzel_700Bold", letterSpacing: 1 },
 
   statSection: { gap: 4 },
   statSectionLabel: {
     fontSize: 9,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 1.5,
     marginBottom: 2,
@@ -466,7 +466,7 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_500Medium",
     color: Colors.game.textDim,
   },
-  statRowVal: { fontSize: 14, fontFamily: "Inter_700Bold" },
+  statRowVal: { fontSize: 14, fontFamily: "Cinzel_700Bold" },
 
   lvReq: {
     fontSize: 10,
@@ -495,7 +495,7 @@ const styles = StyleSheet.create({
   },
   detailBtnTxt: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     letterSpacing: 1.5,
   },
   unequipBtn: {
@@ -516,7 +516,7 @@ const styles = StyleSheet.create({
   },
   closeDetailBtnTxt: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 2,
   },

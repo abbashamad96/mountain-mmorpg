@@ -510,7 +510,7 @@ export function BattleModal({ visible, npc, playerStats, playerLevel, healingPot
             {phase === "heal_picker" && (
               <View style={{ gap: 8 }}>
                 <Text style={{
-                  fontSize: 12, fontFamily: "Inter_700Bold", color: Colors.game.gold,
+                  fontSize: 12, fontFamily: "Cinzel_700Bold", color: Colors.game.gold,
                   textAlign: "center", letterSpacing: 1,
                 }}>
                   SELECT HEALING TONIC
@@ -529,7 +529,7 @@ export function BattleModal({ visible, npc, playerStats, playerLevel, healingPot
                     <Text style={{ fontSize: 20 }}>💊</Text>
                     <View style={{ flex: 1 }}>
                       <Text style={{
-                        fontSize: 12, fontFamily: "Inter_700Bold",
+                        fontSize: 12, fontFamily: "Cinzel_700Bold",
                         color: RARITY_COLORS[p.rarity as RarityName] ?? Colors.game.text,
                       }}>
                         {p.rarity} T{p.tier}
@@ -581,13 +581,13 @@ export function BattleModal({ visible, npc, playerStats, playerLevel, healingPot
 
 const styles = StyleSheet.create({
   overlay: {
-    flex: 1, backgroundColor: "rgba(7,4,9,0.8)",
+    flex: 1, backgroundColor: "rgba(5,4,3,0.8)",
     justifyContent: "center", alignItems: "center", padding: 20,
   },
   cardWrap: { width: "100%", maxWidth: 420 },
   cardContent: { gap: 10 },
   titleRow: { alignItems: "center", gap: 8 },
-  npcName: { fontSize: 22, fontFamily: "Inter_700Bold" },
+  npcName: { fontSize: 22, fontFamily: "Cinzel_700Bold" },
 
   npcWrap: {
     width: "100%", height: 150, borderRadius: 14, overflow: "hidden",
@@ -597,18 +597,18 @@ const styles = StyleSheet.create({
   npcBorder: { ...StyleSheet.absoluteFillObject, borderRadius: 14, borderWidth: 2 },
   npcHpBar: {
     position: "absolute", bottom: 0, left: 0, right: 0,
-    backgroundColor: "rgba(7,4,9,0.7)",
+    backgroundColor: "rgba(5,4,3,0.7)",
     paddingHorizontal: 10, paddingVertical: 6,
     flexDirection: "row", alignItems: "center", gap: 8,
   },
   npcHpNum: { fontSize: 11, fontFamily: "Inter_500Medium", minWidth: 50, textAlign: "right" },
 
   pHpRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  pHpLabel: { fontSize: 10, fontFamily: "Inter_700Bold", color: Colors.game.green, letterSpacing: 1, width: 28 },
+  pHpLabel: { fontSize: 10, fontFamily: "Cinzel_700Bold", color: Colors.game.green, letterSpacing: 1, width: 28 },
   hpNum: { fontSize: 11, fontFamily: "Inter_500Medium", color: Colors.game.textDim, width: 55, textAlign: "right" },
 
   barRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  barLabel: { fontSize: 9, fontFamily: "Inter_700Bold", color: Colors.game.textMuted, letterSpacing: 1, width: 58 },
+  barLabel: { fontSize: 9, fontFamily: "Cinzel_700Bold", color: Colors.game.textMuted, letterSpacing: 1, width: 58 },
   barLabelReady: { color: Colors.game.gold },
 
   calcCard: {
@@ -617,10 +617,10 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: Colors.game.gold + "22",
   },
   calcHeader: { flexDirection: "row", alignItems: "center" },
-  calcHeaderTxt: { flex: 1, fontSize: 10, fontFamily: "Inter_700Bold", color: Colors.game.textMuted, letterSpacing: 2 },
+  calcHeaderTxt: { flex: 1, fontSize: 10, fontFamily: "Cinzel_700Bold", color: Colors.game.textMuted, letterSpacing: 2 },
   calcSpacer: { width: 50 },
   calcRow: { flexDirection: "row", alignItems: "center" },
-  calcKey: { width: 50, fontSize: 9, fontFamily: "Inter_700Bold", color: Colors.game.textMuted, textAlign: "center", letterSpacing: 1 },
+  calcKey: { width: 50, fontSize: 9, fontFamily: "Cinzel_700Bold", color: Colors.game.textMuted, textAlign: "center", letterSpacing: 1 },
   calcVal: { flex: 1, fontSize: 11, fontFamily: "Inter_500Medium", color: Colors.game.textDim },
 
   log: {
@@ -635,9 +635,9 @@ const styles = StyleSheet.create({
   atkWrap: { flex: 1 },
 
   resultRow: { alignItems: "center", gap: 6 },
-  victoryTxt: { fontSize: 24, fontFamily: "Inter_700Bold", color: Colors.game.gold, letterSpacing: 4 },
-  defeatTxt:  { fontSize: 24, fontFamily: "Inter_700Bold", color: Colors.game.red,  letterSpacing: 4 },
+  victoryTxt: { fontSize: 24, fontFamily: "Cinzel_700Bold", color: Colors.game.gold, letterSpacing: 4 },
+  defeatTxt:  { fontSize: 24, fontFamily: "Cinzel_700Bold", color: Colors.game.red,  letterSpacing: 4 },
   rewardRow: { flexDirection: "row", gap: 16 },
-  goldTxt: { fontSize: 15, fontFamily: "Inter_700Bold", color: Colors.game.gold },
-  xpTxt:   { fontSize: 15, fontFamily: "Inter_700Bold", color: Colors.game.purpleLight },
+  goldTxt: { fontSize: 15, fontFamily: "Cinzel_700Bold", color: Colors.game.gold },
+  xpTxt:   { fontSize: 15, fontFamily: "Cinzel_700Bold", color: Colors.game.purpleLight },
 });

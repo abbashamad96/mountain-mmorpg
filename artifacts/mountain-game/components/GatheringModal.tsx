@@ -280,7 +280,7 @@ export function GatheringModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(7,4,9,0.8)",
+    backgroundColor: "rgba(5,4,3,0.8)",
     justifyContent: "center",
     alignItems: "center",
     padding: 24,
@@ -299,7 +299,7 @@ const styles = StyleSheet.create({
   },
   rarityLabel: {
     fontSize: 20,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
   },
   imageWrap: {
     alignItems: "center",
@@ -327,7 +327,7 @@ const styles = StyleSheet.create({
   },
   toolName: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
   },
   toolStats: {
     fontSize: 10,
@@ -342,11 +342,11 @@ const styles = StyleSheet.create({
   },
   bonusTxt: {
     fontSize: 13,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
   },
   passiveText: {
     fontSize: 13,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold,
     letterSpacing: 1,
   },

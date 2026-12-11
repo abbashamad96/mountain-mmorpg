@@ -523,7 +523,7 @@ const styles = StyleSheet.create({
   },
   playerNameText: {
     fontSize: 16,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.text,
   },
   statusRow: {
@@ -570,7 +570,7 @@ const styles = StyleSheet.create({
   },
   sectionTabText: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 0.8,
   },
@@ -586,7 +586,7 @@ const styles = StyleSheet.create({
   },
   sectionBadgeText: {
     fontSize: 9,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: "#fff",
   },
   listContent: {
@@ -618,7 +618,7 @@ const styles = StyleSheet.create({
   },
   avatarText: {
     fontSize: 13,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold,
   },
   bubble: {
@@ -708,7 +708,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 15,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold,
     letterSpacing: 1.4,
     textAlign: "center",
@@ -741,7 +741,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  privateStartText: { fontSize: 10, fontFamily: "Inter_700Bold", color: Colors.game.background, letterSpacing: 1 },
+  privateStartText: { fontSize: 10, fontFamily: "Cinzel_700Bold", color: Colors.game.background, letterSpacing: 1 },
   privateThreadList: { maxHeight: 150, gap: 7 },
   privateThread: {
     flexDirection: "row",
@@ -767,9 +767,9 @@ const styles = StyleSheet.create({
   threadInfo: { flex: 1, minWidth: 0, gap: 2 },
   threadNameRow: { flexDirection: "row", alignItems: "center", gap: 5 },
   presenceDot: { width: 7, height: 7, borderRadius: 4 },
-  threadName: { fontSize: 12, fontFamily: "Inter_700Bold", color: Colors.game.text },
+  threadName: { fontSize: 12, fontFamily: "Cinzel_700Bold", color: Colors.game.text },
   threadPreview: { fontSize: 11, fontFamily: "Inter_400Regular", color: Colors.game.textMuted },
-  threadCount: { fontSize: 10, fontFamily: "Inter_700Bold", color: Colors.game.gold },
+  threadCount: { fontSize: 10, fontFamily: "Cinzel_700Bold", color: Colors.game.gold },
   privateConversation: {
     flex: 1,
     minHeight: 150,
@@ -787,7 +787,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Colors.game.border,
   },
-  conversationName: { flex: 1, fontSize: 13, fontFamily: "Inter_700Bold", color: Colors.game.gold },
+  conversationName: { flex: 1, fontSize: 13, fontFamily: "Cinzel_700Bold", color: Colors.game.gold },
   privateMessageList: { flex: 1 },
   privateMessageContent: { padding: 9, gap: 7 },
   privateBubbleRow: { flexDirection: "row", justifyContent: "flex-start" },
@@ -823,15 +823,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  historyPartner: { fontSize: 13, fontFamily: "Inter_700Bold", color: Colors.game.gold },
-  historyStatus: { fontSize: 9, fontFamily: "Inter_700Bold", letterSpacing: 1, color: Colors.game.textMuted },
+  historyPartner: { fontSize: 13, fontFamily: "Cinzel_700Bold", color: Colors.game.gold },
+  historyStatus: { fontSize: 9, fontFamily: "Cinzel_700Bold", letterSpacing: 1, color: Colors.game.textMuted },
   historyStatusDone: { color: Colors.game.green },
   historyDate: { fontSize: 10, fontFamily: "Inter_400Regular", color: Colors.game.textMuted },
   historyOffers: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   historyOfferColumn: { flex: 1, minWidth: 0, gap: 5 },
-  historyOfferLabel: { fontSize: 9, fontFamily: "Inter_700Bold", letterSpacing: 1, color: Colors.game.textDim },
+  historyOfferLabel: { fontSize: 9, fontFamily: "Cinzel_700Bold", letterSpacing: 1, color: Colors.game.textDim },
   historyEmptyLine: { fontSize: 10, fontFamily: "Inter_400Regular", color: Colors.game.textMuted },
-  historyGold: { fontSize: 10, fontFamily: "Inter_700Bold", color: Colors.game.gold },
+  historyGold: { fontSize: 10, fontFamily: "Cinzel_700Bold", color: Colors.game.gold },
   friendsSummary: {
     width: "100%",
     flexDirection: "row",
@@ -844,8 +844,8 @@ const styles = StyleSheet.create({
     borderColor: Colors.game.gold + "22",
   },
   summaryItem: { flex: 1, alignItems: "center", gap: 3 },
-  summaryValue: { fontSize: 22, fontFamily: "Inter_700Bold", color: Colors.game.gold },
-  summaryLabel: { fontSize: 9, fontFamily: "Inter_700Bold", color: Colors.game.textMuted, letterSpacing: 0.7 },
+  summaryValue: { fontSize: 22, fontFamily: "Cinzel_700Bold", color: Colors.game.gold },
+  summaryLabel: { fontSize: 9, fontFamily: "Cinzel_700Bold", color: Colors.game.textMuted, letterSpacing: 0.7 },
   summaryDivider: { width: 1, height: 32, backgroundColor: Colors.game.border },
   friendsHint: { fontSize: 11, lineHeight: 16, color: Colors.game.textMuted, textAlign: "center" },
 });

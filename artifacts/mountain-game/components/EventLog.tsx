@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
     maxHeight: 220,
   },
   header: {
-    fontSize: 10, fontFamily: "Inter_700Bold",
+    fontSize: 10, fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted, letterSpacing: 2, marginBottom: 10,
   },
   scroll: { flex: 1 },
@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
   inline: { flexDirection: "row", alignItems: "center" },
   loot: { fontSize: 12, fontFamily: "Inter_600SemiBold", color: Colors.game.purple },
   typeLabel: { fontSize: 12, fontFamily: "Inter_500Medium", color: Colors.game.textDim },
-  rarityInline: { fontSize: 12, fontFamily: "Inter_700Bold" },
+  rarityInline: { fontSize: 12, fontFamily: "Cinzel_700Bold" },
   empty: { alignItems: "center", padding: 14 },
   emptyText: {
     fontSize: 13, fontFamily: "Inter_400Regular",

@@ -14,6 +14,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Platform, View, useWindowDimensions } from "react-native";
 
+import { AtmosphereOverlay } from "@/components/AtmosphereOverlay";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { GameProvider } from "@/context/GameContext";
 import { MultiplayerProvider } from "@/context/MultiplayerContext";
@@ -37,9 +38,12 @@ function WebWidthCap({ children }: { children: React.ReactNode }) {
 
 function RootLayoutNav() {
   const content = (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-    </Stack>
+    <View style={{ flex: 1 }}>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      </Stack>
+      <AtmosphereOverlay />
+    </View>
   );
 
   if (Platform.OS === "web") {
@@ -55,6 +59,7 @@ export default function RootLayout() {
     Inter_500Medium,
     Inter_600SemiBold,
     Inter_700Bold,
+    Cinzel_700Bold: require("../assets/fonts/Cinzel_700Bold.ttf"),
   });
 
   useEffect(() => {

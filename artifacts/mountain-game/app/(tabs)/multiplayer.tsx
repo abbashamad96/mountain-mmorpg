@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
   },
   playerNameText: {
     fontSize: 16,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.text,
   },
   nameEditRow: {
@@ -343,7 +343,7 @@ const styles = StyleSheet.create({
   },
   avatarText: {
     fontSize: 13,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold,
   },
   bubble: {
@@ -388,7 +388,7 @@ const styles = StyleSheet.create({
     alignSelf: "flex-end",
   },
   timeTextOwn: {
-    color: "rgba(13,10,20,0.5)",
+    color: "rgba(10,8,7,0.5)",
   },
   emptyWrap: {
     flex: 1,

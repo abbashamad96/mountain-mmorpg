@@ -366,7 +366,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 22,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: "#E91E8C",
   },
   subtitle: {
@@ -478,13 +478,13 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     fontSize: 9,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: "#fff",
     letterSpacing: 0.5,
   },
   rubyAmount: {
     fontSize: 20,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: "#E91E8C",
     marginTop: 8,
   },
@@ -511,7 +511,7 @@ const styles = StyleSheet.create({
   },
   buyBtnText: {
     fontSize: 14,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: "#fff",
   },
   disclaimer: {
@@ -534,7 +534,7 @@ const styles = StyleSheet.create({
   },
   energyTitle: {
     fontSize: 14,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.text,
   },
   energySubtitle: {
@@ -562,7 +562,7 @@ const styles = StyleSheet.create({
   },
   energyBtnText: {
     fontSize: 13,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: "#fff",
     letterSpacing: 1,
   },
@@ -582,7 +582,7 @@ const styles = StyleSheet.create({
   },
   questTitle: {
     fontSize: 16,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.purpleLight,
   },
   questSubtitle: {
@@ -611,7 +611,7 @@ const styles = StyleSheet.create({
   },
   questUpgradeName: {
     fontSize: 11,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.text,
   },
   questUpgradeCopy: {
@@ -623,7 +623,7 @@ const styles = StyleSheet.create({
   questUpgradeCost: {
     marginTop: 7,
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold,
   },
   confirmOverlay: {
@@ -644,7 +644,7 @@ const styles = StyleSheet.create({
   },
   confirmTitle: {
     fontSize: 16,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold,
     textAlign: "center",
   },
@@ -665,7 +665,7 @@ const styles = StyleSheet.create({
   },
   confirmButtonText: {
     fontSize: 11,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.background,
   },
   confirmCancel: {
@@ -675,7 +675,7 @@ const styles = StyleSheet.create({
   },
   confirmCancelText: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
   },
   divider: {

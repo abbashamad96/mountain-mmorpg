@@ -228,14 +228,14 @@ const styles = StyleSheet.create({
   headerIcon: { fontSize: 22 },
   headerTitle: {
     fontSize: 14,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 2,
   },
   section: { gap: 6 },
   sectionLabel: {
     fontSize: 9,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 1.5,
   },
@@ -282,12 +282,12 @@ const styles = StyleSheet.create({
   },
   qualBadgeTxt: {
     fontSize: 8,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     letterSpacing: 0.5,
   },
   reqBadge: {
     fontSize: 9,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.red,
   },
   lockedTxt: {
@@ -302,7 +302,7 @@ const styles = StyleSheet.create({
   },
   statChip: {
     fontSize: 8,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
   },
   emptyText: {
     fontSize: 12,
@@ -321,7 +321,7 @@ const styles = StyleSheet.create({
   },
   closeBtnTxt: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 2,
   },

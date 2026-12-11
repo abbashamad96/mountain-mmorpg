@@ -148,14 +148,14 @@ const styles = StyleSheet.create({
   panelContent: { gap: 10 },
   eyebrow: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     textAlign: "center",
     letterSpacing: 2.2,
   },
   title: {
     fontSize: 17,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold,
     textAlign: "center",
     letterSpacing: 1.2,
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
     gap: 10,
     padding: 11,
     borderRadius: 11,
-    backgroundColor: "rgba(201,168,76,0.11)",
+    backgroundColor: "rgba(224,138,46,0.11)",
     borderWidth: 1,
     borderColor: Colors.game.gold + "55",
   },
@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
   summaryRubyShardSplash: { width: 42, height: 36 },
   summaryLabel: {
     fontSize: 13,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.text,
   },
   chestRow: {
@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
   chestCopy: { flex: 1, minWidth: 0 },
   chestName: {
     fontSize: 13,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
   },
   chestMeta: {
     marginTop: 3,
@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
   chestHint: {
     marginTop: 4,
     fontSize: 8,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 0.6,
   },
@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
   },
   openButtonText: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.background,
     letterSpacing: 1.5,
   },
@@ -244,7 +244,7 @@ const styles = StyleSheet.create({
   },
   keepButtonText: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 1,
   },

@@ -656,7 +656,7 @@ const logStackStyles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderWidth: 1,
-    borderColor: "rgba(201,168,76,0.35)",
+    borderColor: "rgba(224,138,46,0.35)",
   },
   iconWrap: {
     width: 16,
@@ -672,9 +672,9 @@ const logStackStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1.5,
-    borderColor: "#a07820",
+    borderColor: "#94501A",
   },
-  gCoinTxt: { fontSize: 9, fontFamily: "Inter_700Bold", color: "#3d2e00" },
+  gCoinTxt: { fontSize: 9, fontFamily: "Cinzel_700Bold", color: "#3D1D08" },
   xpStar: { fontSize: 13, color: Colors.game.purpleLight },
   emoji: { fontSize: 11 },
   content: { flex: 1, gap: 2 },
@@ -690,14 +690,14 @@ const logStackStyles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     color: Colors.game.textDim,
   },
-  matName: { fontSize: 10, fontFamily: "Inter_700Bold" },
+  matName: { fontSize: 10, fontFamily: "Cinzel_700Bold" },
   rarityLabel: { fontSize: 10, fontFamily: "Inter_500Medium", opacity: 0.85 },
   npcName: {
     fontSize: 10,
     fontFamily: "Inter_600SemiBold",
     color: Colors.game.text,
   },
-  gold: { fontSize: 10, fontFamily: "Inter_700Bold", color: Colors.game.gold },
+  gold: { fontSize: 10, fontFamily: "Cinzel_700Bold", color: Colors.game.gold },
   xp: {
     fontSize: 10,
     fontFamily: "Inter_600SemiBold",
@@ -715,7 +715,7 @@ const logStackStyles = StyleSheet.create({
     paddingHorizontal: 3,
     paddingVertical: 1,
   },
-  tierTxt: { fontSize: 9, fontFamily: "Inter_700Bold" },
+  tierTxt: { fontSize: 9, fontFamily: "Cinzel_700Bold" },
 });
 
 // ─── Active buff countdown pills ──────────────────────────────────────────────
@@ -804,7 +804,7 @@ const pillStyles = StyleSheet.create({
     paddingVertical: 1,
     marginLeft: 1,
   },
-  pillTime: { fontSize: 9, fontFamily: "Inter_700Bold" },
+  pillTime: { fontSize: 9, fontFamily: "Cinzel_700Bold" },
 });
 
 // ─── Bottom tab bar ───────────────────────────────────────────────────────────
@@ -1012,7 +1012,7 @@ const tabBarStyles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: Colors.game.background,
   },
-  badgeText: { fontSize: 8, fontFamily: "Inter_700Bold", color: "#fff" },
+  badgeText: { fontSize: 8, fontFamily: "Cinzel_700Bold", color: "#fff" },
 });
 
 export default function GameScreen() {
@@ -2691,7 +2691,7 @@ export default function GameScreen() {
           style={{
             position: "absolute",
             top: 0, left: 0, right: 0, bottom: 0,
-            backgroundColor: "rgba(7,4,9,0.85)",
+            backgroundColor: "rgba(5,4,3,0.85)",
             justifyContent: "center", alignItems: "center",
             zIndex: 100, padding: 20,
           }}
@@ -2702,7 +2702,7 @@ export default function GameScreen() {
             padding: 16, gap: 8,
           }}>
             <Text style={{
-              fontSize: 18, fontFamily: "Inter_700Bold", color: Colors.game.gold,
+              fontSize: 18, fontFamily: "Cinzel_700Bold", color: Colors.game.gold,
               textAlign: "center", marginBottom: 4,
             }}>
               Choose Region
@@ -2725,7 +2725,7 @@ export default function GameScreen() {
                 >
                   <View style={{ flex: 1 }}>
                     <Text style={{
-                      fontSize: 13, fontFamily: "Inter_700Bold",
+                      fontSize: 13, fontFamily: "Cinzel_700Bold",
                       color: current ? Colors.game.gold : Colors.game.text,
                     }}>
                       {map.name}
@@ -2771,7 +2771,7 @@ export default function GameScreen() {
               })}
             >
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 13, fontFamily: "Inter_700Bold", color: "#A78BFA" }}>
+                <Text style={{ fontSize: 13, fontFamily: "Cinzel_700Bold", color: "#A78BFA" }}>
                   ⚔ Infinite Dungeon
                 </Text>
                 <Text style={{ fontSize: 10, fontFamily: "Inter_400Regular", color: "#7C3AED" + "CC", marginTop: 1 }}>
@@ -3017,7 +3017,7 @@ const styles = StyleSheet.create({
   },
   avatarInitial: {
     fontSize: 22,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold,
   },
   levelBadge: {
@@ -3030,7 +3030,7 @@ const styles = StyleSheet.create({
   },
   levelBadgeText: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold,
   },
   statBubble: {
@@ -3047,12 +3047,12 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: Colors.game.background,
   },
-  statBubbleText: { fontSize: 8, fontFamily: "Inter_700Bold", color: "#fff" },
+  statBubbleText: { fontSize: 8, fontFamily: "Cinzel_700Bold", color: "#fff" },
 
   charMeta: { flex: 1, gap: 2 },
   charName: {
     fontSize: 16,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.text,
     letterSpacing: 0.2,
   },
@@ -3103,18 +3103,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  notifBadgeText: { fontSize: 8, fontFamily: "Inter_700Bold", color: "#fff" },
+  notifBadgeText: { fontSize: 8, fontFamily: "Cinzel_700Bold", color: "#fff" },
   goldRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   goldIcon: { fontSize: 14 },
   goldValue: {
     fontSize: 16,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold,
   },
   rubyRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   rubyIcon: { fontSize: 13 },
-  rubyValue: { fontSize: 14, fontFamily: "Inter_700Bold", color: "#E91E8C" },
-  rubyPlus: { fontSize: 12, fontFamily: "Inter_700Bold", color: "#E91E8C88" },
+  rubyValue: { fontSize: 14, fontFamily: "Cinzel_700Bold", color: "#E91E8C" },
+  rubyPlus: { fontSize: 12, fontFamily: "Cinzel_700Bold", color: "#E91E8C88" },
   energyBarRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -3143,7 +3143,7 @@ const styles = StyleSheet.create({
   },
   activityText: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     letterSpacing: 0.8,
   },
 
@@ -3193,7 +3193,7 @@ const styles = StyleSheet.create({
 
   exploreBtnLabel: {
     fontSize: 16,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: "#fff",
     letterSpacing: 3,
     textTransform: "uppercase",
@@ -3361,12 +3361,12 @@ const floatStyles = StyleSheet.create({
   },
   goldText: {
     fontSize: 13,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.goldLight,
   },
   xpText: {
     fontSize: 13,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.purpleLight,
   },
 });

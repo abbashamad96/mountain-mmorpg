@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
   },
   icon: { fontSize: 13 },
   levelUpText: {
-    fontSize: 14, fontFamily: "Inter_700Bold",
+    fontSize: 14, fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold, letterSpacing: 0.5,
   },
   statPtText: {
@@ -163,12 +163,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1.5,
-    borderColor: "#a07820",
+    borderColor: "#94501A",
   },
   goldCoinText: {
     fontSize: 8,
-    fontFamily: "Inter_700Bold",
-    color: "#3d2e00",
+    fontFamily: "Cinzel_700Bold",
+    color: "#3D1D08",
   },
   goldText: { fontSize: 13, fontFamily: "Inter_600SemiBold", color: Colors.game.gold },
   xpRow: { flexDirection: "row", alignItems: "center", gap: 5 },
@@ -182,10 +182,10 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: "#6b21a8",
   },
-  xpGemText: { fontSize: 7, fontFamily: "Inter_700Bold", color: "#e9d5ff" },
+  xpGemText: { fontSize: 7, fontFamily: "Cinzel_700Bold", color: "#e9d5ff" },
   xpText: { fontSize: 13, fontFamily: "Inter_600SemiBold", color: Colors.game.purpleLight },
   dimText: { fontSize: 13, fontFamily: "Inter_400Regular", color: Colors.game.textDim },
   typeText: { fontSize: 13, fontFamily: "Inter_600SemiBold", color: Colors.game.text },
   particleAnchor: { position: "relative", alignItems: "center", justifyContent: "center" },
-  rarityText: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  rarityText: { fontSize: 13, fontFamily: "Cinzel_700Bold" },
 });

@@ -17,7 +17,7 @@ const TYPE_ORDER: PotionType[] = ["Gold", "XP", "Exploration", "Energy"];
 const RARITY_ORDER = ["Common", "Uncommon", "Rare", "Epic", "Elite", "Legendary"];
 
 const TYPE_COLORS: Record<PotionType, string> = {
-  Gold:        "#C9A84C",
+  Gold:        "#E08A2E",
   XP:          "#A855F7",
   Exploration: "#22C55E",
   Energy:      "#3B82F6",
@@ -223,7 +223,7 @@ const ss = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.game.purple + "88",
   },
-  badgeText: { fontSize: 9, fontFamily: "Inter_700Bold", color: "#fff" },
+  badgeText: { fontSize: 9, fontFamily: "Cinzel_700Bold", color: "#fff" },
 
   // Picker panel
   panel: {
@@ -260,7 +260,7 @@ const ss = StyleSheet.create({
     paddingLeft: 6, borderLeftWidth: 2, marginBottom: 2,
   },
   sectionIcon: { fontSize: 13 },
-  sectionLabel: { fontSize: 11, fontFamily: "Inter_700Bold", letterSpacing: 0.4 },
+  sectionLabel: { fontSize: 11, fontFamily: "Cinzel_700Bold", letterSpacing: 0.4 },
 
   // Stack row
   row: {
@@ -277,8 +277,8 @@ const ss = StyleSheet.create({
     borderRadius: 6, paddingHorizontal: 3, paddingVertical: 1,
     borderWidth: 1, borderColor: Colors.game.gold + "55",
   },
-  countText: { fontSize: 8, fontFamily: "Inter_700Bold", color: Colors.game.text },
+  countText: { fontSize: 8, fontFamily: "Cinzel_700Bold", color: Colors.game.text },
   rowInfo: { flex: 1, gap: 1 },
-  rowRarity: { fontSize: 11, fontFamily: "Inter_700Bold", color: Colors.game.text },
+  rowRarity: { fontSize: 11, fontFamily: "Cinzel_700Bold", color: Colors.game.text },
   rowDetail: { fontSize: 10, fontFamily: "Inter_400Regular", color: Colors.game.textDim },
 });

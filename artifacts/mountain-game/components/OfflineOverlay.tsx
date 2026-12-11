@@ -33,7 +33,7 @@ export function OfflineOverlay() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "rgba(6,4,14,0.93)",
+    backgroundColor: "rgba(6,5,4,0.93)",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
   },
   heading: {
     fontSize: 15,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.text,
     letterSpacing: 0.4,
     textAlign: "center",

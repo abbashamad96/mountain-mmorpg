@@ -495,7 +495,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 16,
     padding: 14,
-    backgroundColor: "rgba(201,168,76,0.1)",
+    backgroundColor: "rgba(224,138,46,0.1)",
     borderRadius: 50,
     alignSelf: "center",
     width: 64, height: 64,
@@ -506,7 +506,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   title: {
-    fontSize: 14, fontFamily: "Inter_700Bold",
+    fontSize: 14, fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold, letterSpacing: 3,
     textAlign: "center", marginBottom: 6,
   },
@@ -524,10 +524,10 @@ const styles = StyleSheet.create({
   },
   tabBtnActive: {
     borderColor: Colors.game.gold,
-    backgroundColor: "rgba(201,168,76,0.12)",
+    backgroundColor: "rgba(224,138,46,0.12)",
   },
   tabTxt: {
-    fontSize: 11, fontFamily: "Inter_700Bold",
+    fontSize: 11, fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted, letterSpacing: 1.5,
   },
   tabTxtActive: { color: Colors.game.gold },
@@ -547,14 +547,14 @@ const styles = StyleSheet.create({
   successTxt: { fontSize: 12, fontFamily: "Inter_500Medium", color: Colors.game.green, flex: 1 },
   sessionExpiredBox: {
     flexDirection: "row", alignItems: "center", gap: 8,
-    backgroundColor: "rgba(201,168,76,0.10)",
+    backgroundColor: "rgba(224,138,46,0.10)",
     borderRadius: 8, padding: 10, marginBottom: 14,
     borderWidth: 1, borderColor: Colors.game.gold + "88",
   },
   sessionExpiredTxt: { fontSize: 12, fontFamily: "Inter_500Medium", color: Colors.game.gold, flex: 1 },
   inputGroup: { marginBottom: 12 },
   inputLabel: {
-    fontSize: 10, fontFamily: "Inter_700Bold",
+    fontSize: 10, fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted, letterSpacing: 2, marginBottom: 6,
   },
   input: {
@@ -597,17 +597,17 @@ const styles = StyleSheet.create({
   },
   submitBtnDisabled: { opacity: 0.5 },
   submitBtnTxt: {
-    fontSize: 13, fontFamily: "Inter_700Bold",
+    fontSize: 13, fontFamily: "Cinzel_700Bold",
     color: Colors.game.background, letterSpacing: 2,
   },
   secondaryBtn: {
     flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
-    backgroundColor: "rgba(201,168,76,0.1)", borderRadius: 12,
+    backgroundColor: "rgba(224,138,46,0.1)", borderRadius: 12,
     paddingVertical: 12, borderWidth: 1, borderColor: Colors.game.gold + "55",
     marginBottom: 10,
   },
   secondaryBtnTxt: {
-    fontSize: 12, fontFamily: "Inter_700Bold",
+    fontSize: 12, fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold, letterSpacing: 1.5,
   },
   hint: {
@@ -622,7 +622,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   closeBtnTxt: {
-    fontSize: 12, fontFamily: "Inter_700Bold",
+    fontSize: 12, fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted, letterSpacing: 2,
   },
   // Logged-in view
@@ -630,16 +630,16 @@ const styles = StyleSheet.create({
   avatarRow: { flexDirection: "row", alignItems: "center", gap: 14 },
   avatar: {
     width: 52, height: 52, borderRadius: 26,
-    backgroundColor: "rgba(201,168,76,0.12)",
+    backgroundColor: "rgba(224,138,46,0.12)",
     alignItems: "center", justifyContent: "center",
     borderWidth: 2, borderColor: Colors.game.gold,
   },
   loggedInLabel: {
-    fontSize: 9, fontFamily: "Inter_700Bold",
+    fontSize: 9, fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted, letterSpacing: 2,
   },
   loggedInName: {
-    fontSize: 20, fontFamily: "Inter_700Bold", color: Colors.game.gold,
+    fontSize: 20, fontFamily: "Cinzel_700Bold", color: Colors.game.gold,
   },
   loggedInDesc: {
     fontSize: 12, fontFamily: "Inter_400Regular",
@@ -649,7 +649,7 @@ const styles = StyleSheet.create({
     gap: 9,
     padding: 12,
     borderRadius: 14,
-    backgroundColor: "rgba(201,168,76,0.06)",
+    backgroundColor: "rgba(224,138,46,0.06)",
     borderWidth: 1,
     borderColor: Colors.game.gold + "38",
   },
@@ -660,7 +660,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   rewardsTitle: {
-    fontSize: 11, fontFamily: "Inter_700Bold",
+    fontSize: 11, fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold, letterSpacing: 1.8,
   },
   rewardsSubtitle: {
@@ -692,16 +692,16 @@ const styles = StyleSheet.create({
   },
   rewardCardAvailable: {
     borderColor: Colors.game.gold + "88",
-    backgroundColor: "rgba(201,168,76,0.09)",
+    backgroundColor: "rgba(224,138,46,0.09)",
   },
   rewardIcon: {
     width: 30, height: 30, borderRadius: 9,
     alignItems: "center", justifyContent: "center",
-    backgroundColor: "rgba(201,168,76,0.10)",
+    backgroundColor: "rgba(224,138,46,0.10)",
   },
   rewardCopy: { flex: 1, minWidth: 0 },
   rewardTitle: {
-    fontSize: 9, fontFamily: "Inter_700Bold",
+    fontSize: 9, fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted, letterSpacing: 1.4,
   },
   rewardTitleAvailable: { color: Colors.game.gold },
@@ -730,7 +730,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.game.border,
   },
   claimBtnText: {
-    fontSize: 9, fontFamily: "Inter_700Bold",
+    fontSize: 9, fontFamily: "Cinzel_700Bold",
     color: Colors.game.background, letterSpacing: 0.7,
   },
   claimBtnTextClaimed: {
@@ -743,7 +743,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12, borderWidth: 1, borderColor: Colors.game.red,
   },
   logoutBtnTxt: {
-    fontSize: 12, fontFamily: "Inter_700Bold", color: Colors.game.red, letterSpacing: 2,
+    fontSize: 12, fontFamily: "Cinzel_700Bold", color: Colors.game.red, letterSpacing: 2,
   },
   confirmBox: {
     marginTop: 14,
@@ -754,11 +754,11 @@ const styles = StyleSheet.create({
     borderColor: Colors.game.red + "66",
     gap: 7,
   },
-  confirmTitle: { fontSize: 12, fontFamily: "Inter_700Bold", color: Colors.game.red, letterSpacing: 1 },
+  confirmTitle: { fontSize: 12, fontFamily: "Cinzel_700Bold", color: Colors.game.red, letterSpacing: 1 },
   confirmText: { fontSize: 12, fontFamily: "Inter_400Regular", color: Colors.game.textDim, lineHeight: 17 },
   confirmRow: { flexDirection: "row", gap: 8, marginTop: 3 },
   confirmCancel: { flex: 1, borderRadius: 8, borderWidth: 1, borderColor: Colors.game.border, paddingVertical: 8, alignItems: "center" },
-  confirmCancelText: { fontSize: 10, fontFamily: "Inter_700Bold", color: Colors.game.textDim },
+  confirmCancelText: { fontSize: 10, fontFamily: "Cinzel_700Bold", color: Colors.game.textDim },
   confirmAction: { flex: 1, borderRadius: 8, backgroundColor: Colors.game.red, paddingVertical: 8, alignItems: "center" },
-  confirmActionText: { fontSize: 10, fontFamily: "Inter_700Bold", color: "#fff" },
+  confirmActionText: { fontSize: 10, fontFamily: "Cinzel_700Bold", color: "#fff" },
 });

@@ -610,13 +610,13 @@ const styles = StyleSheet.create({
   },
   victoryLabel: {
     fontSize: 10,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold,
     letterSpacing: 4,
   },
   npcName: {
     fontSize: 18,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.text,
   },
   lootLabel: {
@@ -647,7 +647,7 @@ const styles = StyleSheet.create({
   },
   dropName: {
     fontSize: 14,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
   },
   dropMeta: {
     fontSize: 11,
@@ -656,7 +656,7 @@ const styles = StyleSheet.create({
   },
   dropCount: {
     fontSize: 18,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
   },
   statRow: {
     flexDirection: "row",
@@ -676,7 +676,7 @@ const styles = StyleSheet.create({
   },
   toolBadgeTxt: {
     fontSize: 9,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     letterSpacing: 1,
   },
   actions: {
@@ -693,7 +693,7 @@ const styles = StyleSheet.create({
   },
   closeBtnText: {
     fontSize: 13,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 2,
   },
@@ -708,7 +708,7 @@ const styles = StyleSheet.create({
   },
   ahCardBtnTxt: {
     fontSize: 11,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.blue,
     letterSpacing: 1,
   },
@@ -726,7 +726,7 @@ const styles = StyleSheet.create({
   },
   claimedTxt: {
     fontSize: 9,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.green,
     letterSpacing: 0.5,
   },
@@ -751,7 +751,7 @@ const styles = StyleSheet.create({
   },
   toolName: {
     fontSize: 16,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     textAlign: "center",
   },
   toolTagRow: {
@@ -766,7 +766,7 @@ const styles = StyleSheet.create({
   },
   toolTagTxt: {
     fontSize: 9,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     letterSpacing: 1,
   },
   toolStats: {
@@ -797,7 +797,7 @@ const styles = StyleSheet.create({
   },
   toolActionTxt: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     letterSpacing: 1.5,
   },
   toolBtnDim: {
@@ -806,11 +806,11 @@ const styles = StyleSheet.create({
   },
   toolAhBtn: {
     borderColor: Colors.game.gold,
-    backgroundColor: "rgba(201,168,76,0.10)",
+    backgroundColor: "rgba(224,138,46,0.10)",
   },
   toolAhTxt: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold,
     letterSpacing: 1.5,
   },
@@ -825,7 +825,7 @@ const styles = StyleSheet.create({
   },
   toolCloseTxt: {
     fontSize: 12,
-    fontFamily: "Inter_700Bold",
+    fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted,
     letterSpacing: 2,
   },
