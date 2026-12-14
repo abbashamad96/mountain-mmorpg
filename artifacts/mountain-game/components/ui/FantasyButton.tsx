@@ -10,8 +10,19 @@ import Animated, {
 } from "react-native-reanimated";
 import { Ionicons } from "@/components/ui/Icons";
 import Colors from "@/constants/colors";
+import { useGame } from "@/context/GameContext";
+import { getMapTheme } from "@/lib/mapTheme";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+function useMapAccent(): string {
+  try {
+    const { gameState } = useGame();
+    return getMapTheme(gameState.currentMap, !!gameState.character?.inDungeon).accent;
+  } catch {
+    return Colors.game.gold;
+  }
+}
 
 type Variant = "gold" | "ruby" | "sapphire" | "emerald" | "amethyst" | "ember" | "dark";
 type Size = "sm" | "md" | "lg";
@@ -85,6 +96,7 @@ export function FantasyButton({
 }: Props) {
   const scale = useSharedValue(1);
   const press = useSharedValue(0);
+  const accent = useMapAccent();
 
   const animStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -127,17 +139,29 @@ export function FantasyButton({
         { borderRadius: sz.radius },
         fullWidth && { alignSelf: "stretch" },
         glow && styles.glowShadow,
+        glow && { shadowColor: accent },
         disabled && styles.disabled,
         style,
       ]}
     >
-      <View style={[styles.frame, { borderRadius: sz.radius, borderColor: VARIANT_BORDER[variant] }]}>
+      <View style={[styles.rim, { borderRadius: sz.radius + 2 }]}>
+      <View style={[styles.frame, { borderRadius: sz.radius, borderColor: variant === "dark" ? accent : VARIANT_BORDER[variant] }]}>
         <LinearGradient
           colors={grad}
           start={{ x: 0, y: 0 }}
           end={{ x: 0, y: 1 }}
           style={[styles.grad, { paddingVertical: sz.pv, paddingHorizontal: sz.ph, borderRadius: sz.radius - 1.5 }]}
         >
+          {/* Forged bevel: bright top edge, dark bottom edge */}
+          <View style={styles.bevelTop} pointerEvents="none" />
+          <View style={styles.bevelBottom} pointerEvents="none" />
+          {/* Rivets */}
+          {size !== "sm" && !children && (
+            <>
+              <View style={[styles.rivet, { left: 6 }]} pointerEvents="none" />
+              <View style={[styles.rivet, { right: 6 }]} pointerEvents="none" />
+            </>
+          )}
           {/* Top gloss highlight */}
           <Animated.View style={[styles.gloss, glossStyle]} pointerEvents="none">
             <LinearGradient
@@ -170,11 +194,45 @@ export function FantasyButton({
           )}
         </LinearGradient>
       </View>
+      </View>
     </AnimatedPressable>
   );
 }
 
 const styles = StyleSheet.create({
+  rim: {
+    borderWidth: 1,
+    borderColor: "#050403",
+    padding: 1,
+    backgroundColor: "#0A0807",
+  },
+  bevelTop: {
+    position: "absolute",
+    top: 0,
+    left: 4,
+    right: 4,
+    height: 1,
+    backgroundColor: "rgba(255,255,255,0.35)",
+  },
+  bevelBottom: {
+    position: "absolute",
+    bottom: 0,
+    left: 4,
+    right: 4,
+    height: 2,
+    backgroundColor: "rgba(0,0,0,0.35)",
+  },
+  rivet: {
+    position: "absolute",
+    top: "50%",
+    marginTop: -2,
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    borderWidth: 0.5,
+    borderColor: "rgba(255,255,255,0.3)",
+  },
   frame: {
     borderWidth: 1.5,
     overflow: "hidden",

@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Colors from "@/constants/colors";
+import { MapBackdrop } from "@/components/MapBackdrop";
 import { FantasyButton, GemBar } from "@/components/ui";
 import { useGame, getEffectiveStats, CharacterStats, Character, GameState } from "@/context/GameContext";
 import { useMultiplayer } from "@/context/MultiplayerContext";
@@ -294,6 +295,7 @@ export function ProfileModal({ visible, onClose, onRequireLogin }: ProfileModalP
           end={{ x: 0, y: 1 }}
           style={styles.sheet}
         >
+          <MapBackdrop variant="sheet" />
           <View style={styles.handle} />
 
           <ScrollView
@@ -331,6 +333,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   sheet: {
+    overflow: "hidden",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 20,

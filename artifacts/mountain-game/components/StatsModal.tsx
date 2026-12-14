@@ -12,6 +12,7 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@/components/ui/Icons";
 import Colors from "@/constants/colors";
+import { MapBackdrop } from "@/components/MapBackdrop";
 import { FantasyButton, OrnatePanel, RivetFrame, GemBar } from "@/components/ui";
 import { MaterialEntry, RARITY_COLORS, RARITIES, useGame, MaterialType, ItemChest } from "@/context/GameContext";
 import { SALVAGE_XP_REWARDS } from "@/lib/salvaging";
@@ -904,6 +905,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
           end={{ x: 0, y: 1 }}
           style={styles.sheet}
         >
+          <MapBackdrop variant="sheet" />
           <View style={styles.handle} />
 
           {/* ── Tabs ────────────────────────────────────────────────────── */}
@@ -1487,6 +1489,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   sheet: {
+    overflow: "hidden",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 20,

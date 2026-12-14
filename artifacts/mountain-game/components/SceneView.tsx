@@ -11,10 +11,11 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@/components/ui/Icons";
 import Colors from "@/constants/colors";
+import { getMapTheme } from "@/lib/mapTheme";
 import { MapId, SceneType } from "@/context/GameContext";
 
 // ── Per-map background image pools (10 images per map) ─────────────────────────
-const MAP_BG_IMAGES: Record<MapId, ImageSourcePropType[]> = {
+export const MAP_BG_IMAGES: Record<MapId, ImageSourcePropType[]> = {
   m1: [
     require("@/assets/images/maps/m1_bg1.png"),
     require("@/assets/images/maps/m1_bg2.png"),
@@ -219,12 +220,13 @@ export function SceneView({ scene, artIndex, mapId, isDungeon = false, dungeonLe
 
   const dungeonSubtitle = DUNGEON_SUBTITLES[dungeonLevel % DUNGEON_SUBTITLES.length];
 
+  const theme = getMapTheme(mapId, isDungeon);
   const frameColors: [string, string] = isDungeon
     ? ["#5a0080", "#1a0030"]
-    : [Colors.game.gold, Colors.game.goldDeep];
+    : [theme.accent, theme.deep];
 
   return (
-    <View style={[styles.wrapper, isDungeon && styles.wrapperDungeon]}>
+    <View style={[styles.wrapper, isDungeon ? styles.wrapperDungeon : { shadowColor: theme.accent }]}>
       <LinearGradient
         colors={frameColors}
         start={{ x: 0, y: 0 }}
@@ -267,8 +269,8 @@ export function SceneView({ scene, artIndex, mapId, isDungeon = false, dungeonLe
                 </>
               ) : (
                 <>
-                  <View style={styles.labelBadge}>
-                    <Ionicons name="location" size={11} color={Colors.game.goldLight} />
+                  <View style={[styles.labelBadge, { borderColor: theme.accent }]}>
+                    <Ionicons name="location" size={11} color={theme.accentLight} />
                     <Text style={styles.labelText}>{location.label}</Text>
                   </View>
                   <Text style={styles.subtitleText}>{location.subtitle}</Text>

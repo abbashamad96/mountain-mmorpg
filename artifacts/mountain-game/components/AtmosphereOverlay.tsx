@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import { Animated, Easing, Platform, StyleSheet, View, useWindowDimensions } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import { useGame } from "@/context/GameContext";
+import { EmberStyle, getMapTheme } from "@/lib/mapTheme";
 
 const EMBER_COUNT = 14;
-const EMBER_COLORS = ["#FFB45A", "#FF8A3A", "#FF6A2A", "#FFD9A0"];
 
 interface EmberCfg {
   x: number;
@@ -13,6 +14,7 @@ interface EmberCfg {
   delay: number;
   sway: number;
   peak: number;
+  style: EmberStyle;
 }
 
 function Ember({ cfg, height }: { cfg: EmberCfg; height: number }) {
@@ -34,7 +36,7 @@ function Ember({ cfg, height }: { cfg: EmberCfg; height: number }) {
 
   const translateY = progress.interpolate({
     inputRange: [0, 1],
-    outputRange: [height + 20, -40],
+    outputRange: cfg.style === "fall" ? [-40, height + 20] : [height + 20, cfg.style === "drift" ? height * 0.25 : -40],
   });
   const translateX = progress.interpolate({
     inputRange: [0, 0.5, 1],
@@ -73,20 +75,26 @@ function Ember({ cfg, height }: { cfg: EmberCfg; height: number }) {
  */
 export function AtmosphereOverlay() {
   const { width, height } = useWindowDimensions();
+  const { gameState } = useGame();
+  const theme = getMapTheme(gameState.currentMap, !!gameState.character?.inDungeon);
 
   const embers = useMemo<EmberCfg[]>(
     () =>
-      Array.from({ length: EMBER_COUNT }, (_, i) => ({
-        x: Math.random() * Math.max(width, 1),
-        size: 2 + Math.random() * 3,
-        color: EMBER_COLORS[i % EMBER_COLORS.length],
-        duration: 8000 + Math.random() * 8000,
-        delay: Math.random() * 9000,
-        sway: 14 + Math.random() * 26,
-        peak: 0.45 + Math.random() * 0.4,
-      })),
+      Array.from({ length: EMBER_COUNT }, (_, i) => {
+        const drift = theme.emberStyle === "drift";
+        return {
+          x: Math.random() * Math.max(width, 1),
+          size: 2 + Math.random() * 3,
+          color: theme.embers[i % theme.embers.length],
+          duration: (drift ? 12000 : 8000) + Math.random() * 8000,
+          delay: Math.random() * 9000,
+          sway: (drift ? 30 : 14) + Math.random() * 26,
+          peak: 0.45 + Math.random() * 0.4,
+          style: theme.emberStyle,
+        };
+      }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [Math.round(width / 100)],
+    [Math.round(width / 100), theme],
   );
 
   return (
@@ -97,12 +105,12 @@ export function AtmosphereOverlay() {
         pointerEvents="none"
       />
       <LinearGradient
-        colors={["rgba(150,45,8,0)", "rgba(150,45,8,0.20)"]}
+        colors={[`rgba(${theme.glowRgb},0)`, `rgba(${theme.glowRgb},0.20)`]}
         style={styles.bottom}
         pointerEvents="none"
       />
       {embers.map((cfg, i) => (
-        <Ember key={i} cfg={cfg} height={height} />
+        <Ember key={`${i}-${cfg.color}`} cfg={cfg} height={height} />
       ))}
     </View>
   );

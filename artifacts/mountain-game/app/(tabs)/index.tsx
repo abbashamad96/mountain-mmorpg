@@ -31,6 +31,8 @@ import { ChestOpenModal } from "@/components/ChestOpenModal";
 import { GatheringModal } from "@/components/GatheringModal";
 import { NotificationsModal } from "@/components/NotificationsModal";
 import { SceneView } from "@/components/SceneView";
+import { MapBackdrop } from "@/components/MapBackdrop";
+import { backdropState } from "@/lib/mapTheme";
 import { StatsModal, BatchResultModal } from "@/components/StatsModal";
 import { ProfileModal } from "@/components/ProfileModal";
 import { ToolShopModal } from "@/components/ToolShopModal";
@@ -912,7 +914,7 @@ function BottomTabBar({
 }: BottomTabBarProps) {
   return (
     <LinearGradient
-      colors={[Colors.game.surfaceHi, Colors.game.background]}
+      colors={["rgba(31,24,19,0.88)", "rgba(10,8,7,0.97)"]}
       start={{ x: 0, y: 0 }}
       end={{ x: 0, y: 1 }}
       style={[tabBarStyles.bar, { paddingBottom: Math.max(0, bottomPad - 2) }]}
@@ -989,8 +991,11 @@ const tabBarStyles = StyleSheet.create({
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "transparent",
+    borderWidth: 1.5,
+    borderColor: "#3D2F22",
+    borderBottomWidth: 3,
+    borderBottomColor: "#050403",
+    backgroundColor: "rgba(10,8,7,0.78)",
     position: "relative",
   },
   label: {
@@ -1115,6 +1120,7 @@ export default function GameScreen() {
   const gatherXpBonusRef = useRef(0);
 
   const [artIndex, setArtIndex] = useState(0);
+  backdropState.artIndex = artIndex;
   const artTriggerRef = useRef(0);
   const artThresholdRef = useRef(Math.floor(10 + Math.random() * 11));
 
@@ -2147,12 +2153,13 @@ export default function GameScreen() {
         }, INACTIVITY_MS);
       }}
     >
+      <MapBackdrop variant="screen" artIndex={artIndex} />
       {/* ── Character header card ─────────────────────────────────────────── */}
       <LinearGradient
         colors={
           char.inDungeon
             ? (["rgba(45,0,65,0.98)", "rgba(15,0,35,0.99)"] as [string, string])
-            : ([Colors.game.surfaceHi, Colors.game.backgroundDeep ?? Colors.game.background] as [string, string])
+            : (["rgba(31,24,19,0.82)", "rgba(10,8,7,0.55)"] as [string, string])
         }
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
@@ -3082,9 +3089,11 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.game.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.game.gold + "66",
+    backgroundColor: "rgba(10,8,7,0.78)",
+    borderWidth: 1.5,
+    borderColor: Colors.game.gold + "88",
+    borderBottomWidth: 3,
+    borderBottomColor: "#050403",
     zIndex: 5,
     shadowColor: Colors.game.gold,
     shadowOpacity: 0.35,
