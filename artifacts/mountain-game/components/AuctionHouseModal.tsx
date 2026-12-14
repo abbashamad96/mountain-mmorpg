@@ -2303,11 +2303,13 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
 
           {/* Header */}
           <View style={styles.header}>
-            <BannerLabel title="MARKET" icon="storefront" size="md" align="left" />
+            <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+              <BannerLabel title="MARKET" icon="storefront" size="md" align="left" />
+            </View>
             <View style={styles.headerRight}>
               <View style={styles.goldPill}>
                 <View style={styles.goldCoin}><Text style={styles.goldCoinTxt}>G</Text></View>
-                <Text style={styles.goldAmt}>{char.gold.toLocaleString()}</Text>
+                <Text style={styles.goldAmt} numberOfLines={1}>{char.gold.toLocaleString()}</Text>
               </View>
               <Pressable style={styles.refreshBtn} onPress={handleRefresh} hitSlop={8}>
                 <Feather name="refresh-cw" size={16} color={Colors.game.textDim} />
@@ -2533,9 +2535,9 @@ const styles = StyleSheet.create({
     fontSize: 14, fontFamily: "Cinzel_700Bold",
     color: Colors.game.gold, letterSpacing: 3,
   },
-  headerRight: { flexDirection: "row", alignItems: "center", gap: 10 },
-  goldPill: { flexDirection: "row", alignItems: "center", gap: 6, maxWidth: 110 },
-  goldAmt: { fontSize: 15, fontFamily: "Cinzel_700Bold", color: Colors.game.gold, flexShrink: 1 },
+  headerRight: { flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 0 },
+  goldPill: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 0 },
+  goldAmt: { fontSize: 15, fontFamily: "Cinzel_700Bold", color: Colors.game.gold },
   goldCoin: {
     width: 18, height: 18, borderRadius: 9,
     backgroundColor: Colors.game.gold,
