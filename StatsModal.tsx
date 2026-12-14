@@ -530,7 +530,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
   const [selectedPotion, setSelectedPotion] = useState<Potion | null>(null);
   const [activeTab, setActiveTab] = useState<"inventory" | "equipment" | "tools">("inventory");
   const [inventoryCategory, setInventoryCategory] = useState<InventoryCategory>("equipment");
-  const [inventoryReady, setInventoryReady] = useState(false);
+  const [inventoryReady, setInventoryReady] = useState(true);
   const [materialCounts, setMaterialCounts] = useState<Record<MaterialType, number>>(EMPTY_MATERIAL_COUNTS);
 
   // Sync tab when modal opens with a new defaultTab
@@ -539,24 +539,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
   }, [visible, defaultTab]);
   useEffect(() => {
     setMaterialCounts(EMPTY_MATERIAL_COUNTS);
-    if (!visible) {
-      setInventoryReady(false);
-      return;
-    }
-    setInventoryReady(false);
-    let active = true;
-    const markReady = () => {
-      if (active) setInventoryReady(true);
-    };
-    // runAfterInteractions never fires while any animation holds an interaction
-    // handle (e.g. Animated.loop), so always fall back to a short timer.
-    const interaction = InteractionManager.runAfterInteractions(markReady);
-    const fallback = setTimeout(markReady, 250);
-    return () => {
-      active = false;
-      interaction.cancel();
-      clearTimeout(fallback);
-    };
+    setInventoryReady(true);
   }, [visible]);
   // Keep the first modal frame cheap. Users can expand the sections they need;
   // rendering every section on open forces every splash image to decode at once.
@@ -1150,7 +1133,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
               {!inventoryReady ? (
                 <View style={styles.inventoryLoading}>
                   <ActivityIndicator size="small" color={Colors.game.gold} />
-                  <Text style={styles.inventoryLoadingText}>OPENING INVENTORY…</Text>
+                  <Text style={styles.inventoryLoadingText}>OPENING INVENTORY v2…</Text>
                   <Text style={styles.inventoryLoadingSub}>Preparing your mountain supplies</Text>
                 </View>
               ) : totalItems === 0 ? (
