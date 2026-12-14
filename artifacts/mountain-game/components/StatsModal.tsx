@@ -530,7 +530,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
   const [selectedPotion, setSelectedPotion] = useState<Potion | null>(null);
   const [activeTab, setActiveTab] = useState<"inventory" | "equipment" | "tools">("inventory");
   const [inventoryCategory, setInventoryCategory] = useState<InventoryCategory>("equipment");
-  const [inventoryReady, setInventoryReady] = useState(false);
+  const [inventoryReady, setInventoryReady] = useState(true);
   const [materialCounts, setMaterialCounts] = useState<Record<MaterialType, number>>(EMPTY_MATERIAL_COUNTS);
 
   // Sync tab when modal opens with a new defaultTab
@@ -538,25 +538,9 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     if (visible && defaultTab) setActiveTab(defaultTab);
   }, [visible, defaultTab]);
   useEffect(() => {
-    if (!visible || defaultTab !== "inventory") {
-      setInventoryReady(false);
-      setMaterialCounts(EMPTY_MATERIAL_COUNTS);
-      return;
-    }
-    setInventoryReady(false);
     setMaterialCounts(EMPTY_MATERIAL_COUNTS);
-    let active = true;
-    const interaction = InteractionManager.runAfterInteractions(() => {
-      if (!active) return;
-      // Do not walk the complete persisted material bag while opening the
-      // modal. Large legacy bags can contain many thousands of entries.
-      setInventoryReady(true);
-    });
-    return () => {
-      active = false;
-      interaction.cancel();
-    };
-  }, [visible, defaultTab]);
+    setInventoryReady(true);
+  }, [visible]);
   // Keep the first modal frame cheap. Users can expand the sections they need;
   // rendering every section on open forces every splash image to decode at once.
   const [expandedSlots, setExpandedSlots] = useState<Set<string>>(new Set());
@@ -1149,7 +1133,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
               {!inventoryReady ? (
                 <View style={styles.inventoryLoading}>
                   <ActivityIndicator size="small" color={Colors.game.gold} />
-                  <Text style={styles.inventoryLoadingText}>OPENING INVENTORY…</Text>
+                  <Text style={styles.inventoryLoadingText}>OPENING INVENTORY v2…</Text>
                   <Text style={styles.inventoryLoadingSub}>Preparing your mountain supplies</Text>
                 </View>
               ) : totalItems === 0 ? (
