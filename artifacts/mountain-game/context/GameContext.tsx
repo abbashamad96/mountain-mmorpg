@@ -1336,6 +1336,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     // ref that may not have been synchronized by its effect yet.
     const char = gameState.character;
     if (char.craftingJobs.length >= 1) return { ok: false, reason: "A crafting job is already in progress" };
+    if ((char.pendingCraftBatches ?? []).length >= 1) return { ok: false, reason: "Collect your finished crafts before starting a new one" };
     const needed = CRAFTING_MATERIALS_NEEDED[rarity as RarityName];
     if (needed === undefined) return { ok: false, reason: `Unknown rarity: ${rarity}` };
     const totalAllocated = Object.values(allocation).reduce((a, b) => a + b, 0);
