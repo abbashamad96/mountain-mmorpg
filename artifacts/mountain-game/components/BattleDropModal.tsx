@@ -131,6 +131,11 @@ export function BattleDropModal({
   if (!visible || drops.length === 0) return null;
 
   const playerLevel = gameState.character.level;
+  // Auto-open chests can only be opened (no close); collectable chests get a
+  // COLLECT button that moves them to the bag.
+  const hasAutoOpenChest =
+    !isDungeon && !!onOpenChest && drops.some((d) => d.type === "chest" && !d.collectable);
+  const hasCollectableChest = drops.some((d) => d.type === "chest" && !!d.collectable);
 
   return (
     <Modal transparent visible animationType="none">
@@ -255,9 +260,15 @@ export function BattleDropModal({
 
           {/* Footer */}
           <View style={styles.actions}>
-            <Pressable style={styles.closeBtn} onPress={() => onCollectAll(handledRef.current)}>
-              <Text style={styles.closeBtnText}>CLOSE</Text>
-            </Pressable>
+            {hasAutoOpenChest ? null : hasCollectableChest ? (
+              <Pressable style={styles.closeBtn} onPress={() => onCollectAll(handledRef.current)}>
+                <Text style={styles.closeBtnText}>COLLECT</Text>
+              </Pressable>
+            ) : (
+              <Pressable style={styles.closeBtn} onPress={() => onCollectAll(handledRef.current)}>
+                <Text style={styles.closeBtnText}>CLOSE</Text>
+              </Pressable>
+            )}
           </View>
           </View>
           </OrnatePanel>

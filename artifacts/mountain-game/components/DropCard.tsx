@@ -46,6 +46,29 @@ interface DropCardProps {
   onQuickSellMaterial?: (qty: number, order: BuyOrder) => void;
 }
 
+function formatPotionDuration(sec: number): string {
+  if (sec < 60) return `${sec}s`;
+  const m = Math.floor(sec / 60);
+  const r = sec % 60;
+  return r === 0 ? `${m}m` : `${m}m ${r}s`;
+}
+
+function potionTypeLabel(p: { type: string }): string {
+  return p.type === "Gold" ? "Gold Boost"
+    : p.type === "XP" ? "XP Boost"
+    : p.type === "Energy" ? "Energy Refill"
+    : p.type === "Heal" ? "Healing Tonic"
+    : "Cooldown Reduction";
+}
+
+function potionEffectDesc(p: { type: string; effectPercent: number }): string {
+  return p.type === "Gold" ? `Increases gold gained by ${p.effectPercent}%`
+    : p.type === "XP" ? `Increases XP gained by ${p.effectPercent}%`
+    : p.type === "Energy" ? `Refills ${p.effectPercent} crafting energy points`
+    : p.type === "Heal" ? `Restores ${p.effectPercent}% of max HP in battle`
+    : `Reduces exploration cooldown by ${p.effectPercent}%`;
+}
+
 export function DropCard({ drop, onListOnAh, onPress, onOpenChest, claimed, hideHint, onQuickSellMaterial }: DropCardProps) {
   if (drop.type === "material") {
     const rc = RARITY_COLORS[drop.material.rarity];
@@ -162,6 +185,13 @@ export function DropCard({ drop, onListOnAh, onPress, onOpenChest, claimed, hide
             </Text>
           </View>
         </View>
+        <View style={styles.potionDetail}>
+          <Text style={styles.potionDetailTitle}>{potionTypeLabel(drop.potion)}</Text>
+          <Text style={styles.potionDetailTxt}>{potionEffectDesc(drop.potion)}</Text>
+          {drop.potion.durationSeconds > 0 && (
+            <Text style={styles.potionDetailTxt}>Duration: {formatPotionDuration(drop.potion.durationSeconds)}</Text>
+          )}
+        </View>
         {!claimed && !hideHint && (
           <View style={styles.tapHint}>
             <Text style={styles.tapHintTxt}>TAP TO MANAGE →</Text>
@@ -256,6 +286,24 @@ const styles = StyleSheet.create({
   dropName: {
     fontSize: 14,
     fontFamily: "Cinzel_700Bold",
+  },
+  potionDetail: {
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: Colors.game.border,
+    gap: 2,
+  },
+  potionDetailTitle: {
+    fontSize: 11,
+    fontFamily: "Cinzel_700Bold",
+    color: Colors.game.gold,
+    letterSpacing: 1,
+  },
+  potionDetailTxt: {
+    fontSize: 12,
+    fontFamily: "Inter_500Medium",
+    color: Colors.game.text,
   },
   dropMeta: {
     fontSize: 11,

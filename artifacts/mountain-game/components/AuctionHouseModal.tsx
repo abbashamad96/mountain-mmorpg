@@ -2274,7 +2274,7 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
         )}
         <View style={styles.wizardBtnRow}>
           <FantasyButton label="BACK" variant="dark" size="md" icon="arrow-back" onPress={() => setStep("tabs")} />
-          {boRarity && (isMaterial || isChest || isPotion || boCategory === "Energy" || (isEquip && boSlot)) && (
+          {boRarity && (isMaterial || isChest || isPotion || isTool || boCategory === "Energy" || (isEquip && boSlot)) && (
             <FantasyButton label="POST ORDER" variant="gold" size="md" icon="megaphone" onPress={handleConfirmBoCreate} />
           )}
         </View>

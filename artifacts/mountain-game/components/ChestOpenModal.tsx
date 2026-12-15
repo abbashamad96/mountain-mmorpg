@@ -233,7 +233,7 @@ export function ChestOpenModal({ chest, onClaim, onClose, onSellRevealedOnAh, pl
                 <>
                   {(onEquipItem || (onSellRevealedOnAh && revealedDrop.tradable) || onSalvageItem || onSellItemToNpc) && (
                     <View style={styles.actionBlock}>
-                      {(onEquipItem || (onSellRevealedOnAh && revealedDrop.tradable)) && (
+                      {!salvagePreview && (onEquipItem || (onSellRevealedOnAh && revealedDrop.tradable)) && (
                         <View style={styles.actionRow}>
                           {onEquipItem && (
                             (() => {
@@ -256,7 +256,7 @@ export function ChestOpenModal({ chest, onClaim, onClose, onSellRevealedOnAh, pl
                           )}
                         </View>
                       )}
-                      {(onSalvageItem || onSellItemToNpc) && (
+                      {!salvagePreview && (onSalvageItem || onSellItemToNpc) && (
                         <View style={styles.actionRow}>
                           {onSalvageItem && !salvagePreview && (
                             <FantasyButton label="SALVAGE" icon="hammer" variant="dark" style={styles.actionHalf} onPress={() => {
@@ -295,9 +295,13 @@ export function ChestOpenModal({ chest, onClaim, onClose, onSellRevealedOnAh, pl
                 </>
               )}
 
-              <FantasyButton label="ADD TO BAG" icon="bag-add" variant="gold" fullWidth onPress={() => {
-                onClaim(revealedDrop);
-              }} />
+              {salvagePreview ? (
+                onClose ? <FantasyButton label="CLOSE" icon="close" variant="dark" fullWidth onPress={onClose} /> : null
+              ) : (
+                <FantasyButton label="ADD TO BAG" icon="bag-add" variant="gold" fullWidth onPress={() => {
+                  onClaim(revealedDrop);
+                }} />
+              )}
             </Animated.View>
           )}
 

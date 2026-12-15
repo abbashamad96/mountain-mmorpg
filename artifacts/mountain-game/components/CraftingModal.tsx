@@ -180,6 +180,8 @@ export function CraftingModal({ visible, onClose }: Props) {
   const pendingBatches = char.pendingCraftBatches ?? [];
 
   const hasActiveJob = activeJobs.length >= 1;
+  const hasPendingBatch = pendingBatches.length >= 1;
+  const craftBlocked = hasActiveJob || hasPendingBatch;
   const hasMatsForQuantity = MATERIAL_TYPES.every(t => {
     const qty = allocation[t] ?? 0;
     if (qty === 0) return true;
@@ -187,7 +189,7 @@ export function CraftingModal({ visible, onClose }: Props) {
   });
   const canCraft =
     isRarityUnlocked &&
-    !hasActiveJob &&
+    !craftBlocked &&
     totalAllocated === needed &&
     char.craftingEnergy >= energyCost &&
     hasMatsForQuantity;
@@ -392,7 +394,7 @@ export function CraftingModal({ visible, onClose }: Props) {
             </View>
 
             {/* ── Quantity selector ── */}
-            {isRarityUnlocked && !hasActiveJob && (
+            {isRarityUnlocked && !craftBlocked && (
               <>
                 <Text style={[s.sectionLabel, { marginTop: 10 }]}>Quantity</Text>
                 <View style={s.qtyRow}>
@@ -421,15 +423,17 @@ export function CraftingModal({ visible, onClose }: Props) {
             )}
 
             {/* ── 1-craft-at-a-time notice ── */}
-            {hasActiveJob && (
+            {craftBlocked && (
               <View style={s.busyNotice}>
                 <Feather name="clock" size={14} color={Colors.game.textMuted} />
-                <Text style={s.busyText}>Crafting slot busy — collect current craft first</Text>
+                <Text style={s.busyText}>
+                  {hasPendingBatch ? "Collect your finished crafts before starting a new one" : "Crafting slot busy — collect current craft first"}
+                </Text>
               </View>
             )}
 
             {/* ── Material allocation ── */}
-            {isRarityUnlocked && !hasActiveJob && (
+            {isRarityUnlocked && !craftBlocked && (
               <>
                 <View style={s.allocHeader}>
                   <Text style={s.sectionLabel}>Materials</Text>
@@ -499,7 +503,7 @@ export function CraftingModal({ visible, onClose }: Props) {
             )}
 
             {/* ── Cost summary + Craft button ── */}
-            {isRarityUnlocked && !hasActiveJob && totalAllocated > 0 && (
+            {isRarityUnlocked && !craftBlocked && totalAllocated > 0 && (
               <OrnatePanel accent={rc} padding={12} style={s.costPanelWrap} contentStyle={s.costPanel}>
                 <View style={s.costRow}>
                   <Text style={s.costLabel}>Energy</Text>
@@ -528,7 +532,7 @@ export function CraftingModal({ visible, onClose }: Props) {
                 <Feather name="lock" size={16} color={Colors.game.textMuted} />
                 <Text style={s.lockedText}>Reach crafting level {unlockLevel} to unlock {selectedRarity} crafting</Text>
               </View>
-            ) : !hasActiveJob && (
+            ) : !craftBlocked && (
               <FantasyButton
                 fullWidth
                 size="lg"
