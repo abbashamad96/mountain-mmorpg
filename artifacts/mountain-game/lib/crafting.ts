@@ -153,7 +153,9 @@ export function rollCraftResultKind(rarity: ItemRarity): CraftResultKind {
 
 export function getXpToNextCraftingLevel(level: number): number {
   if (level >= CRAFTING_MAX_LEVEL) return 0;
-  return Math.floor((CRAFTING_LEVEL_XP[level - 1] ?? 0) / 4);
+  const base = Math.floor((CRAFTING_LEVEL_XP[level - 1] ?? 0) / 4);
+  // Levels below 20 need half the old XP; level 20 and above need 65%.
+  return Math.floor(base * (level < 20 ? 0.5 : 0.65));
 }
 
 export function applyXpToCraftingSkill(skill: CraftingSkill, xpGained: number): CraftingSkill {
