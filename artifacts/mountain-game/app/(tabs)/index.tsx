@@ -1990,11 +1990,11 @@ export default function GameScreen() {
             addPotionToBag(drop.potion);
           } else if (drop.type === "chest") {
             if (drop.collectable) {
-              setPendingDropChest(drop.chest);
+              addChestToBag(drop.chest);
             } else {
               setAutoOpenChest(drop.chest);
+              pendingDropCooldownRef.current = 400;
             }
-            pendingDropCooldownRef.current = 400;
           } else if (drop.type === "tool") {
             if (char.inDungeon) addDungeonTool(drop.tool);
             else addToolToBag(drop.tool);
@@ -2003,11 +2003,11 @@ export default function GameScreen() {
       });
       setShowBattleDrops(false);
       setBattleDrops([]);
-      if (!battleDrops.some((d) => d.type === "chest") || char.inDungeon) {
+      if (!battleDrops.some((d) => d.type === "chest" && !d.collectable) || char.inDungeon) {
         cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
       }
     },
-    [char.inDungeon, battleDrops, addMaterials, addItemToBag, addPotionToBag, addToolToBag, addDungeonMaterial, addDungeonChest, addDungeonTool],
+    [char.inDungeon, battleDrops, addMaterials, addItemToBag, addPotionToBag, addToolToBag, addChestToBag, addDungeonMaterial, addDungeonChest, addDungeonTool],
   );
 
   const handleCloseBattleDrops = useCallback(() => {
