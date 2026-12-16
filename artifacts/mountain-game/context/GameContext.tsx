@@ -23,12 +23,14 @@ import {
   SalvagingSkill, SalvageResult, rollSalvageYield,
   SALVAGE_XP_REWARDS, SALVAGE_NPC_PRICES, applySalvagingXp,
 } from "@/lib/salvaging";
+import { applyUpgradeStone, stoneSlot, StoneType } from "@/lib/upgrade";
 
 export type { GameItem, ItemSlot, ItemStatBlock, ItemChest, Potion, ChestDrop };
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
-export type MaterialType = "Ore" | "Wood" | "Herb" | "Leather" | "RubyShard";
+export type GatherType = "Ore" | "Wood" | "Herb" | "Leather" | "RubyShard";
+export type MaterialType = GatherType | StoneType;
 export type RarityName =
   | "Common" | "Uncommon" | "Rare" | "Epic"
   | "Elite" | "Legendary" | "Superior" | "Cosmic";
@@ -448,7 +450,7 @@ export function applyXpGold(
 const GOLD_XP_SCENES: SceneType[] = ["default", "treasure", "ruins", "night"];
 const GATHER_SCENES: SceneType[] = ["forest", "snow", "default"];
 const BATTLE_SCENES: SceneType[] = ["combat", "dungeon", "volcanic"];
-const MATERIAL_TYPES: MaterialType[] = ["Ore", "Wood", "Herb", "Leather", "RubyShard"];
+const MATERIAL_TYPES: GatherType[] = ["Ore", "Wood", "Herb", "Leather", "RubyShard"];
 
 // ─── Maps System ─────────────────────────────────────────────────────────────
 
@@ -461,7 +463,7 @@ export interface GameMap {
   theme: string;
   cost: number;
   eventWeights: Record<EventType, number>;
-  gatherWeights: Record<MaterialType, number>;
+  gatherWeights: Record<GatherType, number>;
   npcNames: Record<RarityName, string>;
   scenes: { goldXp: SceneType[]; gather: SceneType[]; battle: SceneType[] };
 }
@@ -613,7 +615,7 @@ function rollEventType(weights: Record<EventType, number>): EventType {
   return "gold_xp";
 }
 
-function rollGatherMaterial(weights: Record<MaterialType, number>): MaterialType {
+function rollGatherMaterial(weights: Record<GatherType, number>): GatherType {
   const total = Object.values(weights).reduce((a, b) => a + b, 0);
   const r = Math.random() * total;
   let cum = 0;
@@ -814,6 +816,7 @@ interface GameContextType {
   unequipGatheringTool: (type: ToolType) => void;
   craftItem: (rarity: RarityName, tier: VersionNum) => CraftResult | null;
   salvageItem: (itemId: string, directItem?: GameItem) => SalvageResult | null;
+  upgradeEquipped: (stoneKey: string, count: number) => number;
   salvageItems: (itemIds: Iterable<string>) => { item: GameItem; result: SalvageResult; xp: number }[];
   sellItemToNpc: (itemId: string, directItem?: GameItem) => number | null;
   sellItemsToNpc: (itemIds: Iterable<string>) => { item: GameItem; gold: number }[];
@@ -1203,9 +1206,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const salvageItem = useCallback((itemId: string, directItem?: GameItem): SalvageResult | null => {
     const char = stateRef.current.character;
     const item = directItem ?? char.itemBag.find((i) => i.id === itemId);
-    if (!item) return null;
+    if (!item || item.noSalvage) return null;
 
-    const result = rollSalvageYield(item.rarity as any, item.tier as any, char.salvagingSkill.level);
+    const result = rollSalvageYield(item.rarity as any, item.tier as any, char.salvagingSkill.level, item);
     const xpGained = SALVAGE_XP_REWARDS[item.rarity as keyof typeof SALVAGE_XP_REWARDS] ?? 5;
 
     setGameState((prev) => {
@@ -1242,9 +1245,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
     const char = stateRef.current.character;
     const salvaged = char.itemBag
-      .filter((item) => selectedIds.has(item.id))
+      .filter((item) => selectedIds.has(item.id) && !item.noSalvage)
       .map((item) => {
-        const result = rollSalvageYield(item.rarity as any, item.tier as any, char.salvagingSkill.level);
+        const result = rollSalvageYield(item.rarity as any, item.tier as any, char.salvagingSkill.level, item);
         const xp = SALVAGE_XP_REWARDS[item.rarity as keyof typeof SALVAGE_XP_REWARDS] ?? 5;
         return { item, result, xp };
       });
@@ -1288,6 +1291,34 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     });
 
     return salvaged;
+  }, []);
+
+  /** Spend up to `count` stones on the item equipped in the stone's slot. */
+  const upgradeEquipped = useCallback((stoneKey: string, count: number): number => {
+    const char = stateRef.current.character;
+    const entry = char.materials.find((e) => e.key === stoneKey);
+    if (!entry) return 0;
+    const type = entry.material.type as StoneType;
+    const slot = stoneSlot(type);
+    let item = char.equippedItems[slot];
+    if (!item) return 0;
+    const stone = { slot, rarity: entry.material.rarity, tier: entry.material.version };
+    const use = Math.min(count, entry.count);
+    for (let i = 0; i < use; i++) {
+      const next = applyUpgradeStone(item, stone);
+      if (!next) return 0;
+      item = next;
+    }
+    const materials = char.materials
+      .map((e) => (e.key === stoneKey ? { ...e, count: e.count - use } : e))
+      .filter((e) => e.count > 0);
+    const next = {
+      ...stateRef.current,
+      character: { ...char, materials, equippedItems: { ...char.equippedItems, [slot]: item } },
+    };
+    stateRef.current = next;
+    setGameState(next);
+    return use;
   }, []);
 
   const regenCraftingEnergy = useCallback(() => {
@@ -1913,7 +1944,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       );
       const next = {
         ...prev,
-        character: { ...prev.character, dungeonItemBag: [...(prev.character.dungeonItemBag ?? []), item], codex },
+        character: { ...prev.character, dungeonItemBag: [...(prev.character.dungeonItemBag ?? []), { ...item, noSalvage: true }], codex },
       };
       stateRef.current = next;
       return next;
@@ -2084,7 +2115,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <GameContext.Provider
-      value={{ gameState, setScene, setCurrentMap, applyGoldXp, addMaterials, addMaterialCount, removeMaterial, allocateStat, addLogEntry, incrementEvents, incrementEnemiesDefeated, recordNpcVictory, loadState, resetGameState, equipItem, unequipItem, addItemToBag, removeItemFromBag, addChestToBag, removeChestFromBag, addPotionToBag, removePotionFromBag, consumePotion, getActiveBuffMultiplier, addToolToBag, removeToolFromBag, equipGatheringTool, unequipGatheringTool, craftItem, salvageItem, salvageItems, sellItemToNpc, sellItemsToNpc, startCraftingJob, collectCraftBatch, regenCraftingEnergy, checkCraftingJobs, useSweepCharge, purchaseEnergyWithRubies, purchaseEnergyLimitExtender, convertRubyShards, enterDungeon, exitDungeon, setDungeonHp, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonItem, addDungeonChest, addDungeonPotion, addDungeonTool, consumeDungeonPotion, incrementDungeonExplore, setDungeonHpAndRegen, getDungeonHp }}
+      value={{ gameState, setScene, setCurrentMap, applyGoldXp, addMaterials, addMaterialCount, removeMaterial, allocateStat, addLogEntry, incrementEvents, incrementEnemiesDefeated, recordNpcVictory, loadState, resetGameState, equipItem, unequipItem, addItemToBag, removeItemFromBag, addChestToBag, removeChestFromBag, addPotionToBag, removePotionFromBag, consumePotion, getActiveBuffMultiplier, addToolToBag, removeToolFromBag, equipGatheringTool, unequipGatheringTool, craftItem, salvageItem, salvageItems, upgradeEquipped, sellItemToNpc, sellItemsToNpc, startCraftingJob, collectCraftBatch, regenCraftingEnergy, checkCraftingJobs, useSweepCharge, purchaseEnergyWithRubies, purchaseEnergyLimitExtender, convertRubyShards, enterDungeon, exitDungeon, setDungeonHp, addDungeonGold, applyDungeonXp, addDungeonMaterial, addDungeonItem, addDungeonChest, addDungeonPotion, addDungeonTool, consumeDungeonPotion, incrementDungeonExplore, setDungeonHpAndRegen, getDungeonHp }}
     >
       {children}
     </GameContext.Provider>

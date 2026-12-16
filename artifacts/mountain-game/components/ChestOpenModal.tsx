@@ -1,3 +1,4 @@
+import type { SalvageResult } from "@/lib/salvaging";
 import React, { useRef, useState } from "react";
 import {
   Animated,
@@ -50,7 +51,7 @@ interface ChestOpenModalProps {
   onSellRevealedOnAh?: (drop: GameItem | Potion) => void;
   playerLevel?: number;
   onEquipItem?: (item: GameItem) => void;
-  onSalvageItem?: (item: GameItem) => void;
+  onSalvageItem?: (item: GameItem) => SalvageResult | null;
   onSellItemToNpc?: (item: GameItem) => void;
   onConsumePotion?: (potion: Potion) => void;
   /** Quick-sell the chest itself to the best matching buy order. Only safe when the
@@ -260,9 +261,9 @@ export function ChestOpenModal({ chest, onClaim, onClose, onSellRevealedOnAh, pl
                         <View style={styles.actionRow}>
                           {onSalvageItem && !salvagePreview && (
                             <FantasyButton label="SALVAGE" icon="hammer" variant="dark" style={styles.actionHalf} onPress={() => {
-                              const result = rollSalvageYield(revealedDrop.rarity as any, revealedDrop.tier as any, 1);
+                              const result = onSalvageItem(revealedDrop);
+                              if (!result) return;
                               const xp = SALVAGE_XP_REWARDS[revealedDrop.rarity as keyof typeof SALVAGE_XP_REWARDS] ?? 5;
-                              onSalvageItem(revealedDrop);
                               setSalvagePreview({ result, xp });
                             }} />
                           )}

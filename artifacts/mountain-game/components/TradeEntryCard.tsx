@@ -5,6 +5,7 @@ import { ITEM_RARITIES, ITEM_RARITY_COLORS } from "@/lib/items";
 import { TOOL_TYPES } from "@/lib/tools";
 import { ChestImage } from "./ChestImage";
 import { ItemImage } from "./ItemImage";
+import { STONE_TYPES } from "@/lib/upgrade";
 import { MaterialImage } from "./MaterialImage";
 import { PotionImage } from "./PotionImage";
 import { ToolImage } from "./ToolImage";
@@ -28,7 +29,7 @@ const ITEM_SLOTS = ["Weapon", "Armor", "Boots", "Helmet", "Amulet", "Ring"];
 const ITEM_QUALITIES = ["Basic", "Good", "Excellent"];
 const POTION_TYPES = ["Gold", "XP", "Exploration", "Energy", "Heal"];
 const POTION_RARITIES = ["Common", "Uncommon", "Rare", "Epic", "Elite", "Legendary"];
-const MATERIAL_TYPES = ["Ore", "Wood", "Herb", "Leather", "RubyShard"];
+const MATERIAL_TYPES = ["Ore", "Wood", "Herb", "Leather", "RubyShard", ...STONE_TYPES];
 
 function isRarity(value: unknown): boolean {
   return typeof value === "string" && ITEM_RARITIES.includes(value as typeof ITEM_RARITIES[number]);

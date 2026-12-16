@@ -1,3 +1,4 @@
+import type { SalvageResult } from "@/lib/salvaging";
 import React, { useState } from "react";
 import {
   Modal, Pressable, ScrollView, StyleSheet, Text, View,
@@ -28,7 +29,7 @@ interface CraftRevealModalProps {
   onClose: () => void;
   playerLevel?: number;
   onEquipItem?: (item: GameItem) => void;
-  onSalvageItem?: (item: GameItem) => void;
+  onSalvageItem?: (item: GameItem) => SalvageResult | null;
   onSellItemToNpc?: (item: GameItem) => void;
   onUsePotion?: (potion: Potion) => void;
 }
@@ -56,9 +57,9 @@ export function CraftRevealModal({
   const doAction = (fn: () => void) => { fn(); advance(); };
   const doSalvage = (item: GameItem) => {
     if (!onSalvageItem) return;
-    const result = rollSalvageYield(item.rarity as any, item.tier as any, 1);
     const xp = SALVAGE_XP_REWARDS[item.rarity as keyof typeof SALVAGE_XP_REWARDS] ?? 5;
-    onSalvageItem(item);
+    const result = onSalvageItem(item);
+    if (!result) return;
     setSalvagePreview({ item, result, xp });
   };
 

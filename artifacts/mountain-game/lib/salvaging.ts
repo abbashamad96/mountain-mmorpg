@@ -1,4 +1,5 @@
-import { ItemRarity, ItemTier } from "./items";
+import { GameItem, ItemRarity, ItemTier } from "./items";
+import { rollUpgradeStone, stoneType, StoneType } from "./upgrade";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -10,7 +11,7 @@ export interface SalvagingSkill {
 export type SalvageMaterialType = "Wood" | "Herb" | "Ore" | "Leather";
 
 export interface SalvageMaterial {
-  type: SalvageMaterialType;
+  type: SalvageMaterialType | StoneType;
   rarity: ItemRarity;
   tier: ItemTier;
   count: number;
@@ -95,9 +96,12 @@ export function rollSalvageYield(
   rarity: ItemRarity,
   tier: ItemTier,
   level: number,
+  item?: GameItem,
 ): SalvageResult {
   const [minPct, maxPct] = getSalvageYieldRange(level);
-  const yieldPct = minPct + Math.random() * (maxPct - minPct);
+  const stone = item ? rollUpgradeStone(item, level) : null;
+  // A stone drop costs 5 points of material yield
+  const yieldPct = minPct + Math.random() * (maxPct - minPct) - (stone ? 5 : 0);
   const baseCost = SALVAGE_BASE_COST[rarity];
   const totalCount = Math.max(1, Math.round((baseCost * yieldPct) / 100));
 
@@ -111,6 +115,7 @@ export function rollSalvageYield(
   const materials: SalvageMaterial[] = MATERIAL_TYPES
     .filter((t) => counts[t] > 0)
     .map((t) => ({ type: t, rarity, tier, count: counts[t] }));
+  if (stone) materials.push({ type: stoneType(stone.slot), rarity, tier, count: 1 });
 
   return { materials, totalCount, yieldPct };
 }

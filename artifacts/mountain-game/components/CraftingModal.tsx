@@ -21,6 +21,7 @@ import { GameItem, Potion } from "@/lib/items";
 import { ItemImage } from "./ItemImage";
 import { PotionImage } from "./PotionImage";
 import { ToolImage } from "./ToolImage";
+import { UpgradeTab } from "./UpgradeTab";
 import { MaterialImage } from "./MaterialImage";
 import { CraftRevealModal } from "./CraftRevealModal";
 import { useMultiplayer } from "@/context/MultiplayerContext";
@@ -125,6 +126,7 @@ export function CraftingModal({ visible, onClose }: Props) {
   const [quantity, setQuantity] = useState(1);
   const [allocation, setAllocation] = useState<Record<MaterialType, number>>({ ...INITIAL_ALLOCATION });
   const [now, setNow] = useState(Date.now());
+  const [tab, setTab] = useState<"Craft" | "Upgrade">("Craft");
   const [showReveal, setShowReveal] = useState(false);
   const [revealResults, setRevealResults] = useState<CraftResult[]>([]);
 
@@ -274,6 +276,14 @@ export function CraftingModal({ visible, onClose }: Props) {
             <FantasyButton icon="close" variant="dark" size="sm" onPress={onClose} style={s.closeBtn} />
           </View>
 
+          <View style={{ flexDirection: "row", gap: 8, paddingHorizontal: 16, paddingBottom: 8 }}>
+            {(["Craft", "Upgrade"] as const).map((t) => (
+              <Pressable key={t} style={[s.tierBtn, { borderColor: tab === t ? Colors.game.gold : Colors.game.border }]} onPress={() => setTab(t)}>
+                <Text style={[s.tierBtnText, { color: tab === t ? Colors.game.gold : Colors.game.textDim }]}>{t}</Text>
+              </Pressable>
+            ))}
+          </View>
+
           {/* ── Crafting XP + Salvaging Skill ── */}
           <View style={s.topSection}>
             <XpBar current={skill.xp} total={xpToNext} level={skill.level} />
@@ -288,6 +298,7 @@ export function CraftingModal({ visible, onClose }: Props) {
           </View>
 
           <ScrollView style={s.scroll} contentContainerStyle={s.scrollContent} showsVerticalScrollIndicator={false}>
+            {tab === "Upgrade" ? <UpgradeTab /> : (<>
 
             {/* ── Active Jobs ── */}
             {activeJobs.length > 0 && (
@@ -554,6 +565,7 @@ export function CraftingModal({ visible, onClose }: Props) {
               />
             )}
 
+            </>)}
           </ScrollView>
         </LinearGradient>
       </View>
@@ -569,7 +581,9 @@ export function CraftingModal({ visible, onClose }: Props) {
         removeItemFromBag(item.id);
       }}
       onSalvageItem={(item) => {
-        if (salvageItem(item.id)) recordQuestEvent("salvaging", 1);
+        const result = salvageItem(item.id);
+        if (result) recordQuestEvent("salvaging", 1);
+        return result;
       }}
       onSellItemToNpc={(item) => sellItemToNpc(item.id)}
       onUsePotion={(potion) => consumePotion(potion)}

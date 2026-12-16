@@ -65,7 +65,7 @@ import {
   MAPS,
   MapId,
   GameMap,
-} from "@/context/GameContext";
+  type GatherType } from "@/context/GameContext";
 import {
   GameItem,
   Potion,
@@ -1568,7 +1568,7 @@ export default function GameScreen() {
         gatherXpRef.current = 0;
         gatherXpBonusRef.current = 0;
         setGatherMaterial(mat);
-        const matchedTool = char.equippedTools[MATERIAL_TO_TOOL[mat.type]];
+        const matchedTool = char.equippedTools[MATERIAL_TO_TOOL[mat.type as GatherType]];
         let computedAttempts: number;
         if (matchedTool) {
           const base =
@@ -1670,7 +1670,7 @@ export default function GameScreen() {
       gatherXpBonusRef.current = 0;
       setGatherMaterial(roll.material);
       // Tool determines node count for this event (RubyShard is an ore, so pickaxe applies)
-      const matchedTool = char.equippedTools[MATERIAL_TO_TOOL[roll.material.type]];
+      const matchedTool = char.equippedTools[MATERIAL_TO_TOOL[roll.material.type as GatherType]];
       let computedAttempts: number;
       if (matchedTool) {
         const base =
@@ -2609,6 +2609,7 @@ export default function GameScreen() {
             setAutoOpenChestFromBag(false);
             if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
             cooldownTimer.current = setTimeout(() => setIsInteracting(false), 500);
+            return result;
           }}
           onSellItemToNpc={char.inDungeon ? undefined : (item) => {
             if (autoOpenChestFromBag) removeChestFromBag(autoOpenChest!.id);
@@ -2846,7 +2847,7 @@ export default function GameScreen() {
         xpToNext={char.xpToNext}
         equippedTool={
           gatherMaterial
-            ? (char.equippedTools[MATERIAL_TO_TOOL[gatherMaterial.type]] ?? null)
+            ? (char.equippedTools[MATERIAL_TO_TOOL[gatherMaterial.type as GatherType]] ?? null)
             : null
         }
         sweepCharges={char.craftingEnergy}

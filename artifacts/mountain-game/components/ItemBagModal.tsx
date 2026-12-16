@@ -223,7 +223,7 @@ export function ItemBagModal({ item, onClose, onEquip, onSellOnAh, onSalvage, on
           {/* ── Salvage / Sell to NPC row ─────────────────────────────── */}
           {!salvageResult && (
           <View style={ss.actions}>
-            {onSalvage && (
+            {onSalvage && !item.noSalvage && (
               confirmSalvage ? (
                 <Pressable style={[ss.actionBtn, ss.confirmBtn]} onPress={() => {
                   const result = salvageItem(item.id);

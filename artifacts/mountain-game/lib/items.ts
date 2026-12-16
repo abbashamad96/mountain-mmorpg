@@ -29,6 +29,8 @@ export interface GameItem {
   tradable: boolean;
   stats: ItemStatBlock;
   percentStats: ItemStatBlock;
+  upgradeProgress?: number; // 0–99.99, % toward the next stat point
+  noSalvage?: boolean; // dropped in the Infinite Dungeon
 }
 
 export interface Potion {

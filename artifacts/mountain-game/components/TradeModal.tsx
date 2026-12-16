@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { isStoneType, STONE_TYPES } from "@/lib/upgrade";
 import {
   ActivityIndicator,
   FlatList,
@@ -188,9 +189,18 @@ export function TradeModal({ visible, onClose }: TradeModalProps) {
       label: "MATERIALS",
       icon: "◆",
       color: Colors.game.ember,
-      entries: inventoryEntries.filter((entry) => entry.kind === "material"),
+      entries: inventoryEntries.filter((entry) => entry.kind === "material" && !isStoneType((entry.value as any)?.material?.type ?? "")),
       subgroup: (entry: any) => entry.value?.material?.type ?? "Other",
       subgroupOrder: ["Ore", "Wood", "Herb", "Leather", "RubyShard"],
+    },
+    {
+      id: "stones",
+      label: "UPGRADE STONES",
+      icon: "🔷",
+      color: "#38BDF8",
+      entries: inventoryEntries.filter((entry) => entry.kind === "material" && isStoneType((entry.value as any)?.material?.type ?? "")),
+      subgroup: (entry: any) => entry.value?.material?.type ?? "Other",
+      subgroupOrder: STONE_TYPES,
     },
   ].filter((section) => section.entries.length > 0);
 

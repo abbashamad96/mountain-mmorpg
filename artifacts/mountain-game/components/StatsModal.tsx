@@ -43,6 +43,7 @@ import { getPotionImageSource, PotionImage } from "./PotionImage";
 import { PotionBagModal } from "./PotionBagModal";
 import { ToolsTab } from "./ToolsTab";
 import { getToolImageSource, ToolImage } from "./ToolImage";
+import { isStoneType, STONE_TYPES, stoneSlot } from "@/lib/upgrade";
 import { SalvageResultView } from "./SalvageResultView";
 import { preloadImageSources } from "@/lib/imagePreload";
 
@@ -89,6 +90,12 @@ const TYPE_ICONS: Record<MaterialType, string> = {
   Herb: "🌿",
   Leather: "🔪",
   RubyShard: "💎",
+  "Weapon Stone": "🗡",
+  "Armor Stone": "🛡",
+  "Boots Stone": "🥾",
+  "Helmet Stone": "⛑",
+  "Amulet Stone": "📿",
+  "Ring Stone": "💍",
 };
 
 const TYPE_COLORS: Record<MaterialType, string> = {
@@ -97,6 +104,12 @@ const TYPE_COLORS: Record<MaterialType, string> = {
   Herb: "#22C55E",
   Leather: "#CD853F",
   RubyShard: "#A855F7",
+  "Weapon Stone": "#38BDF8",
+  "Armor Stone": "#38BDF8",
+  "Boots Stone": "#38BDF8",
+  "Helmet Stone": "#38BDF8",
+  "Amulet Stone": "#38BDF8",
+  "Ring Stone": "#38BDF8",
 };
 
 type InventoryCategory =
@@ -108,7 +121,8 @@ type InventoryCategory =
   | "herbs"
   | "ruby"
   | "chests"
-  | "tools";
+  | "tools"
+  | "stones";
 
 const INVENTORY_CATEGORIES: { key: InventoryCategory; label: string; icon: string; color: string }[] = [
   { key: "equipment", label: "Equipment", icon: "⚔", color: Colors.game.red },
@@ -117,6 +131,7 @@ const INVENTORY_CATEGORIES: { key: InventoryCategory; label: string; icon: strin
   { key: "ores", label: "Ores", icon: "⛏", color: "#A0A0A0" },
   { key: "wood", label: "Wood", icon: "🪵", color: "#A07B3C" },
   { key: "herbs", label: "Herbs", icon: "🌿", color: Colors.game.green },
+  { key: "stones", label: "Stones", icon: "🔷", color: "#38BDF8" },
   { key: "ruby", label: "Ruby", icon: "💎", color: Colors.game.purpleLight },
   { key: "chests", label: "Chests", icon: "📦", color: Colors.game.gold },
   { key: "tools", label: "Tools", icon: "🛠", color: Colors.game.blueLight },
@@ -131,6 +146,12 @@ const EMPTY_MATERIAL_COUNTS: Record<MaterialType, number> = {
   Herb: 0,
   Leather: 0,
   RubyShard: 0,
+  "Weapon Stone": 0,
+  "Armor Stone": 0,
+  "Boots Stone": 0,
+  "Helmet Stone": 0,
+  "Amulet Stone": 0,
+  "Ring Stone": 0,
 };
 
 const inventoryRarityRank = (rarity: unknown) => {
@@ -631,7 +652,8 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     if (category === "potions") return char.potionBag?.length ?? 0;
     if (category === "chests") return char.chestBag?.length ?? 0;
     if (category === "tools") return char.toolBag?.length ?? 0;
-    const materialType: Record<Exclude<InventoryCategory, "equipment" | "potions" | "chests" | "tools">, MaterialType> = {
+    if (category === "stones") return materials.filter((e) => isStoneType(e.material.type)).reduce((n, e) => n + e.count, 0);
+    const materialType: Record<Exclude<InventoryCategory, "equipment" | "potions" | "chests" | "tools" | "stones">, MaterialType> = {
       leather: "Leather", ores: "Ore", wood: "Wood", herbs: "Herb", ruby: "RubyShard",
     };
     return materialCounts[materialType[category as keyof typeof materialType]];
@@ -665,11 +687,11 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
   const openBagItem = useCallback((item: GameItem) => setSelectedBagItem(item), []);
   const groupedInventory = useMemo(() => {
     if (!inventoryReady) {
-      return { Ore: [], Wood: [], Herb: [], Leather: [], RubyShard: [] } as Record<MaterialType, MaterialEntry[]>;
+      return {} as Partial<Record<MaterialType, MaterialEntry[]>>;
     }
-    const grouped: Record<MaterialType, MaterialEntry[]> = {
-      Ore: [], Wood: [], Herb: [], Leather: [], RubyShard: [],
-    };
+    const grouped = Object.fromEntries(
+      Object.keys(EMPTY_MATERIAL_COUNTS).map((type) => [type, [] as MaterialEntry[]]),
+    ) as Record<MaterialType, MaterialEntry[]>;
     for (const entry of materials) {
       if (
         entry?.material &&
@@ -735,11 +757,11 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     if (!visible || !inventoryReady) return;
     const sources = [
       ...validItemBag.slice(0, MAX_INVENTORY_PREFETCH).map((item) => getItemImageSource(item.slot, item.rarity)),
-      ...groupedInventory.Ore.slice(0, MAX_INVENTORY_PREFETCH).map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
-      ...groupedInventory.Wood.slice(0, MAX_INVENTORY_PREFETCH).map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
-      ...groupedInventory.Herb.slice(0, MAX_INVENTORY_PREFETCH).map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
-      ...groupedInventory.Leather.slice(0, MAX_INVENTORY_PREFETCH).map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
-      ...groupedInventory.RubyShard.slice(0, MAX_INVENTORY_PREFETCH).map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
+      ...(groupedInventory.Ore ?? []).slice(0, MAX_INVENTORY_PREFETCH).map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
+      ...(groupedInventory.Wood ?? []).slice(0, MAX_INVENTORY_PREFETCH).map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
+      ...(groupedInventory.Herb ?? []).slice(0, MAX_INVENTORY_PREFETCH).map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
+      ...(groupedInventory.Leather ?? []).slice(0, MAX_INVENTORY_PREFETCH).map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
+      ...(groupedInventory.RubyShard ?? []).slice(0, MAX_INVENTORY_PREFETCH).map((entry) => getMaterialImageSource(entry.material.type, entry.material.rarity)),
       ...chestStacks.slice(0, MAX_INVENTORY_PREFETCH).map(({ rep }) => getChestImageSource(rep.rarity)),
       ...potionStacks.slice(0, MAX_INVENTORY_PREFETCH).map(({ rep }) => getPotionImageSource(rep.type, rep.rarity)),
       ...toolBag
@@ -836,7 +858,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
         .slice(0, MAX_INVENTORY_CELLS)
         .map((value) => ({ kind: "chest" as const, key: `${value.rep.rewardType ?? "standard"}|${value.rep.rarity}|${value.rep.tier}`, value: value.rep, count: value.count }));
     }
-    const materialType: Record<Exclude<InventoryCategory, "equipment" | "potions" | "chests" | "tools">, MaterialType> = {
+    const materialType: Record<Exclude<InventoryCategory, "equipment" | "potions" | "chests" | "tools" | "stones">, MaterialType> = {
       leather: "Leather", ores: "Ore", wood: "Wood", herbs: "Herb", ruby: "RubyShard",
     };
     const type = materialType[inventoryCategory as keyof typeof materialType];
@@ -844,7 +866,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     for (const entry of materials) {
       if (
         !entry?.material ||
-        entry.material.type !== type ||
+        (inventoryCategory === "stones" ? !isStoneType(entry.material.type) : entry.material.type !== type) ||
         !isItemRarity(entry.material.rarity) ||
         !isItemTier(entry.material.version) ||
         typeof entry.key !== "string"
@@ -871,6 +893,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
         Herb: "herbs",
         RubyShard: "ruby",
       };
+      if (firstMaterial && isStoneType(firstMaterial.material.type)) materialCategory[firstMaterial.material.type] = "stones";
       firstPopulated = (firstMaterial && materialCategory[firstMaterial.material.type]) ?? "equipment";
     }
     setInventoryCategory(firstPopulated);
@@ -1144,14 +1167,16 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
               ) : (
                 <View style={{ flexDirection: "column", gap: 0 }}>
                   {/* ── Materials ── */}
-                  {(Object.keys(groupedInventory) as MaterialType[]).map((type) => {
-                    const entries = groupedInventory[type];
+                  {[...(Object.keys(EMPTY_MATERIAL_COUNTS) as MaterialType[]).filter((t) => !isStoneType(t)), "Upgrade Stones" as const].map((type) => {
+                    const entries = type === "Upgrade Stones"
+                      ? STONE_TYPES.flatMap((t) => groupedInventory[t] ?? [])
+                      : groupedInventory[type] ?? [];
                     if (entries.length === 0) return null;
-                    const typeColor = TYPE_COLORS[type];
+                    const typeColor = type === "Upgrade Stones" ? "#38BDF8" : TYPE_COLORS[type];
                     return (
                       <View key={type} style={styles.typeSection}>
                         <Pressable style={[styles.typeHeader, { borderColor: typeColor }]} onPress={() => toggleSlot(type)}>
-                          <Text style={[styles.typeHeaderIcon, { color: typeColor }]}>{TYPE_ICONS[type]}</Text>
+                          <Text style={[styles.typeHeaderIcon, { color: typeColor }]}>{type === "Upgrade Stones" ? "🔷" : TYPE_ICONS[type]}</Text>
                           <Text style={[styles.typeHeaderName, { color: typeColor }]}>{type.toUpperCase()}</Text>
                           <View style={[styles.typeHeaderBadge, { backgroundColor: typeColor }]}>
                             <Text style={styles.typeHeaderBadgeText}>×{entries.reduce((s, e) => s + e.count, 0)}</Text>
@@ -1172,7 +1197,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
                                 </View>
                                 <View style={styles.typeLabel}>
                                   <Text style={[styles.typeLabelText, { color: rc }]} adjustsFontSizeToFit minimumFontScale={0.7}>
-                                    {entry.material.rarity}{entry.material.version > 0 ? ` T${entry.material.version}` : ""}
+                                    {isStoneType(entry.material.type) ? `${stoneSlot(entry.material.type)} ` : ""}{entry.material.rarity}{entry.material.version > 0 ? ` T${entry.material.version}` : ""}
                                   </Text>
                                 </View>
                               </Pressable>
@@ -1383,7 +1408,9 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
             setSelectedChest(null);
           }}
           onSalvageItem={(item) => {
-            if (salvageItem(item.id, item)) recordQuestEvent("salvaging", 1);
+            const result = salvageItem(item.id, item);
+            if (result) recordQuestEvent("salvaging", 1);
+            return result;
             removeChestFromBag(selectedChest!.id);
             // Keep modal open so ChestOpenModal can show the salvage preview
           }}

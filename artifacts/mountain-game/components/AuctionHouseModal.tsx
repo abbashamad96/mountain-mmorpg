@@ -45,6 +45,7 @@ import {
 } from "@/lib/items";
 import { ChestImage } from "./ChestImage";
 import { ItemImage } from "./ItemImage";
+import { isStoneType, STONE_TYPES } from "@/lib/upgrade";
 import { MaterialImage } from "./MaterialImage";
 import { PotionImage } from "./PotionImage";
 import { RarityText } from "./RarityText";
@@ -59,9 +60,9 @@ type FilterType = "All" | MaterialType | "Equipment" | "Chest" | "Potion" | "Too
 type SortKey = "price" | "qty" | "time";
 type SortDir = "asc" | "desc";
 
-const FILTER_TYPES: FilterType[] = ["All", "Equipment", "Chest", "Potion", "Tool", "Energy", "Ore", "Wood", "Herb", "Leather"];
-const MATERIAL_TYPES: MaterialType[] = ["Ore", "Wood", "Herb", "Leather"];
-const BO_TYPES: string[] = ["Ore", "Wood", "Herb", "Leather", "Equipment", "Chest", "Potion", "Tool", "Energy"];
+const FILTER_TYPES: FilterType[] = ["All", "Equipment", "Chest", "Potion", "Tool", "Energy", "Ore", "Wood", "Herb", "Leather", ...STONE_TYPES];
+const MATERIAL_TYPES: MaterialType[] = ["Ore", "Wood", "Herb", "Leather", ...STONE_TYPES];
+const BO_TYPES: string[] = ["Ore", "Wood", "Herb", "Leather", "Equipment", "Chest", "Potion", "Tool", "Energy", ...STONE_TYPES];
 const BO_QUALITIES: ItemQuality[] = ["Basic", "Good", "Excellent"];
 const BO_STAT_PREFS: { key: "strength" | "health" | "defence" | "speed"; label: string; icon: string }[] = [
   { key: "strength", label: "Strength", icon: "⚔" },
@@ -1037,11 +1038,13 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
     const chestListings = listings.filter((l) => l.material.type === "Chest");
     const potionListings = listings.filter((l) => l.material.type === "Potion");
     const toolListings  = listings.filter((l) => l.material.type === "Tool");
+    const stoneListings = listings.filter((l) => isStoneType(l.material.type as string));
 
     // Level 0 — main categories
     if (browseLevel === 0) {
       const cats = [
         { key: "Materials", label: "Materials", icon: "⛏", count: matListings.length,  hasSub: true  },
+        { key: "Stones",    label: "Upgrade Stones", icon: "🔷", count: stoneListings.length, hasSub: true },
         { key: "Equipment", label: "Equipment", icon: "⚔",  count: equipListings.length, hasSub: true  },
         { key: "Chests",    label: "Chests",    icon: "📦", count: chestListings.length, hasSub: false },
         { key: "Potions",   label: "Potions",   icon: "⚗",  count: potionListings.length, hasSub: true  },
@@ -1082,7 +1085,9 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
       type SubItem = { key: string; label: string; icon: string; count: number };
       let subs: SubItem[] = [];
 
-      if (browseCategory === "Materials") {
+      if (browseCategory === "Stones") {
+        subs = STONE_TYPES.map((t) => ({ key: t, label: t, icon: "🔷", count: stoneListings.filter((l) => l.material.type === t).length }));
+      } else if (browseCategory === "Materials") {
         const matSubs = [
           { key: "Ore",     label: "Ore",     icon: "⛏" },
           { key: "Wood",    label: "Wood",    icon: "🪵" },
@@ -1140,7 +1145,9 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
     // Level 2 — filtered listings sorted by price ascending
     if (browseLevel === 2 && browseCategory) {
       let filtered: AuctionListing[] = [];
-      if (browseCategory === "Materials" && browseSub) {
+      if (browseCategory === "Stones" && browseSub) {
+        filtered = stoneListings.filter((l) => l.material.type === browseSub);
+      } else if (browseCategory === "Materials" && browseSub) {
         filtered = matListings.filter((l) => l.material.type === browseSub);
       } else if (browseCategory === "Equipment") {
         filtered = equipListings.filter((l) => {
