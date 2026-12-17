@@ -1,6 +1,7 @@
 import { Feather } from "@/components/ui/Icons";
 import { LinearGradient } from "expo-linear-gradient";
 import React, { useCallback, useEffect, useState } from "react";
+import { statText } from "@/lib/items";
 import {
   FlatList,
   Modal,
@@ -367,10 +368,9 @@ function ItemListingCard({
 }
 
 function EquipmentStats({ item, compact = false }: { item: GameItem; compact?: boolean }) {
-  const stats = item.stats ?? { strength: 0, health: 0, defence: 0, speed: 0 };
   const percentStats = item.percentStats ?? { strength: 0, health: 0, defence: 0, speed: 0 };
-  const stat = (label: string, value: number, percent: number) =>
-    `${label} ${Number(value ?? 0).toLocaleString()}${percent ? ` (+${(Number(percent) * 100).toFixed(1)}%)` : ""}`;
+  const stat = (label: string, key: "strength" | "health" | "defence" | "speed", percent: number) =>
+    `${label} ${statText(item, key)}${percent ? ` (+${(Number(percent) * 100).toFixed(1)}%)` : ""}`;
   return (
     <View style={compact ? styles.equipmentStatsCompact : styles.equipmentStatsFull}>
       <Text style={styles.equipmentMeta}>
@@ -378,10 +378,10 @@ function EquipmentStats({ item, compact = false }: { item: GameItem; compact?: b
       </Text>
       <Text style={styles.equipmentStatsText} numberOfLines={compact ? 2 : undefined}>
         {[
-          stat("STR", stats.strength, percentStats.strength),
-          stat("HP", stats.health, percentStats.health),
-          stat("DEF", stats.defence, percentStats.defence),
-          stat("SPD", stats.speed, percentStats.speed),
+          stat("STR", "strength", percentStats.strength),
+          stat("HP", "health", percentStats.health),
+          stat("DEF", "defence", percentStats.defence),
+          stat("SPD", "speed", percentStats.speed),
         ].join("  ·  ")}
       </Text>
     </View>

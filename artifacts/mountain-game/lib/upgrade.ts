@@ -55,6 +55,11 @@ export function applyUpgradeStone(item: GameItem, stone: UpgradeStone): GameItem
   const points = Math.floor(total / 100);
   const stats = { ...item.stats };
   const keys: (keyof ItemStatBlock)[] = ["strength", "health", "defence", "speed"];
-  for (let i = 0; i < points; i++) stats[keys[Math.floor(Math.random() * keys.length)]]++;
-  return { ...item, stats, upgradeProgress: round2(total - points * 100) };
+  const upgradePoints = { ...item.upgradePoints };
+  for (let i = 0; i < points; i++) {
+    const key = keys[Math.floor(Math.random() * keys.length)];
+    stats[key]++;
+    upgradePoints[key] = (upgradePoints[key] ?? 0) + 1;
+  }
+  return { ...item, stats, upgradePoints, upgradeProgress: round2(total - points * 100) };
 }

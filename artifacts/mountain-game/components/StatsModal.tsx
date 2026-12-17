@@ -1,3 +1,4 @@
+import { statText } from "@/lib/items";
 import React, { useState, useMemo, useEffect, useCallback } from "react";
 import {
   ActivityIndicator,
@@ -219,7 +220,7 @@ const EquipmentInventoryCell = React.memo(function EquipmentInventoryCell({
           {item.name}
         </Text>
         <Text style={[styles.typeLabelText, { color: qualityColor }]} adjustsFontSizeToFit minimumFontScale={0.7}>
-          {item.stats.strength > 0 && `⚔${item.stats.strength} `}{item.stats.health > 0 && `♥${item.stats.health} `}{item.stats.defence > 0 && `🛡${item.stats.defence} `}{item.stats.speed > 0 && `⚡${item.stats.speed} `}
+          {item.stats.strength > 0 && `⚔${statText(item, "strength")} `}{item.stats.health > 0 && `♥${statText(item, "health")} `}{item.stats.defence > 0 && `🛡${statText(item, "defence")} `}{item.stats.speed > 0 && `⚡${statText(item, "speed")} `}
         </Text>
       </View>
     </Pressable>
@@ -1075,10 +1076,10 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
                       </Text>
                       {cell.kind === "equipment" && (
                         <Text style={[styles.virtualStats, { color: quality ? ITEM_QUALITY_COLORS[quality] : Colors.game.textMuted }]} numberOfLines={1}>
-                          {(value.stats?.strength ?? 0) > 0 && `⚔${value.stats.strength} `}
-                          {(value.stats?.health ?? 0) > 0 && `♥${value.stats.health} `}
-                          {(value.stats?.defence ?? 0) > 0 && `🛡${value.stats.defence} `}
-                          {(value.stats?.speed ?? 0) > 0 && `⚡${value.stats.speed}`}
+                          {(value.stats?.strength ?? 0) > 0 && `⚔${statText(value, "strength")} `}
+                          {(value.stats?.health ?? 0) > 0 && `♥${statText(value, "health")} `}
+                          {(value.stats?.defence ?? 0) > 0 && `🛡${statText(value, "defence")} `}
+                          {(value.stats?.speed ?? 0) > 0 && `⚡${statText(value, "speed")}`}
                         </Text>
                       )}
                     </Pressable>

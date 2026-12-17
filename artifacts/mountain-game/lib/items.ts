@@ -30,6 +30,7 @@ export interface GameItem {
   stats: ItemStatBlock;
   percentStats: ItemStatBlock;
   upgradeProgress?: number; // 0–99.99, % toward the next stat point
+  upgradePoints?: Partial<ItemStatBlock>; // points gained from upgrades (already included in stats)
   noSalvage?: boolean; // dropped in the Infinite Dungeon
 }
 
@@ -606,4 +607,11 @@ export function openChest(chest: ItemChest): ChestDrop {
   const quality    = rollItemQuality();
   const slot       = ITEM_SLOTS[Math.floor(Math.random() * ITEM_SLOTS.length)];
   return generateItem(slot, itemRarity, itemTier, quality);
+}
+
+/** "200 (+30)": base stat, then points added by upgrades. */
+export function statText(item: Pick<GameItem, "stats" | "upgradePoints">, key: keyof ItemStatBlock): string {
+  const bonus = item.upgradePoints?.[key] ?? 0;
+  const total = item.stats[key] ?? 0;
+  return bonus > 0 ? `${total - bonus} (+${bonus})` : `${total}`;
 }

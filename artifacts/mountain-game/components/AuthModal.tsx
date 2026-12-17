@@ -39,7 +39,6 @@ export function AuthModal({ visible, onClose }: AuthModalProps) {
   const [localError, setLocalError] = useState<string | null>(null);
   const [forgotPending, setForgotPending] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
-  const [confirmLogout, setConfirmLogout] = useState(false);
 
   // Sync forgot-password sent state
   useEffect(() => {
@@ -92,14 +91,6 @@ export function AuthModal({ visible, onClose }: AuthModalProps) {
     if (mp.forgotPasswordError) setLocalError(mp.forgotPasswordError);
   };
 
-  const handleLogout = () => {
-    mp.logout();
-    setConfirmLogout(false);
-    setScreen("auth");
-    setTab("login");
-    setUsername(""); setEmail(""); setPassword(""); setConfirmPw("");
-    onClose();
-  };
 
   const goBack = () => {
     setScreen("auth");
@@ -192,27 +183,9 @@ export function AuthModal({ visible, onClose }: AuthModalProps) {
                   );
                 })}
               </View>
-              <Pressable style={styles.logoutBtn} onPress={() => setConfirmLogout(true)}>
-                <Feather name="log-out" size={14} color={Colors.game.red} />
-                <Text style={styles.logoutBtnTxt}>SIGN OUT</Text>
-              </Pressable>
               <Pressable style={styles.closeBtn} onPress={onClose}>
                 <Text style={styles.closeBtnTxt}>CLOSE</Text>
               </Pressable>
-              {confirmLogout && (
-                <View style={styles.confirmBox}>
-                  <Text style={styles.confirmTitle}>SIGN OUT?</Text>
-                  <Text style={styles.confirmText}>Your progress is saved. Return to the login screen?</Text>
-                  <View style={styles.confirmRow}>
-                    <Pressable style={styles.confirmCancel} onPress={() => setConfirmLogout(false)}>
-                      <Text style={styles.confirmCancelText}>CANCEL</Text>
-                    </Pressable>
-                    <Pressable style={styles.confirmAction} onPress={handleLogout}>
-                      <Text style={styles.confirmActionText}>LOG OUT</Text>
-                    </Pressable>
-                  </View>
-                </View>
-              )}
             </ScrollView>
           </Pressable>
         </Pressable>

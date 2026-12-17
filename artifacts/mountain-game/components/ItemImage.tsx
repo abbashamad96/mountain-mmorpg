@@ -1,6 +1,6 @@
 import React from "react";
-import { Image, StyleSheet, View } from "react-native";
-import { ITEM_QUALITY_COLORS, ITEM_RARITY_COLORS, ItemQuality, ItemRarity, ItemSlot, ItemTier } from "@/lib/items";
+import { Image, StyleSheet, Text, View } from "react-native";
+import { ITEM_RARITY_COLORS, ItemQuality, ItemRarity, ItemSlot, ItemTier } from "@/lib/items";
 import { AmbientParticles } from "@/components/AmbientParticles";
 import { VERSION_PARTICLE_COLORS } from "@/context/GameContext";
 
@@ -104,93 +104,41 @@ export function ItemImage({
   const rings = RARITY_GLOW_RINGS[rarity];
   const baseOpacity = RARITY_GLOW_OPACITY[rarity];
 
-  const isGood      = quality === "Good";
-  const isExcellent = quality === "Excellent";
-  const qBorderColor = isExcellent
-    ? ITEM_QUALITY_COLORS.Excellent
-    : isGood
-    ? ITEM_QUALITY_COLORS.Good
-    : rc;
-  const innerBorderWidth = (isGood || isExcellent) ? 2 : 1.5;
-
-  const imgSize = size * 0.90;
+  const stars = quality === "Excellent" ? "★★" : quality === "Good" ? "★" : "";
+  // Frame colour = rarity only. Quality = stars (top left). Tier = badge (bottom right) + sparkles.
+  const frame = Math.max(2, Math.round(size * 0.045));
+  const imgSize = size * 0.92;
   const imgOffset = (size - imgSize) / 2;
+  const fontSize = Math.max(8, Math.round(size * 0.13));
 
   return (
     <View style={[ss.root, { width: size, height: size }]}>
-      {/* Rarity glow rings */}
-      {Array.from({ length: rings }).map((_, i) => {
-        const s = size * (0.90 - i * 0.09);
-        const offset = (size - s) / 2;
-        return (
-          <View key={i} style={[ss.ring, {
-            width: s, height: s, borderRadius: s * 0.16,
-            borderColor: rc, opacity: baseOpacity - i * 0.10,
-            top: offset, left: offset,
-          }]} />
-        );
-      })}
-
-      {/* Good quality – single outer ring in blue */}
-      {isGood && (
-        <View style={[ss.qualRing, {
-          width: size * 0.96, height: size * 0.96,
-          borderRadius: size * 0.175,
-          borderColor: ITEM_QUALITY_COLORS.Good + "BB",
-          borderWidth: 1.5,
-          top: size * 0.02, left: size * 0.02,
+      {rings > 1 && (
+        <View style={[ss.ring, {
+          width: size, height: size, borderRadius: size * 0.18,
+          borderColor: rc, borderWidth: 2, opacity: baseOpacity,
         }]} />
       )}
-
-      {/* Excellent quality – two outer rings in gold */}
-      {isExcellent && (
-        <>
-          <View style={[ss.qualRing, {
-            width: size * 0.985, height: size * 0.985,
-            borderRadius: size * 0.18,
-            borderColor: ITEM_QUALITY_COLORS.Excellent + "EE",
-            borderWidth: 1.5,
-            top: size * 0.0075, left: size * 0.0075,
-          }]} />
-          <View style={[ss.qualRing, {
-            width: size * 0.955, height: size * 0.955,
-            borderRadius: size * 0.17,
-            borderColor: ITEM_QUALITY_COLORS.Excellent + "55",
-            borderWidth: 1,
-            top: size * 0.0225, left: size * 0.0225,
-          }]} />
-        </>
-      )}
-
-      {/* AI splash image tile — slot + rarity specific */}
       <View style={[ss.bg, {
-        width: imgSize, height: imgSize,
-        borderRadius: imgSize * 0.16,
-        borderColor: (isGood || isExcellent) ? qBorderColor + "88" : rc + "55",
-        borderWidth: innerBorderWidth,
-        top: imgOffset, left: imgOffset,
+        width: imgSize, height: imgSize, borderRadius: imgSize * 0.16,
+        borderColor: rc, borderWidth: frame, top: imgOffset, left: imgOffset,
       }]}>
-        <Image
-          source={EQUIPMENT_SPLASH[slot][rarity]}
-          style={{ width: "100%", height: "100%", borderRadius: imgSize * 0.16 }}
-          resizeMode="cover"
-        />
-        {/* Rarity colour tint overlay */}
-        <View style={[ss.tint, { borderRadius: imgSize * 0.16, backgroundColor: rc + "18" }]} />
-        {/* Excellent quality shimmer */}
-        {isExcellent && (
-          <View style={[ss.shimmer, { borderRadius: imgSize * 0.16, backgroundColor: ITEM_QUALITY_COLORS.Excellent + "12" }]} />
-        )}
+        <Image source={EQUIPMENT_SPLASH[slot][rarity]} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
       </View>
 
-      {/* Tier ambient particle halo */}
       {tier > 0 && (
-        <AmbientParticles
-          color={VERSION_PARTICLE_COLORS[tier]}
-          version={tier as 1 | 2 | 3}
-          size={size}
-          animated={false}
-        />
+        <AmbientParticles color={VERSION_PARTICLE_COLORS[tier]} version={tier as 1 | 2 | 3} size={size} animated={false} />
+      )}
+
+      {stars !== "" && (
+        <View style={[ss.badge, { top: 0, left: 0 }]}>
+          <Text style={{ fontSize, color: quality === "Excellent" ? "#FDE047" : "#E5E7EB" }}>{stars}</Text>
+        </View>
+      )}
+      {tier > 0 && (
+        <View style={[ss.badge, { bottom: 0, right: 0, borderColor: VERSION_PARTICLE_COLORS[tier], borderWidth: 1 }]}>
+          <Text style={{ fontSize, color: "#FFF", fontWeight: "700" }}>T{tier}</Text>
+        </View>
       )}
     </View>
   );
@@ -199,10 +147,8 @@ export function ItemImage({
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const ss = StyleSheet.create({
-  root:     { alignItems: "center", justifyContent: "center" },
-  ring:     { position: "absolute", borderWidth: 1 },
-  qualRing: { position: "absolute" },
-  bg:       { position: "absolute", overflow: "hidden" },
-  tint:     { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
-  shimmer:  { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
+  root:  { alignItems: "center", justifyContent: "center" },
+  ring:  { position: "absolute" },
+  bg:    { position: "absolute", overflow: "hidden" },
+  badge: { position: "absolute", backgroundColor: "#0B0A12E6", borderRadius: 4, paddingHorizontal: 3 },
 });

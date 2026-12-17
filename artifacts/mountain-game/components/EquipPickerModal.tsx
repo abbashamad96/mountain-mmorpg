@@ -1,3 +1,4 @@
+import { statText } from "@/lib/items";
 import React, { useMemo } from "react";
 import {
   Modal,
@@ -84,16 +85,16 @@ export function EquipPickerModal({ slot, onClose, onEquip }: EquipPickerModalPro
                   <Text style={styles.itemStats}>{totalStatPoints(current)} pts</Text>
                   <View style={styles.statChipRow}>
                     {current.stats.strength > 0 && (
-                      <Text style={[styles.statChip, { color: Colors.game.red }]}>⚔{current.stats.strength}</Text>
+                      <Text style={[styles.statChip, { color: Colors.game.red }]}>⚔{statText(current, "strength")}</Text>
                     )}
                     {current.stats.health > 0 && (
-                      <Text style={[styles.statChip, { color: Colors.game.green }]}>♥{current.stats.health}</Text>
+                      <Text style={[styles.statChip, { color: Colors.game.green }]}>♥{statText(current, "health")}</Text>
                     )}
                     {current.stats.defence > 0 && (
-                      <Text style={[styles.statChip, { color: Colors.game.blue }]}>🛡{current.stats.defence}</Text>
+                      <Text style={[styles.statChip, { color: Colors.game.blue }]}>🛡{statText(current, "defence")}</Text>
                     )}
                     {current.stats.speed > 0 && (
-                      <Text style={[styles.statChip, { color: Colors.game.gold }]}>⚡{current.stats.speed}</Text>
+                      <Text style={[styles.statChip, { color: Colors.game.gold }]}>⚡{statText(current, "speed")}</Text>
                     )}
                     {current.percentStats.strength > 0 && (
                       <Text style={[styles.statChip, { color: Colors.game.red }]}>⚔+{(current.percentStats.strength * 100).toFixed(0)}%</Text>
@@ -157,16 +158,16 @@ export function EquipPickerModal({ slot, onClose, onEquip }: EquipPickerModalPro
                       {/* Stat chips */}
                       <View style={styles.statChipRow}>
                         {item.stats.strength > 0 && (
-                          <Text style={[styles.statChip, { color: Colors.game.red }]}>⚔{item.stats.strength}</Text>
+                          <Text style={[styles.statChip, { color: Colors.game.red }]}>⚔{statText(item, "strength")}</Text>
                         )}
                         {item.stats.health > 0 && (
-                          <Text style={[styles.statChip, { color: Colors.game.green }]}>♥{item.stats.health}</Text>
+                          <Text style={[styles.statChip, { color: Colors.game.green }]}>♥{statText(item, "health")}</Text>
                         )}
                         {item.stats.defence > 0 && (
-                          <Text style={[styles.statChip, { color: Colors.game.blue }]}>🛡{item.stats.defence}</Text>
+                          <Text style={[styles.statChip, { color: Colors.game.blue }]}>🛡{statText(item, "defence")}</Text>
                         )}
                         {item.stats.speed > 0 && (
-                          <Text style={[styles.statChip, { color: Colors.game.gold }]}>⚡{item.stats.speed}</Text>
+                          <Text style={[styles.statChip, { color: Colors.game.gold }]}>⚡{statText(item, "speed")}</Text>
                         )}
                         {item.percentStats.strength > 0 && (
                           <Text style={[styles.statChip, { color: Colors.game.red }]}>⚔+{(item.percentStats.strength * 100).toFixed(0)}%</Text>

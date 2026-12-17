@@ -1,3 +1,4 @@
+import { statText } from "@/lib/items";
 import React, { useState } from "react";
 import {
   Modal,
@@ -124,7 +125,7 @@ export function ItemBagModal({ item, onClose, onEquip, onSellOnAh, onSalvage, on
                     <View key={key} style={ss.statRow}>
                       <Text style={ss.statIcon}>{icon}</Text>
                       <Text style={ss.statLabel}>{label}</Text>
-                      <Text style={[ss.statVal, { color: Colors.game.green }]}>+{v}</Text>
+                      <Text style={[ss.statVal, { color: Colors.game.green }]}>+{statText(item, key)}</Text>
                     </View>
                   );
                 })}

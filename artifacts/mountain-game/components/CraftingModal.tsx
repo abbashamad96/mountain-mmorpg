@@ -600,7 +600,7 @@ const s = StyleSheet.create({
     borderTopLeftRadius: 20, borderTopRightRadius: 20,
     borderTopWidth: 1.5, borderLeftWidth: 1, borderRightWidth: 1,
     borderColor: Colors.game.gold + "55",
-    maxHeight: "92%",
+    height: "92%",
     overflow: "hidden",
   },
 

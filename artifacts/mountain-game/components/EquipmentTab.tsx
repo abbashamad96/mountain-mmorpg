@@ -1,3 +1,4 @@
+import { statText } from "@/lib/items";
 import React, { useState } from "react";
 import {
   Modal,
@@ -84,7 +85,7 @@ function EquippedItemDetail({
                 <View key={key} style={styles.statRow}>
                   <Text style={styles.statRowIcon}>{icon}</Text>
                   <Text style={styles.statRowLabel}>{label}</Text>
-                  <Text style={[styles.statRowVal, { color: Colors.game.green }]}>+{val}</Text>
+                  <Text style={[styles.statRowVal, { color: Colors.game.green }]}>+{statText(item, key)}</Text>
                 </View>
               );
             })}
@@ -201,16 +202,16 @@ export function EquipmentTab() {
                   {/* Per-item stat amounts */}
                   <View style={styles.slotStatRow}>
                     {item.stats.strength > 0 && (
-                      <Text style={[styles.slotStatTxt, { color: Colors.game.red }]}>⚔{item.stats.strength}</Text>
+                      <Text style={[styles.slotStatTxt, { color: Colors.game.red }]}>⚔{statText(item, "strength")}</Text>
                     )}
                     {item.stats.health > 0 && (
-                      <Text style={[styles.slotStatTxt, { color: Colors.game.green }]}>♥{item.stats.health}</Text>
+                      <Text style={[styles.slotStatTxt, { color: Colors.game.green }]}>♥{statText(item, "health")}</Text>
                     )}
                     {item.stats.defence > 0 && (
-                      <Text style={[styles.slotStatTxt, { color: Colors.game.blue }]}>🛡{item.stats.defence}</Text>
+                      <Text style={[styles.slotStatTxt, { color: Colors.game.blue }]}>🛡{statText(item, "defence")}</Text>
                     )}
                     {item.stats.speed > 0 && (
-                      <Text style={[styles.slotStatTxt, { color: Colors.game.gold }]}>⚡{item.stats.speed}</Text>
+                      <Text style={[styles.slotStatTxt, { color: Colors.game.gold }]}>⚡{statText(item, "speed")}</Text>
                     )}
                     {item.percentStats.strength > 0 && (
                       <Text style={[styles.slotStatTxt, { color: Colors.game.red }]}>⚔+{(item.percentStats.strength * 100).toFixed(0)}%</Text>

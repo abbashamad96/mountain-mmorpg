@@ -1163,6 +1163,7 @@ export default function GameScreen() {
   const [battleDrops, setBattleDrops] = useState<BattleDrop[]>([]);
   const [battleDropNpcName, setBattleDropNpcName] = useState("");
   const [showBattleDrops, setShowBattleDrops] = useState(false);
+  const autoStartChestId = useRef<string | null>(null);
   const [ahToasts, setAhToasts] = useState<AhToastData[]>([]);
   const [_showToolShop] = useState(false);
   const [showCrafting, setShowCrafting] = useState(false);
@@ -1971,6 +1972,7 @@ export default function GameScreen() {
             if (drop.collectable) {
               addDungeonChest(drop.chest);
             } else {
+              autoStartChestId.current = drop.chest.id;
               setAutoOpenChest(drop.chest);
               pendingDropCooldownRef.current = 400;
             }
@@ -1992,6 +1994,7 @@ export default function GameScreen() {
             if (drop.collectable) {
               addChestToBag(drop.chest);
             } else {
+              autoStartChestId.current = drop.chest.id;
               setAutoOpenChest(drop.chest);
               pendingDropCooldownRef.current = 400;
             }
@@ -2521,6 +2524,7 @@ export default function GameScreen() {
       {autoOpenChest && (
         <ChestOpenModal
           key={autoOpenChest.id}
+          autoStart={autoStartChestId.current === autoOpenChest.id}
           chest={autoOpenChest}
           playerLevel={char.level}
           onClose={autoOpenChestFromBag ? () => {
@@ -2977,6 +2981,7 @@ export default function GameScreen() {
         onOpenChest={char.inDungeon ? undefined : (chest) => {
           setShowBattleDrops(false);
           setBattleDrops([]);
+          autoStartChestId.current = chest.id;
           setAutoOpenChest(chest);
         }}
         onQuickSellMaterial={char.inDungeon ? undefined : handleQuickSellBattleDropMaterial}

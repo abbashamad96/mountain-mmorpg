@@ -1,5 +1,5 @@
 import type { SalvageResult } from "@/lib/salvaging";
-import React, { useRef, useState } from "react";
+import React, { useRef, useState, useEffect } from "react";
 import {
   Animated,
   Modal,
@@ -51,6 +51,8 @@ interface ChestOpenModalProps {
   onSellRevealedOnAh?: (drop: GameItem | Potion) => void;
   playerLevel?: number;
   onEquipItem?: (item: GameItem) => void;
+  /** Skip the "open chest" screen (the player already chose it). */
+  autoStart?: boolean;
   onSalvageItem?: (item: GameItem) => SalvageResult | null;
   onSellItemToNpc?: (item: GameItem) => void;
   onConsumePotion?: (potion: Potion) => void;
@@ -72,7 +74,7 @@ const OPEN_MESSAGES: Record<string, string> = {
 
 // ─── Component ──────────────────────────────────────────────────────────────
 
-export function ChestOpenModal({ chest, onClaim, onClose, onSellRevealedOnAh, playerLevel = 1, onEquipItem, onSalvageItem, onSellItemToNpc, onConsumePotion, onQuickSellChest }: ChestOpenModalProps) {
+export function ChestOpenModal({ chest, onClaim, onClose, onSellRevealedOnAh, playerLevel = 1, onEquipItem, onSalvageItem, onSellItemToNpc, onConsumePotion, onQuickSellChest, autoStart }: ChestOpenModalProps) {
   const { recordQuestEvent } = useMultiplayer();
   const [phase, setPhase] = useState<"idle" | "opening" | "revealed">("idle");
   const [revealedDrop, setRevealedDrop] = useState<FullChestDrop | null>(null);
@@ -134,6 +136,10 @@ export function ChestOpenModal({ chest, onClaim, onClose, onSellRevealedOnAh, pl
       ]).start();
     });
   }
+
+  useEffect(() => {
+    if (autoStart) handleOpen();
+  }, []);
 
   const dropRc = revealedDrop
     ? isTool(revealedDrop)

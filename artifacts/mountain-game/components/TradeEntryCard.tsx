@@ -1,3 +1,4 @@
+import { statText } from "@/lib/items";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Colors from "@/constants/colors";
@@ -15,10 +16,10 @@ interface TradeEntryCardProps {
   compact?: boolean;
 }
 
-function statText(item: any): string {
+function statSummary(item: any): string {
   const stats = ["strength", "health", "defence", "speed"]
     .filter((key) => Number(item?.stats?.[key] ?? 0) !== 0)
-    .map((key) => `${key.slice(0, 3)} +${item.stats[key]}`);
+    .map((key) => `${key.slice(0, 3)} +${statText(item, key as any)}`);
   const percentStats = ["strength", "health", "defence", "speed"]
     .filter((key) => Number(item?.percentStats?.[key] ?? 0) !== 0)
     .map((key) => `${key.slice(0, 3)} +${(item.percentStats[key] * 100).toFixed(0)}%`);
@@ -119,7 +120,7 @@ export function TradeEntryCard({ entry, compact = false }: TradeEntryCardProps) 
     image = <ItemImage slot={item.slot} rarity={item.rarity} quality={item.quality} tier={item.tier} size={imageSize} compact />;
     title = item.name ?? "Equipment";
     subtitle = `T${item.tier} · ${item.rarity} · ${item.quality} · ${item.slot}`;
-    details = statText(item) || "No stat bonuses";
+    details = statSummary(item) || "No stat bonuses";
   } else {
     image = <View style={[styles.invalidIcon, { borderColor: `${rarityColor}88` }]}><Text style={{ color: rarityColor }}>?</Text></View>;
     title = "Unavailable item";

@@ -362,11 +362,8 @@ function createQuest(
     ruby = ri >= 6 ? currency : 0,
     shards = ri < 6 ? currency : 0,
      count = ri === 6 ? 2 : ri === 7 ? (tier === 3 ? 6 : 4) : 1;
-  const contextMapId = validMapId(mapContext);
   const mapId = mapEligible.length
-    ? contextMapId && mapEligible.includes(contextMapId)
-      ? contextMapId
-      : mapEligible[Math.floor(Math.random() * mapEligible.length)]
+    ? mapEligible[Math.floor(Math.random() * mapEligible.length)]
     : undefined;
   const requirement = req[ri][tier][ci];
   const text = questText(category, mapId, requirement);

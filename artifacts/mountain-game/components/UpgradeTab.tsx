@@ -1,3 +1,4 @@
+import { statText } from "@/lib/items";
 import React, { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Colors from "@/constants/colors";
@@ -22,14 +23,13 @@ export function UpgradeTab() {
         const progress = item.upgradeProgress ?? 0;
         const stones = materials.filter((e) => e.material.type === stoneType(slot));
         const color = RARITY_COLORS[item.rarity];
-        const { strength, health, defence, speed } = item.stats;
         return (
           <View key={slot} style={[s.card, { borderColor: color + "66" }]}>
             <Pressable style={s.row} onPress={() => setOpen(open === slot ? null : slot)}>
               <ItemImage slot={item.slot} rarity={item.rarity} quality={item.quality} tier={item.tier} size={56} />
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={[s.name, { color }]}>{item.name} T{item.tier}</Text>
-                <Text style={s.dim}>STR {strength} · HP {health} · DEF {defence} · SPD {speed}</Text>
+                <Text style={s.dim}>STR {statText(item, "strength")} · HP {statText(item, "health")} · DEF {statText(item, "defence")} · SPD {statText(item, "speed")}</Text>
                 <View style={s.bar}>
                   <View style={[s.fill, { width: `${progress}%`, backgroundColor: color }]} />
                 </View>
