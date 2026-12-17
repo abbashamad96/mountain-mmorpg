@@ -1,8 +1,6 @@
 import React from "react";
-import { Image, StyleSheet, Text, View } from "react-native";
-import { ITEM_RARITY_COLORS, ItemQuality, ItemRarity, ItemSlot, ItemTier } from "@/lib/items";
-import { AmbientParticles } from "@/components/AmbientParticles";
-import { VERSION_PARTICLE_COLORS } from "@/context/GameContext";
+import { Image, View } from "react-native";
+import { ItemQuality, ItemRarity, ItemSlot, ItemTier } from "@/lib/items";
 
 // ─── Static require map (Metro bundler needs literal require calls) ────────────
 // 6 slots × 8 rarities = 48 images
@@ -74,16 +72,26 @@ export function getItemImageSource(slot: ItemSlot, rarity: ItemRarity) {
   return EQUIPMENT_SPLASH[slot][rarity];
 }
 
-// ─── Rarity effects ───────────────────────────────────────────────────────────
+// ─── Frame art (static PNGs: no animation, decoded once, shared by every tile) ─
 
-const RARITY_GLOW_RINGS: Record<ItemRarity, number> = {
-  Common: 0, Uncommon: 1, Rare: 1, Epic: 2,
-  Elite: 2, Legendary: 3, Superior: 3, Cosmic: 4,
+const FRAMES: Record<ItemRarity, any> = {
+  Common: require("../assets/images/frames/frame_common.png"),
+  Uncommon: require("../assets/images/frames/frame_uncommon.png"),
+  Rare: require("../assets/images/frames/frame_rare.png"),
+  Epic: require("../assets/images/frames/frame_epic.png"),
+  Elite: require("../assets/images/frames/frame_elite.png"),
+  Legendary: require("../assets/images/frames/frame_legendary.png"),
+  Superior: require("../assets/images/frames/frame_superior.png"),
+  Cosmic: require("../assets/images/frames/frame_cosmic.png"),
 };
-
-const RARITY_GLOW_OPACITY: Record<ItemRarity, number> = {
-  Common: 0.10, Uncommon: 0.18, Rare: 0.26, Epic: 0.36,
-  Elite: 0.42, Legendary: 0.52, Superior: 0.62, Cosmic: 0.78,
+const TIER_PIPS = {
+  1: require("../assets/images/frames/tier_1.png"),
+  2: require("../assets/images/frames/tier_2.png"),
+  3: require("../assets/images/frames/tier_3.png"),
+};
+const QUALITY_SASH = {
+  Good: require("../assets/images/frames/quality_good.png"),
+  Excellent: require("../assets/images/frames/quality_excellent.png"),
 };
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -97,58 +105,20 @@ interface ItemImageProps {
   compact?: boolean;
 }
 
-export function ItemImage({
-  slot, rarity, quality = "Basic", tier = 0, size = 80, compact = false,
-}: ItemImageProps) {
-  const rc = ITEM_RARITY_COLORS[rarity];
-  const rings = RARITY_GLOW_RINGS[rarity];
-  const baseOpacity = RARITY_GLOW_OPACITY[rarity];
-
-  const stars = quality === "Excellent" ? "★★" : quality === "Good" ? "★" : "";
-  // Frame colour = rarity only. Quality = stars (top left). Tier = badge (bottom right) + sparkles.
-  const frame = Math.max(2, Math.round(size * 0.045));
-  const imgSize = size * 0.92;
-  const imgOffset = (size - imgSize) / 2;
-  const fontSize = Math.max(8, Math.round(size * 0.13));
+export function ItemImage({ slot, rarity, quality = "Basic", tier = 0, size = 80 }: ItemImageProps) {
+  const full = { position: "absolute" as const, width: size, height: size };
+  const inset = size * 0.16;
 
   return (
-    <View style={[ss.root, { width: size, height: size }]}>
-      {rings > 1 && (
-        <View style={[ss.ring, {
-          width: size, height: size, borderRadius: size * 0.18,
-          borderColor: rc, borderWidth: 2, opacity: baseOpacity,
-        }]} />
-      )}
-      <View style={[ss.bg, {
-        width: imgSize, height: imgSize, borderRadius: imgSize * 0.16,
-        borderColor: rc, borderWidth: frame, top: imgOffset, left: imgOffset,
-      }]}>
-        <Image source={EQUIPMENT_SPLASH[slot][rarity]} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
-      </View>
-
-      {tier > 0 && (
-        <AmbientParticles color={VERSION_PARTICLE_COLORS[tier]} version={tier as 1 | 2 | 3} size={size} animated={false} />
-      )}
-
-      {stars !== "" && (
-        <View style={[ss.badge, { top: 0, left: 0 }]}>
-          <Text style={{ fontSize, color: quality === "Excellent" ? "#FDE047" : "#E5E7EB" }}>{stars}</Text>
-        </View>
-      )}
-      {tier > 0 && (
-        <View style={[ss.badge, { bottom: 0, right: 0, borderColor: VERSION_PARTICLE_COLORS[tier], borderWidth: 1 }]}>
-          <Text style={{ fontSize, color: "#FFF", fontWeight: "700" }}>T{tier}</Text>
-        </View>
-      )}
+    <View style={{ width: size, height: size }}>
+      <Image
+        source={EQUIPMENT_SPLASH[slot][rarity]}
+        style={{ position: "absolute", top: inset, left: inset, width: size - inset * 2, height: size - inset * 2 }}
+        resizeMode="cover"
+      />
+      <Image source={FRAMES[rarity]} style={full} />
+      {tier > 0 && <Image source={TIER_PIPS[tier as 1 | 2 | 3]} style={full} />}
+      {quality !== "Basic" && <Image source={QUALITY_SASH[quality]} style={full} />}
     </View>
   );
 }
-
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
-const ss = StyleSheet.create({
-  root:  { alignItems: "center", justifyContent: "center" },
-  ring:  { position: "absolute" },
-  bg:    { position: "absolute", overflow: "hidden" },
-  badge: { position: "absolute", backgroundColor: "#0B0A12E6", borderRadius: 4, paddingHorizontal: 3 },
-});
