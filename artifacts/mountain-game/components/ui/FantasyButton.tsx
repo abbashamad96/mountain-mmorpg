@@ -28,7 +28,7 @@ type Variant = "gold" | "ruby" | "sapphire" | "emerald" | "amethyst" | "ember" |
 type Size = "sm" | "md" | "lg";
 
 const VARIANT_GRAD: Record<Variant, readonly [string, string, ...string[]]> = {
-  gold: Colors.grad.goldButton,
+  gold: ["#FF9A3C", "#D9631C", "#9A3A0C"] as const,
   ruby: Colors.grad.ruby,
   sapphire: Colors.grad.sapphire,
   emerald: Colors.grad.emerald,
@@ -48,7 +48,7 @@ const VARIANT_BORDER: Record<Variant, string> = {
 };
 
 const VARIANT_TEXT: Record<Variant, string> = {
-  gold: "#3A2A0A",
+  gold: "#FFF6E0",
   ruby: "#FFE6E0",
   sapphire: "#EAF4FF",
   emerald: "#E6FFEE",
@@ -145,7 +145,7 @@ export function FantasyButton({
       ]}
     >
       <View style={[styles.rim, { borderRadius: sz.radius + 2 }]}>
-      <View style={[styles.frame, { borderRadius: sz.radius, borderColor: variant === "dark" ? accent : VARIANT_BORDER[variant] }]}>
+      <View style={[styles.frame, { borderRadius: sz.radius, borderColor: variant === "dark" ? Colors.game.goldDark : VARIANT_BORDER[variant] }]}>
         <LinearGradient
           colors={grad}
           start={{ x: 0, y: 0 }}

@@ -1,7 +1,7 @@
 import React from "react";
+import { FramedIcon } from "@/components/FramedIcon";
 import { Image, StyleSheet, View } from "react-native";
 import { ITEM_RARITY_COLORS, ItemRarity, ItemTier } from "@/lib/items";
-import { AmbientParticles } from "@/components/AmbientParticles";
 import { VERSION_PARTICLE_COLORS } from "@/context/GameContext";
 
 // ─── Static require map ───────────────────────────────────────────────────────
@@ -42,64 +42,11 @@ interface ChestImageProps {
   compact?: boolean;
 }
 
-export function ChestImage({ rarity, tier = 0, size = 80, compact = false }: ChestImageProps) {
-  const rc = ITEM_RARITY_COLORS[rarity];
-  const rings = RARITY_GLOW_RINGS[rarity];
-  const baseOpacity = RARITY_GLOW_OPACITY[rarity];
-
-  const imgSize = size * 0.90;
-  const imgOffset = (size - imgSize) / 2;
-
+export function ChestImage({ rarity, tier = 0, size = 80 }: ChestImageProps) {
   return (
-    <View style={[ss.root, { width: size, height: size }]}>
-      {/* Rarity glow rings */}
-      {Array.from({ length: rings }).map((_, i) => {
-        const s = size * (0.92 - i * 0.09);
-        const offset = (size - s) / 2;
-        return (
-          <View key={i} style={[ss.ring, {
-            width: s, height: s, borderRadius: s * 0.16,
-            borderColor: rc, opacity: baseOpacity - i * 0.12,
-            top: offset, left: offset,
-          }]} />
-        );
-      })}
-
-      {/* AI splash image */}
-      <View style={[ss.imgWrap, {
-        width: imgSize, height: imgSize,
-        borderRadius: imgSize * 0.16,
-        borderColor: rc + "55",
-        borderWidth: 1.5,
-        top: imgOffset, left: imgOffset,
-      }]}>
-        <Image
-          source={CHEST_SPLASH[rarity]}
-          style={{ width: "100%", height: "100%", borderRadius: imgSize * 0.16 }}
-          resizeMode="stretch"
-        />
-        {/* Rarity tint overlay */}
-        <View style={[ss.tint, { borderRadius: imgSize * 0.16, backgroundColor: rc + "1A" }]} />
-      </View>
-
-      {/* Tier ambient particle halo */}
-      {tier > 0 && (
-        <AmbientParticles
-          color={VERSION_PARTICLE_COLORS[tier]}
-          version={tier as 1 | 2 | 3}
-          size={size}
-          animated={false}
-        />
-      )}
-    </View>
+    <FramedIcon rarity={rarity} tier={tier} size={size}>
+      <Image source={CHEST_SPLASH[rarity]} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+    </FramedIcon>
   );
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
-const ss = StyleSheet.create({
-  root:    { alignItems: "center", justifyContent: "center" },
-  ring:    { position: "absolute", borderWidth: 1 },
-  imgWrap: { position: "absolute", overflow: "hidden" },
-  tint:    { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
-});

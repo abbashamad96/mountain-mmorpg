@@ -1,5 +1,6 @@
 import React from "react";
-import { Image, View } from "react-native";
+import { FramedIcon } from "@/components/FramedIcon";
+import { Image } from "react-native";
 import { ItemQuality, ItemRarity, ItemSlot, ItemTier } from "@/lib/items";
 
 // ─── Static require map (Metro bundler needs literal require calls) ────────────
@@ -72,28 +73,6 @@ export function getItemImageSource(slot: ItemSlot, rarity: ItemRarity) {
   return EQUIPMENT_SPLASH[slot][rarity];
 }
 
-// ─── Frame art (static PNGs: no animation, decoded once, shared by every tile) ─
-
-const FRAMES: Record<ItemRarity, any> = {
-  Common: require("../assets/images/frames/frame_common.png"),
-  Uncommon: require("../assets/images/frames/frame_uncommon.png"),
-  Rare: require("../assets/images/frames/frame_rare.png"),
-  Epic: require("../assets/images/frames/frame_epic.png"),
-  Elite: require("../assets/images/frames/frame_elite.png"),
-  Legendary: require("../assets/images/frames/frame_legendary.png"),
-  Superior: require("../assets/images/frames/frame_superior.png"),
-  Cosmic: require("../assets/images/frames/frame_cosmic.png"),
-};
-const TIER_PIPS = {
-  1: require("../assets/images/frames/tier_1.png"),
-  2: require("../assets/images/frames/tier_2.png"),
-  3: require("../assets/images/frames/tier_3.png"),
-};
-const QUALITY_SASH = {
-  Good: require("../assets/images/frames/quality_good.png"),
-  Excellent: require("../assets/images/frames/quality_excellent.png"),
-};
-
 // ─── Component ────────────────────────────────────────────────────────────────
 
 interface ItemImageProps {
@@ -106,19 +85,9 @@ interface ItemImageProps {
 }
 
 export function ItemImage({ slot, rarity, quality = "Basic", tier = 0, size = 80 }: ItemImageProps) {
-  const full = { position: "absolute" as const, width: size, height: size };
-  const inset = size * 0.16;
-
   return (
-    <View style={{ width: size, height: size }}>
-      <Image
-        source={EQUIPMENT_SPLASH[slot][rarity]}
-        style={{ position: "absolute", top: inset, left: inset, width: size - inset * 2, height: size - inset * 2 }}
-        resizeMode="cover"
-      />
-      <Image source={FRAMES[rarity]} style={full} />
-      {tier > 0 && <Image source={TIER_PIPS[tier as 1 | 2 | 3]} style={full} />}
-      {quality !== "Basic" && <Image source={QUALITY_SASH[quality]} style={full} />}
-    </View>
+    <FramedIcon rarity={rarity} tier={tier} quality={quality} size={size}>
+      <Image source={EQUIPMENT_SPLASH[slot][rarity]} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+    </FramedIcon>
   );
 }

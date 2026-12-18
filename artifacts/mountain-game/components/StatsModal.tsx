@@ -914,7 +914,17 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
           style={styles.sheet}
         >
           <MapBackdrop variant="sheet" />
-          <View style={styles.handle} />
+          <LinearGradient
+            colors={[Colors.game.goldDark, Colors.game.goldBright, Colors.game.goldDark]}
+            start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+            style={styles.sheetTrim}
+          />
+          <View style={styles.titleRow}>
+            <Text style={styles.titleTxt}>INVENTORY</Text>
+            <Pressable style={styles.titleClose} onPress={onClose} hitSlop={8} accessibilityLabel="Close inventory">
+              <Text style={styles.titleCloseTxt}>✕</Text>
+            </Pressable>
+          </View>
 
           {/* ── Tabs ────────────────────────────────────────────────────── */}
           <View style={styles.tabBar}>
@@ -1176,7 +1186,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
                     const typeColor = type === "Upgrade Stones" ? "#38BDF8" : TYPE_COLORS[type];
                     return (
                       <View key={type} style={styles.typeSection}>
-                        <Pressable style={[styles.typeHeader, { borderColor: typeColor }]} onPress={() => toggleSlot(type)}>
+                        <Pressable style={[styles.typeHeader, { borderColor: Colors.game.goldDark }]} onPress={() => toggleSlot(type)}>
                           <Text style={[styles.typeHeaderIcon, { color: typeColor }]}>{type === "Upgrade Stones" ? "🔷" : TYPE_ICONS[type]}</Text>
                           <Text style={[styles.typeHeaderName, { color: typeColor }]}>{type.toUpperCase()}</Text>
                           <View style={[styles.typeHeaderBadge, { backgroundColor: typeColor }]}>
@@ -1212,7 +1222,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
                   {/* ── Chests ── */}
                   {chestStacks.length > 0 && (
                     <View style={styles.typeSection}>
-                      <Pressable style={[styles.typeHeader, { borderColor: Colors.game.gold }]} onPress={() => toggleSlot("Chests")}>
+                      <Pressable style={[styles.typeHeader, { borderColor: Colors.game.goldDark }]} onPress={() => toggleSlot("Chests")}>
                         <Text style={[styles.typeHeaderIcon, { color: Colors.game.gold }]}>📦</Text>
                         <Text style={[styles.typeHeaderName, { color: Colors.game.gold }]}>CHESTS</Text>
                         <View style={[styles.typeHeaderBadge, { backgroundColor: Colors.game.gold }]}>
@@ -1247,7 +1257,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
                   {/* ── Potions ── */}
                   {potionStacks.length > 0 && (
                     <View style={styles.typeSection}>
-                      <Pressable style={[styles.typeHeader, { borderColor: Colors.game.purpleLight }]} onPress={() => toggleSlot("Potions")}>
+                      <Pressable style={[styles.typeHeader, { borderColor: Colors.game.goldDark }]} onPress={() => toggleSlot("Potions")}>
                         <Text style={[styles.typeHeaderIcon, { color: Colors.game.purpleLight }]}>⚗</Text>
                         <Text style={[styles.typeHeaderName, { color: Colors.game.purpleLight }]}>POTIONS</Text>
                         <View style={[styles.typeHeaderBadge, { backgroundColor: Colors.game.purpleLight }]}>
@@ -1297,7 +1307,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
                           const isOpen = expandedSlots.has(slot);
                           return (
                             <View key={slot} style={styles.typeSection}>
-                              <Pressable style={[styles.typeHeader, { borderColor: slotColor }]} onPress={() => toggleSlot(slot)}>
+                              <Pressable style={[styles.typeHeader, { borderColor: Colors.game.goldDark }]} onPress={() => toggleSlot(slot)}>
                                 <Text style={[styles.typeHeaderIcon, { color: slotColor }]}>{slotIcons[slot]}</Text>
                                 <Text style={[styles.typeHeaderName, { color: slotColor }]}>{slot.toUpperCase()}</Text>
                                 <View style={[styles.typeHeaderBadge, { backgroundColor: slotColor }]}>
@@ -1357,15 +1367,6 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
             </View>
           )}
 
-          <FantasyButton
-            style={styles.closeBtn}
-            size="md"
-            fullWidth
-            variant="dark"
-            icon="close"
-            label="CLOSE"
-            onPress={onClose}
-          />
         </LinearGradient>
       </View>
 
@@ -1511,6 +1512,15 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0,
     borderColor: Colors.game.gold + "55",
   },
+  sheetTrim: { position: "absolute", top: 0, left: 0, right: 0, height: 3 },
+  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", paddingTop: 6, paddingBottom: 12 },
+  titleTxt: { fontSize: 20, fontFamily: "Cinzel_700Bold", color: Colors.game.goldLight, letterSpacing: 3 },
+  titleClose: {
+    position: "absolute", right: 0, width: 38, height: 34, borderRadius: 10,
+    alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: Colors.game.goldDark,
+    backgroundColor: "#1A1410",
+  },
+  titleCloseTxt: { fontSize: 16, color: Colors.game.goldLight, fontFamily: "Cinzel_700Bold" },
   handle: {
     width: 44, height: 4,
     backgroundColor: Colors.game.gold + "66",

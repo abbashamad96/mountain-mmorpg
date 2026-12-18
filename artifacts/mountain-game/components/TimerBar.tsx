@@ -83,8 +83,8 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontFamily: "Cinzel_700Bold",
     color: Colors.game.green,
-    letterSpacing: 1.5,
-    width: 42,
+    letterSpacing: 1,
+    width: 52,
     textAlign: "right",
   },
 });

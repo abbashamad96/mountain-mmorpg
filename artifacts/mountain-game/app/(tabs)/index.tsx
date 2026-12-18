@@ -19,7 +19,7 @@ import ReanimatedNS, {
   withSequence,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { GemBar } from "@/components/ui";
+import { Emblem, EmblemName, GemBar } from "@/components/ui";
 import { AuctionHouseModal } from "@/components/AuctionHouseModal";
 import { AuthModal } from "@/components/AuthModal";
 import { OfflineOverlay } from "@/components/OfflineOverlay";
@@ -815,91 +815,66 @@ interface BottomTabBarProps {
   onPressAH: () => void;
   onPressInventory: () => void;
   onPressQuests: () => void;
-  onPressChat: () => void;
   onPressCraft: () => void;
-  onPressMaps: () => void;
+  onPressExplore: () => void;
+  exploring: boolean;
+  onExploreIn: () => void;
+  onExploreOut: () => void;
   bottomPad: number;
 }
 
 function TabButton({
-  icon,
+  emblem,
   label,
   color,
-  active,
-  badge,
-  badgeColor,
   onPress,
 }: {
-  icon: keyof typeof Feather.glyphMap;
+  emblem: EmblemName;
   label: string;
   color: string;
-  active?: boolean;
-  badge?: number;
-  badgeColor?: string;
-  onPress?: () => void;
+  onPress: () => void;
 }) {
   const scale = useSharedValue(1);
-  const lift = useSharedValue(0);
-  const animStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }, { translateY: lift.value }],
-  }));
-
-  const handleIn = () => {
-    scale.value = withTiming(0.88, { duration: 90 });
-    lift.value = withTiming(-3, { duration: 90 });
-  };
-  const handleOut = () => {
-    scale.value = withSequence(
-      withTiming(1.08, { duration: 110 }),
-      withTiming(1, { duration: 90 }),
-    );
-    lift.value = withTiming(0, { duration: 140 });
-  };
-  const handlePress = () => {
-    if (Platform.OS !== "web")
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    onPress?.();
-  };
-
+  const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
     <ReanimatedNS.View style={[tabBarStyles.tabWrap, animStyle]}>
       <Pressable
         style={tabBarStyles.tab}
-        onPress={onPress ? handlePress : undefined}
-        onPressIn={onPress ? handleIn : undefined}
-        onPressOut={onPress ? handleOut : undefined}
-        hitSlop={8}
+        onPress={() => {
+          if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+          onPress();
+        }}
+        onPressIn={() => { scale.value = withTiming(0.9, { duration: 90 }); }}
+        onPressOut={() => { scale.value = withSequence(withTiming(1.06, { duration: 100 }), withTiming(1, { duration: 80 })); }}
+        hitSlop={6}
       >
-        <View
-          style={[
-            tabBarStyles.iconBubble,
-            active && { borderColor: color, backgroundColor: color + "22" },
-          ]}
-        >
-          <Feather name={icon} size={20} color={color} />
-          {badge != null && badge > 0 && (
-            <View
-              style={[
-                tabBarStyles.badge,
-                { backgroundColor: badgeColor ?? Colors.game.purple },
-              ]}
-            >
-              <Text style={tabBarStyles.badgeText}>
-                {badge > 9 ? "9+" : String(badge)}
-              </Text>
-            </View>
-          )}
-        </View>
-        <Text
-          style={[
-            tabBarStyles.label,
-            { color: active ? color : Colors.game.textDim },
-          ]}
-        >
-          {label}
-        </Text>
+        <Emblem name={emblem} size={26} color={color} />
+        <Text style={[tabBarStyles.label, { color }]}>{label}</Text>
       </Pressable>
     </ReanimatedNS.View>
+  );
+}
+
+function ExploreDockButton({ onPress, busy, onPressIn, onPressOut }: {
+  onPress: () => void; busy: boolean; onPressIn: () => void; onPressOut: () => void;
+}) {
+  return (
+    <View style={tabBarStyles.exploreWrap} pointerEvents="box-none">
+      <View style={tabBarStyles.exploreGlow} pointerEvents="none" />
+      <Pressable
+        onPress={onPress}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
+        disabled={busy}
+        testID="scene-press-button"
+        style={({ pressed }) => [tabBarStyles.exploreBtn, pressed && { opacity: 0.85 }, busy && { opacity: 0.55 }]}
+      >
+        <LinearGradient colors={["#FF9A3C", "#B3420F"]} style={tabBarStyles.exploreFill}>
+          <Emblem name="sword" size={28} color="#FFF6E0" />
+        </LinearGradient>
+      </Pressable>
+      <Text style={tabBarStyles.exploreLabel}>{busy ? "EXPLORING" : "EXPLORE"}</Text>
+    </View>
   );
 }
 
@@ -907,117 +882,57 @@ function BottomTabBar({
   onPressAH,
   onPressInventory,
   onPressQuests,
-  onPressChat,
   onPressCraft,
-  onPressMaps,
+  onPressExplore,
+  exploring,
+  onExploreIn,
+  onExploreOut,
   bottomPad,
 }: BottomTabBarProps) {
   return (
-    <LinearGradient
-      colors={["rgba(31,24,19,0.88)", "rgba(10,8,7,0.97)"]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 0, y: 1 }}
-      style={[tabBarStyles.bar, { paddingBottom: Math.max(0, bottomPad - 2) }]}
-    >
+    <View style={[tabBarStyles.bar, { paddingBottom: Math.max(6, bottomPad) }]}>
+      <LinearGradient colors={["#2B2119", "#120E0B"]} style={StyleSheet.absoluteFill} />
       <LinearGradient
-        colors={["transparent", Colors.game.gold, "transparent"]}
+        colors={[Colors.game.goldDark, Colors.game.goldBright, Colors.game.goldDark]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={tabBarStyles.topTrim}
       />
-      <TabButton
-        icon="map"
-        label="Maps"
-        color={Colors.game.gold}
-        onPress={onPressMaps}
-      />
-      <TabButton
-        icon="shopping-bag"
-        label="Market"
-        color={Colors.game.goldLight}
-        onPress={onPressAH}
-      />
-      <TabButton
-        icon="filter"
-        label="Craft"
-        color={Colors.game.blueLight}
-        onPress={onPressCraft}
-      />
-      <TabButton
-        icon="package"
-        label="Inventory"
-        color={Colors.game.purpleLight}
-        onPress={onPressInventory}
-        badgeColor={Colors.game.purple}
-      />
-      <TabButton
-        icon="award"
-        label="Quests"
-        color={Colors.game.gold}
-        onPress={onPressQuests}
-      />
-      <TabButton
-        icon="message-circle"
-        label="Chat"
-        color={Colors.game.greenLight}
-        onPress={onPressChat}
-      />
-    </LinearGradient>
+      <TabButton emblem="bag" label="Bag" color={Colors.game.goldLight} onPress={onPressInventory} />
+      <TabButton emblem="anvil" label="Craft" color={Colors.game.goldLight} onPress={onPressCraft} />
+      <View style={{ flex: 1 }}>
+        <ExploreDockButton onPress={onPressExplore} busy={exploring} onPressIn={onExploreIn} onPressOut={onExploreOut} />
+      </View>
+      <TabButton emblem="coins" label="Market" color={Colors.game.goldLight} onPress={onPressAH} />
+      <TabButton emblem="scroll" label="Quests" color={Colors.game.goldLight} onPress={onPressQuests} />
+    </View>
   );
 }
 
 const tabBarStyles = StyleSheet.create({
   bar: {
     flexDirection: "row",
-    borderTopWidth: 1,
-    borderTopColor: Colors.game.gold + "55",
+    alignItems: "flex-end",
     paddingTop: 10,
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     position: "relative",
+    overflow: "visible",
   },
-  topTrim: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 1.5,
-    opacity: 0.6,
-  },
+  topTrim: { position: "absolute", top: 0, left: 0, right: 0, height: 3 },
   tabWrap: { flex: 1 },
-  tab: { alignItems: "center", justifyContent: "center", gap: 4 },
-  iconBubble: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1.5,
-    borderColor: "#3D2F22",
-    borderBottomWidth: 3,
-    borderBottomColor: "#050403",
-    backgroundColor: "rgba(10,8,7,0.78)",
-    position: "relative",
+  tab: { alignItems: "center", justifyContent: "center", gap: 4, paddingTop: 4 },
+  label: { fontSize: 10, fontFamily: "Cinzel_700Bold", letterSpacing: 0.4 },
+  exploreWrap: { alignItems: "center", marginTop: -34 },
+  exploreGlow: {
+    position: "absolute", top: -6, width: 92, height: 92, borderRadius: 46,
+    backgroundColor: "rgba(255,106,42,0.22)",
   },
-  label: {
-    fontSize: 9,
-    fontFamily: "Inter_600SemiBold",
-    color: Colors.game.textDim,
-    letterSpacing: 0.3,
+  exploreBtn: {
+    width: 70, height: 70, borderRadius: 35, borderWidth: 4, borderColor: Colors.game.goldLight,
+    shadowColor: "#FF6A2A", shadowOpacity: 0.7, shadowRadius: 10, shadowOffset: { width: 0, height: 2 }, elevation: 8,
   },
-  badge: {
-    position: "absolute",
-    top: -4,
-    right: -4,
-    borderRadius: 9,
-    minWidth: 16,
-    height: 16,
-    paddingHorizontal: 3,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1.5,
-    borderColor: Colors.game.background,
-  },
-  badgeText: { fontSize: 8, fontFamily: "Cinzel_700Bold", color: "#fff" },
+  exploreFill: { flex: 1, borderRadius: 31, alignItems: "center", justifyContent: "center" },
+  exploreLabel: { marginTop: 4, fontSize: 10, fontFamily: "Cinzel_700Bold", color: Colors.game.goldBright, letterSpacing: 1 },
 });
 
 export default function GameScreen() {
@@ -2223,6 +2138,24 @@ export default function GameScreen() {
           {/* Gold + activity badge + the single notification entry point */}
           <View style={styles.charRight}>
             <View style={styles.goldRow}>
+              {!char.inDungeon && (
+                <Pressable
+                  style={styles.notifBtn}
+                  onPress={() => setShowMapPicker(true)}
+                  hitSlop={4}
+                  accessibilityLabel="Open maps"
+                >
+                  <Emblem name="map" size={18} color={Colors.game.goldLight} />
+                </Pressable>
+              )}
+              <Pressable
+                style={styles.notifBtn}
+                onPress={() => setShowChat(true)}
+                hitSlop={4}
+                accessibilityLabel="Open chat"
+              >
+                <Emblem name="chat" size={18} color={Colors.game.goldLight} />
+              </Pressable>
               <Pressable
                 style={styles.notifBtn}
                 onPress={() => setShowCodex(true)}
@@ -2400,42 +2333,6 @@ export default function GameScreen() {
               }}
             />
           </View>
-          <View
-            style={[styles.exploreBtnWrap, { width: "80%" }]}
-            onLayout={(e) => setExploreBtnW(e.nativeEvent.layout.width)}
-          >
-            <Pressable
-              style={({ pressed }) => [
-                styles.exploreBtn,
-                pressed && styles.exploreBtnPressed,
-                isInteracting && styles.exploreBtnDisabled,
-              ]}
-              onPress={handleScenePress}
-              onPressIn={() => setExplorePressed(true)}
-              onPressOut={() => setExplorePressed(false)}
-              disabled={isInteracting}
-              testID="scene-press-button"
-            >
-              <Image
-                source={require("@/assets/ui/banner.png")}
-                style={[
-                  styles.exploreBtnBanner,
-                  {
-                    width: Math.min(exploreBtnW, 340) * 0.69615,
-                    height: Math.min(exploreBtnW, 340) * 0.69615 * (511 / 1347),
-                    left: (exploreBtnW - Math.min(exploreBtnW, 340) * 0.69615) / 2,
-                    marginTop: -(Math.min(exploreBtnW, 340) * 0.69615 * (511 / 1347)) / 2,
-                  },
-                ]}
-                resizeMode="contain"
-              />
-              <View style={styles.exploreBtnGrad}>
-                <Text style={styles.exploreBtnLabel}>
-                  {isInteracting ? "EXPLORING..." : "EXPLORE"}
-                </Text>
-              </View>
-            </Pressable>
-          </View>
         </View>
       </View>
 
@@ -2459,9 +2356,11 @@ export default function GameScreen() {
           setShowStats(true);
         }}
         onPressQuests={() => setShowQuests(true)}
-        onPressChat={() => setShowChat(true)}
         onPressCraft={() => setShowCrafting(true)}
-        onPressMaps={char.inDungeon ? () => {} : () => setShowMapPicker(true)}
+        onPressExplore={handleScenePress}
+        exploring={isInteracting}
+        onExploreIn={() => setExplorePressed(true)}
+        onExploreOut={() => setExplorePressed(false)}
         bottomPad={bottomPad}
       />
 
@@ -3009,8 +2908,8 @@ const styles = StyleSheet.create({
   characterCard: {
     paddingHorizontal: 16,
     paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.game.gold + "55",
+    borderBottomWidth: 3,
+    borderBottomColor: Colors.game.goldDark,
   },
   characterCardDungeon: {
     borderBottomColor: "#9000cc88",
@@ -3023,8 +2922,12 @@ const styles = StyleSheet.create({
     height: 52,
     borderRadius: 26,
     backgroundColor: Colors.game.surfaceAlt,
-    borderWidth: 2,
-    borderColor: Colors.game.gold + "88",
+    borderWidth: 3,
+    borderColor: Colors.game.goldBright,
+    shadowColor: "#FFB45A",
+    shadowOpacity: 0.55,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 0 },
     alignItems: "center",
     justifyContent: "center",
   },
@@ -3034,17 +2937,17 @@ const styles = StyleSheet.create({
     color: Colors.game.gold,
   },
   levelBadge: {
-    backgroundColor: Colors.game.gold + "22",
-    borderRadius: 8,
-    paddingHorizontal: 6,
+    backgroundColor: "#B3420F",
+    borderRadius: 9,
+    paddingHorizontal: 8,
     paddingVertical: 2,
-    borderWidth: 1,
-    borderColor: Colors.game.gold + "55",
+    borderWidth: 2,
+    borderColor: Colors.game.goldBright,
   },
   levelBadgeText: {
     fontSize: 10,
     fontFamily: "Cinzel_700Bold",
-    color: Colors.game.gold,
+    color: "#FFF6E0",
   },
   statBubble: {
     position: "absolute",
@@ -3066,8 +2969,8 @@ const styles = StyleSheet.create({
   charName: {
     fontSize: 16,
     fontFamily: "Cinzel_700Bold",
-    color: Colors.game.text,
-    letterSpacing: 0.2,
+    color: Colors.game.goldLight,
+    letterSpacing: 0.4,
   },
   charScene: {
     fontSize: 11,
@@ -3090,8 +2993,8 @@ const styles = StyleSheet.create({
   },
   notifBtn: {
     position: "relative",
-    width: 34,
-    height: 34,
+    width: 30,
+    height: 30,
     borderRadius: 9,
     alignItems: "center",
     justifyContent: "center",

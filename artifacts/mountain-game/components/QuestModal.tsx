@@ -86,7 +86,7 @@ export function QuestModal(props: Props) {
         <View style={styles.overlay}>
           <OrnatePanel
             accent={Colors.game.gold}
-            glow
+            corners={false}
             padding={14}
             style={styles.panel}
             contentStyle={styles.content}
@@ -212,7 +212,7 @@ export function QuestModal(props: Props) {
         <View style={styles.overlay}>
           <OrnatePanel
             accent={Colors.game.gold}
-            glow
+            corners={false}
             padding={20}
             style={styles.dialog}
             contentStyle={styles.content}

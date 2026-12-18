@@ -1,4 +1,5 @@
 import React from "react";
+import { FramedIcon } from "@/components/FramedIcon";
 import { Image, StyleSheet, View } from "react-native";
 import { ItemRarity } from "@/lib/items";
 import { GatheringTool, TOOL_RARITY_COLORS, ToolType } from "@/lib/tools";
@@ -57,32 +58,12 @@ interface ToolImageProps {
   compact?: boolean;
 }
 
-export function ToolImage({ type, rarity, size = 64, compact }: ToolImageProps) {
-  const color = TOOL_RARITY_COLORS[rarity] ?? "#9CA3AF";
+export function ToolImage({ type, rarity, size = 64 }: ToolImageProps) {
   const src = TOOL_IMAGES[type]?.[rarity];
-  const pad = compact ? 2 : 4;
-  const innerSize = size - pad * 2 - 3;
   return (
-    <View
-      style={[
-        styles.frame,
-        {
-          width: size,
-          height: size,
-          borderColor: color + "99",
-          padding: pad,
-          shadowColor: color,
-        },
-      ]}
-    >
-      {src && (
-        <Image
-          source={src}
-          style={{ width: innerSize, height: innerSize, borderRadius: compact ? 4 : 7 }}
-          resizeMode="cover"
-        />
-      )}
-    </View>
+    <FramedIcon rarity={rarity} size={size}>
+      {src && <Image source={src} style={{ width: "100%", height: "100%" }} resizeMode="cover" />}
+    </FramedIcon>
   );
 }
 
@@ -90,15 +71,3 @@ export function ToolCard({ tool, size = 64 }: { tool: GatheringTool; size?: numb
   return <ToolImage type={tool.type} rarity={tool.rarity} size={size} />;
 }
 
-const styles = StyleSheet.create({
-  frame: {
-    borderWidth: 1.5,
-    borderRadius: 11,
-    backgroundColor: "rgba(0,0,0,0.55)",
-    alignItems: "center",
-    justifyContent: "center",
-    shadowOpacity: 0.35,
-    shadowRadius: 6,
-    elevation: 4,
-  },
-});

@@ -1,0 +1,1335 @@
+diff --git a/artifacts/mountain-game/app/(tabs)/index.tsx b/artifacts/mountain-game/app/(tabs)/index.tsx
+index 0d7dc3b..27bbc07 100644
+--- a/artifacts/mountain-game/app/(tabs)/index.tsx
++++ b/artifacts/mountain-game/app/(tabs)/index.tsx
+@@ -19,7 +19,7 @@ import ReanimatedNS, {
+   withSequence,
+ } from "react-native-reanimated";
+ import { useSafeAreaInsets } from "react-native-safe-area-context";
+-import { GemBar } from "@/components/ui";
++import { Emblem, EmblemName, GemBar } from "@/components/ui";
+ import { AuctionHouseModal } from "@/components/AuctionHouseModal";
+ import { AuthModal } from "@/components/AuthModal";
+ import { OfflineOverlay } from "@/components/OfflineOverlay";
+@@ -815,209 +815,124 @@ interface BottomTabBarProps {
+   onPressAH: () => void;
+   onPressInventory: () => void;
+   onPressQuests: () => void;
+-  onPressChat: () => void;
+   onPressCraft: () => void;
+-  onPressMaps: () => void;
++  onPressExplore: () => void;
++  exploring: boolean;
++  onExploreIn: () => void;
++  onExploreOut: () => void;
+   bottomPad: number;
+ }
+ 
+ function TabButton({
+-  icon,
++  emblem,
+   label,
+   color,
+-  active,
+-  badge,
+-  badgeColor,
+   onPress,
+ }: {
+-  icon: keyof typeof Feather.glyphMap;
++  emblem: EmblemName;
+   label: string;
+   color: string;
+-  active?: boolean;
+-  badge?: number;
+-  badgeColor?: string;
+-  onPress?: () => void;
++  onPress: () => void;
+ }) {
+   const scale = useSharedValue(1);
+-  const lift = useSharedValue(0);
+-  const animStyle = useAnimatedStyle(() => ({
+-    transform: [{ scale: scale.value }, { translateY: lift.value }],
+-  }));
+-
+-  const handleIn = () => {
+-    scale.value = withTiming(0.88, { duration: 90 });
+-    lift.value = withTiming(-3, { duration: 90 });
+-  };
+-  const handleOut = () => {
+-    scale.value = withSequence(
+-      withTiming(1.08, { duration: 110 }),
+-      withTiming(1, { duration: 90 }),
+-    );
+-    lift.value = withTiming(0, { duration: 140 });
+-  };
+-  const handlePress = () => {
+-    if (Platform.OS !== "web")
+-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+-    onPress?.();
+-  };
+-
++  const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+   return (
+     <ReanimatedNS.View style={[tabBarStyles.tabWrap, animStyle]}>
+       <Pressable
+         style={tabBarStyles.tab}
+-        onPress={onPress ? handlePress : undefined}
+-        onPressIn={onPress ? handleIn : undefined}
+-        onPressOut={onPress ? handleOut : undefined}
+-        hitSlop={8}
++        onPress={() => {
++          if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
++          onPress();
++        }}
++        onPressIn={() => { scale.value = withTiming(0.9, { duration: 90 }); }}
++        onPressOut={() => { scale.value = withSequence(withTiming(1.06, { duration: 100 }), withTiming(1, { duration: 80 })); }}
++        hitSlop={6}
+       >
+-        <View
+-          style={[
+-            tabBarStyles.iconBubble,
+-            active && { borderColor: color, backgroundColor: color + "22" },
+-          ]}
+-        >
+-          <Feather name={icon} size={20} color={color} />
+-          {badge != null && badge > 0 && (
+-            <View
+-              style={[
+-                tabBarStyles.badge,
+-                { backgroundColor: badgeColor ?? Colors.game.purple },
+-              ]}
+-            >
+-              <Text style={tabBarStyles.badgeText}>
+-                {badge > 9 ? "9+" : String(badge)}
+-              </Text>
+-            </View>
+-          )}
+-        </View>
+-        <Text
+-          style={[
+-            tabBarStyles.label,
+-            { color: active ? color : Colors.game.textDim },
+-          ]}
+-        >
+-          {label}
+-        </Text>
++        <Emblem name={emblem} size={26} color={color} />
++        <Text style={[tabBarStyles.label, { color }]}>{label}</Text>
+       </Pressable>
+     </ReanimatedNS.View>
+   );
+ }
+ 
++function ExploreDockButton({ onPress, busy, onPressIn, onPressOut }: {
++  onPress: () => void; busy: boolean; onPressIn: () => void; onPressOut: () => void;
++}) {
++  return (
++    <View style={tabBarStyles.exploreWrap} pointerEvents="box-none">
++      <View style={tabBarStyles.exploreGlow} pointerEvents="none" />
++      <Pressable
++        onPress={onPress}
++        onPressIn={onPressIn}
++        onPressOut={onPressOut}
++        disabled={busy}
++        testID="scene-press-button"
++        style={({ pressed }) => [tabBarStyles.exploreBtn, pressed && { opacity: 0.85 }, busy && { opacity: 0.55 }]}
++      >
++        <LinearGradient colors={["#FF9A3C", "#B3420F"]} style={tabBarStyles.exploreFill}>
++          <Emblem name="sword" size={28} color="#FFF6E0" />
++        </LinearGradient>
++      </Pressable>
++      <Text style={tabBarStyles.exploreLabel}>{busy ? "EXPLORING" : "EXPLORE"}</Text>
++    </View>
++  );
++}
++
+ function BottomTabBar({
+   onPressAH,
+   onPressInventory,
+   onPressQuests,
+-  onPressChat,
+   onPressCraft,
+-  onPressMaps,
++  onPressExplore,
++  exploring,
++  onExploreIn,
++  onExploreOut,
+   bottomPad,
+ }: BottomTabBarProps) {
+   return (
+-    <LinearGradient
+-      colors={["rgba(31,24,19,0.88)", "rgba(10,8,7,0.97)"]}
+-      start={{ x: 0, y: 0 }}
+-      end={{ x: 0, y: 1 }}
+-      style={[tabBarStyles.bar, { paddingBottom: Math.max(0, bottomPad - 2) }]}
+-    >
++    <View style={[tabBarStyles.bar, { paddingBottom: Math.max(6, bottomPad) }]}>
++      <LinearGradient colors={["#2B2119", "#120E0B"]} style={StyleSheet.absoluteFill} />
+       <LinearGradient
+-        colors={["transparent", Colors.game.gold, "transparent"]}
++        colors={[Colors.game.goldDark, Colors.game.goldBright, Colors.game.goldDark]}
+         start={{ x: 0, y: 0 }}
+         end={{ x: 1, y: 0 }}
+         style={tabBarStyles.topTrim}
+       />
+-      <TabButton
+-        icon="map"
+-        label="Maps"
+-        color={Colors.game.gold}
+-        onPress={onPressMaps}
+-      />
+-      <TabButton
+-        icon="shopping-bag"
+-        label="Market"
+-        color={Colors.game.goldLight}
+-        onPress={onPressAH}
+-      />
+-      <TabButton
+-        icon="filter"
+-        label="Craft"
+-        color={Colors.game.blueLight}
+-        onPress={onPressCraft}
+-      />
+-      <TabButton
+-        icon="package"
+-        label="Inventory"
+-        color={Colors.game.purpleLight}
+-        onPress={onPressInventory}
+-        badgeColor={Colors.game.purple}
+-      />
+-      <TabButton
+-        icon="award"
+-        label="Quests"
+-        color={Colors.game.gold}
+-        onPress={onPressQuests}
+-      />
+-      <TabButton
+-        icon="message-circle"
+-        label="Chat"
+-        color={Colors.game.greenLight}
+-        onPress={onPressChat}
+-      />
+-    </LinearGradient>
++      <TabButton emblem="bag" label="Bag" color={Colors.game.goldLight} onPress={onPressInventory} />
++      <TabButton emblem="anvil" label="Craft" color={Colors.game.goldLight} onPress={onPressCraft} />
++      <View style={{ flex: 1 }}>
++        <ExploreDockButton onPress={onPressExplore} busy={exploring} onPressIn={onExploreIn} onPressOut={onExploreOut} />
++      </View>
++      <TabButton emblem="coins" label="Market" color={Colors.game.goldLight} onPress={onPressAH} />
++      <TabButton emblem="scroll" label="Quests" color={Colors.game.goldLight} onPress={onPressQuests} />
++    </View>
+   );
+ }
+ 
+ const tabBarStyles = StyleSheet.create({
+   bar: {
+     flexDirection: "row",
+-    borderTopWidth: 1,
+-    borderTopColor: Colors.game.gold + "55",
++    alignItems: "flex-end",
+     paddingTop: 10,
+-    paddingHorizontal: 8,
++    paddingHorizontal: 6,
+     position: "relative",
++    overflow: "visible",
+   },
+-  topTrim: {
+-    position: "absolute",
+-    top: 0,
+-    left: 0,
+-    right: 0,
+-    height: 1.5,
+-    opacity: 0.6,
+-  },
++  topTrim: { position: "absolute", top: 0, left: 0, right: 0, height: 3 },
+   tabWrap: { flex: 1 },
+-  tab: { alignItems: "center", justifyContent: "center", gap: 4 },
+-  iconBubble: {
+-    width: 42,
+-    height: 42,
+-    borderRadius: 12,
+-    alignItems: "center",
+-    justifyContent: "center",
+-    borderWidth: 1.5,
+-    borderColor: "#3D2F22",
+-    borderBottomWidth: 3,
+-    borderBottomColor: "#050403",
+-    backgroundColor: "rgba(10,8,7,0.78)",
+-    position: "relative",
+-  },
+-  label: {
+-    fontSize: 9,
+-    fontFamily: "Inter_600SemiBold",
+-    color: Colors.game.textDim,
+-    letterSpacing: 0.3,
++  tab: { alignItems: "center", justifyContent: "center", gap: 4, paddingTop: 4 },
++  label: { fontSize: 10, fontFamily: "Cinzel_700Bold", letterSpacing: 0.4 },
++  exploreWrap: { alignItems: "center", marginTop: -34 },
++  exploreGlow: {
++    position: "absolute", top: -6, width: 92, height: 92, borderRadius: 46,
++    backgroundColor: "rgba(255,106,42,0.22)",
+   },
+-  badge: {
+-    position: "absolute",
+-    top: -4,
+-    right: -4,
+-    borderRadius: 9,
+-    minWidth: 16,
+-    height: 16,
+-    paddingHorizontal: 3,
+-    alignItems: "center",
+-    justifyContent: "center",
+-    borderWidth: 1.5,
+-    borderColor: Colors.game.background,
++  exploreBtn: {
++    width: 70, height: 70, borderRadius: 35, borderWidth: 4, borderColor: Colors.game.goldLight,
++    shadowColor: "#FF6A2A", shadowOpacity: 0.7, shadowRadius: 10, shadowOffset: { width: 0, height: 2 }, elevation: 8,
+   },
+-  badgeText: { fontSize: 8, fontFamily: "Cinzel_700Bold", color: "#fff" },
++  exploreFill: { flex: 1, borderRadius: 31, alignItems: "center", justifyContent: "center" },
++  exploreLabel: { marginTop: 4, fontSize: 10, fontFamily: "Cinzel_700Bold", color: Colors.game.goldBright, letterSpacing: 1 },
+ });
+ 
+ export default function GameScreen() {
+@@ -2223,6 +2138,24 @@ export default function GameScreen() {
+           {/* Gold + activity badge + the single notification entry point */}
+           <View style={styles.charRight}>
+             <View style={styles.goldRow}>
++              {!char.inDungeon && (
++                <Pressable
++                  style={styles.notifBtn}
++                  onPress={() => setShowMapPicker(true)}
++                  hitSlop={4}
++                  accessibilityLabel="Open maps"
++                >
++                  <Emblem name="map" size={18} color={Colors.game.goldLight} />
++                </Pressable>
++              )}
++              <Pressable
++                style={styles.notifBtn}
++                onPress={() => setShowChat(true)}
++                hitSlop={4}
++                accessibilityLabel="Open chat"
++              >
++                <Emblem name="chat" size={18} color={Colors.game.goldLight} />
++              </Pressable>
+               <Pressable
+                 style={styles.notifBtn}
+                 onPress={() => setShowCodex(true)}
+@@ -2400,42 +2333,6 @@ export default function GameScreen() {
+               }}
+             />
+           </View>
+-          <View
+-            style={[styles.exploreBtnWrap, { width: "80%" }]}
+-            onLayout={(e) => setExploreBtnW(e.nativeEvent.layout.width)}
+-          >
+-            <Pressable
+-              style={({ pressed }) => [
+-                styles.exploreBtn,
+-                pressed && styles.exploreBtnPressed,
+-                isInteracting && styles.exploreBtnDisabled,
+-              ]}
+-              onPress={handleScenePress}
+-              onPressIn={() => setExplorePressed(true)}
+-              onPressOut={() => setExplorePressed(false)}
+-              disabled={isInteracting}
+-              testID="scene-press-button"
+-            >
+-              <Image
+-                source={require("@/assets/ui/banner.png")}
+-                style={[
+-                  styles.exploreBtnBanner,
+-                  {
+-                    width: Math.min(exploreBtnW, 340) * 0.69615,
+-                    height: Math.min(exploreBtnW, 340) * 0.69615 * (511 / 1347),
+-                    left: (exploreBtnW - Math.min(exploreBtnW, 340) * 0.69615) / 2,
+-                    marginTop: -(Math.min(exploreBtnW, 340) * 0.69615 * (511 / 1347)) / 2,
+-                  },
+-                ]}
+-                resizeMode="contain"
+-              />
+-              <View style={styles.exploreBtnGrad}>
+-                <Text style={styles.exploreBtnLabel}>
+-                  {isInteracting ? "EXPLORING..." : "EXPLORE"}
+-                </Text>
+-              </View>
+-            </Pressable>
+-          </View>
+         </View>
+       </View>
+ 
+@@ -2459,9 +2356,11 @@ export default function GameScreen() {
+           setShowStats(true);
+         }}
+         onPressQuests={() => setShowQuests(true)}
+-        onPressChat={() => setShowChat(true)}
+         onPressCraft={() => setShowCrafting(true)}
+-        onPressMaps={char.inDungeon ? () => {} : () => setShowMapPicker(true)}
++        onPressExplore={handleScenePress}
++        exploring={isInteracting}
++        onExploreIn={() => setExplorePressed(true)}
++        onExploreOut={() => setExplorePressed(false)}
+         bottomPad={bottomPad}
+       />
+ 
+@@ -3009,8 +2908,8 @@ const styles = StyleSheet.create({
+   characterCard: {
+     paddingHorizontal: 16,
+     paddingBottom: 12,
+-    borderBottomWidth: 1,
+-    borderBottomColor: Colors.game.gold + "55",
++    borderBottomWidth: 3,
++    borderBottomColor: Colors.game.goldDark,
+   },
+   characterCardDungeon: {
+     borderBottomColor: "#9000cc88",
+@@ -3023,8 +2922,12 @@ const styles = StyleSheet.create({
+     height: 52,
+     borderRadius: 26,
+     backgroundColor: Colors.game.surfaceAlt,
+-    borderWidth: 2,
+-    borderColor: Colors.game.gold + "88",
++    borderWidth: 3,
++    borderColor: Colors.game.goldBright,
++    shadowColor: "#FFB45A",
++    shadowOpacity: 0.55,
++    shadowRadius: 8,
++    shadowOffset: { width: 0, height: 0 },
+     alignItems: "center",
+     justifyContent: "center",
+   },
+@@ -3034,17 +2937,17 @@ const styles = StyleSheet.create({
+     color: Colors.game.gold,
+   },
+   levelBadge: {
+-    backgroundColor: Colors.game.gold + "22",
+-    borderRadius: 8,
+-    paddingHorizontal: 6,
++    backgroundColor: "#B3420F",
++    borderRadius: 9,
++    paddingHorizontal: 8,
+     paddingVertical: 2,
+-    borderWidth: 1,
+-    borderColor: Colors.game.gold + "55",
++    borderWidth: 2,
++    borderColor: Colors.game.goldBright,
+   },
+   levelBadgeText: {
+     fontSize: 10,
+     fontFamily: "Cinzel_700Bold",
+-    color: Colors.game.gold,
++    color: "#FFF6E0",
+   },
+   statBubble: {
+     position: "absolute",
+@@ -3066,8 +2969,8 @@ const styles = StyleSheet.create({
+   charName: {
+     fontSize: 16,
+     fontFamily: "Cinzel_700Bold",
+-    color: Colors.game.text,
+-    letterSpacing: 0.2,
++    color: Colors.game.goldLight,
++    letterSpacing: 0.4,
+   },
+   charScene: {
+     fontSize: 11,
+@@ -3090,8 +2993,8 @@ const styles = StyleSheet.create({
+   },
+   notifBtn: {
+     position: "relative",
+-    width: 34,
+-    height: 34,
++    width: 30,
++    height: 30,
+     borderRadius: 9,
+     alignItems: "center",
+     justifyContent: "center",
+diff --git a/artifacts/mountain-game/components/ChestImage.tsx b/artifacts/mountain-game/components/ChestImage.tsx
+index ce6d4b7..f308ddf 100644
+--- a/artifacts/mountain-game/components/ChestImage.tsx
++++ b/artifacts/mountain-game/components/ChestImage.tsx
+@@ -1,7 +1,7 @@
+ import React from "react";
++import { FramedIcon } from "@/components/FramedIcon";
+ import { Image, StyleSheet, View } from "react-native";
+ import { ITEM_RARITY_COLORS, ItemRarity, ItemTier } from "@/lib/items";
+-import { AmbientParticles } from "@/components/AmbientParticles";
+ import { VERSION_PARTICLE_COLORS } from "@/context/GameContext";
+ 
+ // ─── Static require map ───────────────────────────────────────────────────────
+@@ -42,64 +42,11 @@ interface ChestImageProps {
+   compact?: boolean;
+ }
+ 
+-export function ChestImage({ rarity, tier = 0, size = 80, compact = false }: ChestImageProps) {
+-  const rc = ITEM_RARITY_COLORS[rarity];
+-  const rings = RARITY_GLOW_RINGS[rarity];
+-  const baseOpacity = RARITY_GLOW_OPACITY[rarity];
+-
+-  const imgSize = size * 0.90;
+-  const imgOffset = (size - imgSize) / 2;
+-
++export function ChestImage({ rarity, tier = 0, size = 80 }: ChestImageProps) {
+   return (
+-    <View style={[ss.root, { width: size, height: size }]}>
+-      {/* Rarity glow rings */}
+-      {Array.from({ length: rings }).map((_, i) => {
+-        const s = size * (0.92 - i * 0.09);
+-        const offset = (size - s) / 2;
+-        return (
+-          <View key={i} style={[ss.ring, {
+-            width: s, height: s, borderRadius: s * 0.16,
+-            borderColor: rc, opacity: baseOpacity - i * 0.12,
+-            top: offset, left: offset,
+-          }]} />
+-        );
+-      })}
+-
+-      {/* AI splash image */}
+-      <View style={[ss.imgWrap, {
+-        width: imgSize, height: imgSize,
+-        borderRadius: imgSize * 0.16,
+-        borderColor: rc + "55",
+-        borderWidth: 1.5,
+-        top: imgOffset, left: imgOffset,
+-      }]}>
+-        <Image
+-          source={CHEST_SPLASH[rarity]}
+-          style={{ width: "100%", height: "100%", borderRadius: imgSize * 0.16 }}
+-          resizeMode="stretch"
+-        />
+-        {/* Rarity tint overlay */}
+-        <View style={[ss.tint, { borderRadius: imgSize * 0.16, backgroundColor: rc + "1A" }]} />
+-      </View>
+-
+-      {/* Tier ambient particle halo */}
+-      {tier > 0 && (
+-        <AmbientParticles
+-          color={VERSION_PARTICLE_COLORS[tier]}
+-          version={tier as 1 | 2 | 3}
+-          size={size}
+-          animated={false}
+-        />
+-      )}
+-    </View>
++    <FramedIcon rarity={rarity} tier={tier} size={size}>
++      <Image source={CHEST_SPLASH[rarity]} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
++    </FramedIcon>
+   );
+ }
+ 
+-// ─── Styles ───────────────────────────────────────────────────────────────────
+-
+-const ss = StyleSheet.create({
+-  root:    { alignItems: "center", justifyContent: "center" },
+-  ring:    { position: "absolute", borderWidth: 1 },
+-  imgWrap: { position: "absolute", overflow: "hidden" },
+-  tint:    { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
+-});
+diff --git a/artifacts/mountain-game/components/FramedIcon.tsx b/artifacts/mountain-game/components/FramedIcon.tsx
+new file mode 100644
+index 0000000..e15773d
+--- /dev/null
++++ b/artifacts/mountain-game/components/FramedIcon.tsx
+@@ -0,0 +1,48 @@
++import React, { ReactNode } from "react";
++import { Image, View } from "react-native";
++import { ItemRarity } from "@/lib/items";
++
++// Static PNG overlays: no animation, decoded once and shared by every icon.
++const FRAMES: Record<ItemRarity, any> = {
++  Common: require("../assets/images/frames/frame_common.png"),
++  Uncommon: require("../assets/images/frames/frame_uncommon.png"),
++  Rare: require("../assets/images/frames/frame_rare.png"),
++  Epic: require("../assets/images/frames/frame_epic.png"),
++  Elite: require("../assets/images/frames/frame_elite.png"),
++  Legendary: require("../assets/images/frames/frame_legendary.png"),
++  Superior: require("../assets/images/frames/frame_superior.png"),
++  Cosmic: require("../assets/images/frames/frame_cosmic.png"),
++};
++const TIER_PIPS: Record<number, any> = {
++  1: require("../assets/images/frames/tier_1.png"),
++  2: require("../assets/images/frames/tier_2.png"),
++  3: require("../assets/images/frames/tier_3.png"),
++};
++const QUALITY_SASH: Record<string, any> = {
++  Good: require("../assets/images/frames/quality_good.png"),
++  Excellent: require("../assets/images/frames/quality_excellent.png"),
++};
++
++interface FramedIconProps {
++  rarity: ItemRarity;
++  size: number;
++  tier?: number;
++  quality?: string;
++  /** The art, drawn inside the frame window. */
++  children: ReactNode;
++}
++
++export function FramedIcon({ rarity, size, tier = 0, quality, children }: FramedIconProps) {
++  const full = { position: "absolute" as const, width: size, height: size };
++  const inset = size * 0.16;
++  return (
++    <View style={{ width: size, height: size }}>
++      <View style={{ position: "absolute", top: inset, left: inset, width: size - inset * 2, height: size - inset * 2 }}>
++        {children}
++      </View>
++      <Image source={FRAMES[rarity]} style={full} />
++      {tier > 0 && <Image source={TIER_PIPS[tier]} style={full} />}
++      {quality && QUALITY_SASH[quality] ? <Image source={QUALITY_SASH[quality]} style={full} /> : null}
++    </View>
++  );
++}
+diff --git a/artifacts/mountain-game/components/ItemImage.tsx b/artifacts/mountain-game/components/ItemImage.tsx
+index 84ff55e..ee32e6d 100644
+--- a/artifacts/mountain-game/components/ItemImage.tsx
++++ b/artifacts/mountain-game/components/ItemImage.tsx
+@@ -1,5 +1,6 @@
+ import React from "react";
+-import { Image, View } from "react-native";
++import { FramedIcon } from "@/components/FramedIcon";
++import { Image } from "react-native";
+ import { ItemQuality, ItemRarity, ItemSlot, ItemTier } from "@/lib/items";
+ 
+ // ─── Static require map (Metro bundler needs literal require calls) ────────────
+@@ -72,28 +73,6 @@ export function getItemImageSource(slot: ItemSlot, rarity: ItemRarity) {
+   return EQUIPMENT_SPLASH[slot][rarity];
+ }
+ 
+-// ─── Frame art (static PNGs: no animation, decoded once, shared by every tile) ─
+-
+-const FRAMES: Record<ItemRarity, any> = {
+-  Common: require("../assets/images/frames/frame_common.png"),
+-  Uncommon: require("../assets/images/frames/frame_uncommon.png"),
+-  Rare: require("../assets/images/frames/frame_rare.png"),
+-  Epic: require("../assets/images/frames/frame_epic.png"),
+-  Elite: require("../assets/images/frames/frame_elite.png"),
+-  Legendary: require("../assets/images/frames/frame_legendary.png"),
+-  Superior: require("../assets/images/frames/frame_superior.png"),
+-  Cosmic: require("../assets/images/frames/frame_cosmic.png"),
+-};
+-const TIER_PIPS = {
+-  1: require("../assets/images/frames/tier_1.png"),
+-  2: require("../assets/images/frames/tier_2.png"),
+-  3: require("../assets/images/frames/tier_3.png"),
+-};
+-const QUALITY_SASH = {
+-  Good: require("../assets/images/frames/quality_good.png"),
+-  Excellent: require("../assets/images/frames/quality_excellent.png"),
+-};
+-
+ // ─── Component ────────────────────────────────────────────────────────────────
+ 
+ interface ItemImageProps {
+@@ -106,19 +85,9 @@ interface ItemImageProps {
+ }
+ 
+ export function ItemImage({ slot, rarity, quality = "Basic", tier = 0, size = 80 }: ItemImageProps) {
+-  const full = { position: "absolute" as const, width: size, height: size };
+-  const inset = size * 0.16;
+-
+   return (
+-    <View style={{ width: size, height: size }}>
+-      <Image
+-        source={EQUIPMENT_SPLASH[slot][rarity]}
+-        style={{ position: "absolute", top: inset, left: inset, width: size - inset * 2, height: size - inset * 2 }}
+-        resizeMode="cover"
+-      />
+-      <Image source={FRAMES[rarity]} style={full} />
+-      {tier > 0 && <Image source={TIER_PIPS[tier as 1 | 2 | 3]} style={full} />}
+-      {quality !== "Basic" && <Image source={QUALITY_SASH[quality]} style={full} />}
+-    </View>
++    <FramedIcon rarity={rarity} tier={tier} quality={quality} size={size}>
++      <Image source={EQUIPMENT_SPLASH[slot][rarity]} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
++    </FramedIcon>
+   );
+ }
+diff --git a/artifacts/mountain-game/components/MaterialImage.tsx b/artifacts/mountain-game/components/MaterialImage.tsx
+index c8be687..7c1d0fa 100644
+--- a/artifacts/mountain-game/components/MaterialImage.tsx
++++ b/artifacts/mountain-game/components/MaterialImage.tsx
+@@ -1,4 +1,5 @@
+ import React from "react";
++import { FramedIcon } from "@/components/FramedIcon";
+ import { Image, ImageSourcePropType, StyleSheet, Text, View } from "react-native";
+ import {
+   RARITY_COLORS,
+@@ -7,7 +8,6 @@ import {
+   VersionNum,
+   VERSION_PARTICLE_COLORS,
+ } from "@/context/GameContext";
+-import { AmbientParticles } from "@/components/AmbientParticles";
+ 
+ const SPLASH: Record<MaterialType, Record<RarityName, ImageSourcePropType>> = {
+   Ore: {
+@@ -208,250 +208,11 @@ interface MaterialImageProps {
+   animateParticles?: boolean;
+ }
+ 
+-export function MaterialImage({
+-  type,
+-  rarity,
+-  version,
+-  size = 140,
+-  compact = false,
+-  animateParticles = false,
+-}: MaterialImageProps) {
+-  const rarityColor = RARITY_COLORS[rarity];
+-  const borderW = RARITY_BORDER_W[rarity];
+-  const rings = RARITY_RINGS[rarity];
+-  const darken = RARITY_DARKEN[rarity];
+-  const glow = RARITY_GLOW[rarity];
+-  const corner = RARITY_CORNER[rarity];
+-  const topBadge = RARITY_TOP_BADGE[rarity];
+-
+-  const br = size * 0.18;
+-  const cornerFs = Math.max(8, size * 0.09);
+-
++export function MaterialImage({ type, rarity, version, size = 140 }: MaterialImageProps) {
+   return (
+-    <View
+-      style={[
+-        styles.outer,
+-        {
+-          width: size,
+-          height: size,
+-          borderRadius: br,
+-          borderWidth: borderW,
+-          borderColor: rarityColor,
+-        },
+-      ]}
+-    >
+-      {/* Outer glow ring (Elite+) */}
+-      {glow >= 0.42 && (
+-        <View
+-          style={[
+-            styles.absRing,
+-            {
+-              width: size + borderW * 2 + 10,
+-              height: size + borderW * 2 + 10,
+-              borderRadius: br + 5,
+-              borderWidth: 5,
+-              borderColor: withAlpha(rarityColor, glow * 0.4),
+-            },
+-          ]}
+-        />
+-      )}
+-
+-      {/* Full-bleed splash art */}
+-      <Image
+-        source={SPLASH[type][rarity]}
+-        style={[styles.img, { borderRadius: br - borderW }]}
+-        resizeMode="cover"
+-      />
+-
+-      {/* Darkening veil for lower rarities */}
+-      {darken > 0 && (
+-        <View
+-          style={[
+-            StyleSheet.absoluteFill,
+-            {
+-              borderRadius: br - borderW,
+-              backgroundColor: `rgba(0,0,0,${darken})`,
+-            },
+-          ]}
+-        />
+-      )}
+-
+-      {/* Rarity glow overlay */}
+-      {glow > 0 && (
+-        <View
+-          style={[
+-            StyleSheet.absoluteFill,
+-            {
+-              borderRadius: br - borderW,
+-              backgroundColor: withAlpha(rarityColor, glow * 0.12),
+-            },
+-          ]}
+-        />
+-      )}
+-
+-      {/* Inner border rings */}
+-      {rings >= 1 && (
+-        <View
+-          style={[
+-            styles.absRing,
+-            {
+-              width: size * 0.88,
+-              height: size * 0.88,
+-              borderRadius: size * 0.44,
+-              borderWidth: 1,
+-              borderColor: withAlpha(rarityColor, 0.45),
+-            },
+-          ]}
+-        />
+-      )}
+-      {rings >= 2 && (
+-        <View
+-          style={[
+-            styles.absRing,
+-            {
+-              width: size * 0.76,
+-              height: size * 0.76,
+-              borderRadius: size * 0.38,
+-              borderWidth: 1,
+-              borderColor: withAlpha(rarityColor, 0.3),
+-            },
+-          ]}
+-        />
+-      )}
+-      {rings >= 3 && (
+-        <View
+-          style={[
+-            styles.absRing,
+-            {
+-              width: size * 0.64,
+-              height: size * 0.64,
+-              borderRadius: size * 0.32,
+-              borderWidth: 1,
+-              borderColor: withAlpha(rarityColor, 0.22),
+-            },
+-          ]}
+-        />
+-      )}
+-      {rings >= 4 && (
+-        <View
+-          style={[
+-            styles.absRing,
+-            {
+-              width: size * 0.52,
+-              height: size * 0.52,
+-              borderRadius: size * 0.26,
+-              borderWidth: 1,
+-              borderColor: withAlpha(rarityColor, 0.18),
+-            },
+-          ]}
+-        />
+-      )}
+-
+-      {/* Corner marks (Epic+) — only in non-compact mode */}
+-      {!compact && corner && (
+-        <>
+-          <Text style={[styles.corner, styles.cTL, { fontSize: cornerFs, color: rarityColor }]}>{corner}</Text>
+-          <Text style={[styles.corner, styles.cTR, { fontSize: cornerFs, color: rarityColor }]}>{corner}</Text>
+-          <Text style={[styles.corner, styles.cBL, { fontSize: cornerFs, color: rarityColor }]}>{corner}</Text>
+-          <Text style={[styles.corner, styles.cBR, { fontSize: cornerFs, color: rarityColor }]}>{corner}</Text>
+-        </>
+-      )}
+-
+-      {/* Top badge (Legendary+) — only in non-compact mode */}
+-      {!compact && topBadge && (
+-        <Text style={[styles.topBadge, { fontSize: size * 0.12, color: rarityColor }]}>
+-          {topBadge}
+-        </Text>
+-      )}
+-
+-      {/* Bottom strip — rarity name + version (hidden in compact mode) */}
+-      {!compact && (
+-        <View
+-          style={[
+-            styles.strip,
+-            {
+-              backgroundColor: withAlpha(rarityColor, 0.28),
+-              borderBottomLeftRadius: br - borderW,
+-              borderBottomRightRadius: br - borderW,
+-            },
+-          ]}
+-        >
+-          <Text
+-            style={[styles.stripText, { color: rarityColor, fontSize: Math.max(8, size * 0.083) }]}
+-            numberOfLines={1}
+-            adjustsFontSizeToFit
+-          >
+-            {rarity.toUpperCase()}{version > 0 ? `  T${version}` : ""}
+-          </Text>
+-        </View>
+-      )}
+-
+-      {/* Ambient particle halo for versioned materials */}
+-      {version > 0 && (
+-        <AmbientParticles
+-          color={VERSION_PARTICLE_COLORS[version]}
+-          version={version as 1 | 2 | 3}
+-          size={size}
+-          animated={animateParticles}
+-        />
+-      )}
+-    </View>
++    <FramedIcon rarity={rarity} tier={version} size={size}>
++      <Image source={SPLASH[type][rarity]} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
++    </FramedIcon>
+   );
+ }
+ 
+-const styles = StyleSheet.create({
+-  outer: {
+-    overflow: "visible",
+-    position: "relative",
+-    alignItems: "center",
+-    justifyContent: "center",
+-  },
+-  img: {
+-    position: "absolute",
+-    top: 0,
+-    left: 0,
+-    right: 0,
+-    bottom: 0,
+-    width: "100%",
+-    height: "100%",
+-  },
+-  absRing: {
+-    position: "absolute",
+-  },
+-  corner: {
+-    position: "absolute",
+-    fontWeight: "900",
+-    textShadowColor: "rgba(0,0,0,0.8)",
+-    textShadowOffset: { width: 0, height: 1 },
+-    textShadowRadius: 3,
+-  },
+-  cTL: { top: 5, left: 5 },
+-  cTR: { top: 5, right: 5 },
+-  cBL: { bottom: 18, left: 5 },
+-  cBR: { bottom: 18, right: 5 },
+-  topBadge: {
+-    position: "absolute",
+-    top: 4,
+-    alignSelf: "center",
+-    fontWeight: "900",
+-    textShadowColor: "rgba(0,0,0,0.9)",
+-    textShadowOffset: { width: 0, height: 1 },
+-    textShadowRadius: 4,
+-  },
+-  strip: {
+-    position: "absolute",
+-    bottom: 0,
+-    left: 0,
+-    right: 0,
+-    paddingVertical: 3,
+-    paddingHorizontal: 4,
+-    alignItems: "center",
+-  },
+-  stripText: {
+-    fontFamily: "Cinzel_700Bold",
+-    letterSpacing: 1,
+-    textShadowColor: "rgba(0,0,0,0.9)",
+-    textShadowOffset: { width: 0, height: 1 },
+-    textShadowRadius: 3,
+-  },
+-});
+diff --git a/artifacts/mountain-game/components/PotionImage.tsx b/artifacts/mountain-game/components/PotionImage.tsx
+index 6def4eb..4e6529c 100644
+--- a/artifacts/mountain-game/components/PotionImage.tsx
++++ b/artifacts/mountain-game/components/PotionImage.tsx
+@@ -1,7 +1,7 @@
+ import React from "react";
++import { FramedIcon } from "@/components/FramedIcon";
+ import { Image, StyleSheet, View } from "react-native";
+ import { ITEM_RARITY_COLORS, PotionType, PotionRarity, ItemTier } from "@/lib/items";
+-import { AmbientParticles } from "@/components/AmbientParticles";
+ import { VERSION_PARTICLE_COLORS } from "@/context/GameContext";
+ 
+ // ─── Static require map (Metro bundler needs literal require calls) ─────────────────
+@@ -75,78 +75,11 @@ interface PotionImageProps {
+   compact?: boolean;
+ }
+ 
+-export function PotionImage({
+-  type, rarity, tier = 0, size = 80, compact = false,
+-}: PotionImageProps) {
+-  const rc = ITEM_RARITY_COLORS[rarity];
+-  const rings = RARITY_GLOW_RINGS[rarity];
+-  const baseOpacity = RARITY_GLOW_OPACITY[rarity];
+-
+-  const imgSize = size * 0.90;
+-  const imgOffset = (size - imgSize) / 2;
+-
++export function PotionImage({ type, rarity, tier = 0, size = 80 }: PotionImageProps) {
+   return (
+-    <View style={[ss.root, { width: size, height: size }]}>
+-      {/* Rarity glow rings */}
+-      {Array.from({ length: rings }).map((_, i) => {
+-        const offset = (i + 1) * 3;
+-        return (
+-          <View
+-            key={i}
+-            style={{
+-              position: "absolute",
+-              left: offset, top: offset,
+-              right: offset, bottom: offset,
+-              borderRadius: size / 2,
+-              borderWidth: 1.5,
+-              borderColor: rc,
+-              opacity: baseOpacity - i * 0.06,
+-            }}
+-          />
+-        );
+-      })}
+-
+-      {/* Background circle */}
+-      <View
+-        style={{
+-          position: "absolute",
+-          left: 3, top: 3, right: 3, bottom: 3,
+-          borderRadius: size / 2,
+-          backgroundColor: rc + "0D",
+-          borderWidth: 1.5,
+-          borderColor: rc + "44",
+-        }}
+-      />
+-
+-      {/* Tier ambient particle halo */}
+-      {tier > 0 && (
+-        <AmbientParticles
+-          color={VERSION_PARTICLE_COLORS[tier]}
+-          version={tier as 1 | 2 | 3}
+-          size={size}
+-          animated={false}
+-        />
+-      )}
+-
+-      {/* Image */}
+-      <Image
+-        source={POTION_SPLASH[type][rarity]}
+-        style={{
+-          position: "absolute",
+-          left: imgOffset,
+-          top: imgOffset,
+-          width: imgSize,
+-          height: imgSize,
+-          resizeMode: "contain",
+-        }}
+-      />
+-    </View>
++    <FramedIcon rarity={rarity} tier={tier} size={size}>
++      <Image source={POTION_SPLASH[type][rarity]} style={{ width: "100%", height: "100%" }} resizeMode="contain" />
++    </FramedIcon>
+   );
+ }
+ 
+-const ss = StyleSheet.create({
+-  root: {
+-    justifyContent: "center",
+-    alignItems: "center",
+-  },
+-});
+diff --git a/artifacts/mountain-game/components/QuestModal.tsx b/artifacts/mountain-game/components/QuestModal.tsx
+index 017a4cc..8224ecd 100644
+--- a/artifacts/mountain-game/components/QuestModal.tsx
++++ b/artifacts/mountain-game/components/QuestModal.tsx
+@@ -86,7 +86,7 @@ export function QuestModal(props: Props) {
+         <View style={styles.overlay}>
+           <OrnatePanel
+             accent={Colors.game.gold}
+-            glow
++            corners={false}
+             padding={14}
+             style={styles.panel}
+             contentStyle={styles.content}
+@@ -212,7 +212,7 @@ export function QuestModal(props: Props) {
+         <View style={styles.overlay}>
+           <OrnatePanel
+             accent={Colors.game.gold}
+-            glow
++            corners={false}
+             padding={20}
+             style={styles.dialog}
+             contentStyle={styles.content}
+diff --git a/artifacts/mountain-game/components/RubyShardSplash.tsx b/artifacts/mountain-game/components/RubyShardSplash.tsx
+index ad415be..94c6450 100644
+--- a/artifacts/mountain-game/components/RubyShardSplash.tsx
++++ b/artifacts/mountain-game/components/RubyShardSplash.tsx
+@@ -1,5 +1,6 @@
+ import React from "react";
+-import { Image, ImageStyle, StyleProp } from "react-native";
++import { Image, ImageStyle, StyleProp, StyleSheet, View } from "react-native";
++import { FramedIcon } from "@/components/FramedIcon";
+ 
+ const rubyShardSplash = require("@/assets/images/materials/ruby_legendary.png");
+ 
+@@ -8,12 +9,13 @@ interface RubyShardSplashProps {
+ }
+ 
+ export function RubyShardSplash({ style }: RubyShardSplashProps) {
++  const flat = StyleSheet.flatten(style) ?? {};
++  const size = typeof flat.width === "number" ? flat.width : 40;
+   return (
+-    <Image
+-      accessibilityLabel="Ruby shards"
+-      source={rubyShardSplash}
+-      resizeMode="contain"
+-      style={style}
+-    />
++    <View accessibilityLabel="Ruby shards" style={flat as object}>
++      <FramedIcon rarity="Legendary" size={size}>
++        <Image source={rubyShardSplash} resizeMode="cover" style={{ width: "100%", height: "100%" }} />
++      </FramedIcon>
++    </View>
+   );
+-}
+\ No newline at end of file
++}
+diff --git a/artifacts/mountain-game/components/StatsModal.tsx b/artifacts/mountain-game/components/StatsModal.tsx
+index c8abb1f..56f502a 100644
+--- a/artifacts/mountain-game/components/StatsModal.tsx
++++ b/artifacts/mountain-game/components/StatsModal.tsx
+@@ -914,7 +914,17 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
+           style={styles.sheet}
+         >
+           <MapBackdrop variant="sheet" />
+-          <View style={styles.handle} />
++          <LinearGradient
++            colors={[Colors.game.goldDark, Colors.game.goldBright, Colors.game.goldDark]}
++            start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
++            style={styles.sheetTrim}
++          />
++          <View style={styles.titleRow}>
++            <Text style={styles.titleTxt}>INVENTORY</Text>
++            <Pressable style={styles.titleClose} onPress={onClose} hitSlop={8} accessibilityLabel="Close inventory">
++              <Text style={styles.titleCloseTxt}>✕</Text>
++            </Pressable>
++          </View>
+ 
+           {/* ── Tabs ────────────────────────────────────────────────────── */}
+           <View style={styles.tabBar}>
+@@ -1176,7 +1186,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
+                     const typeColor = type === "Upgrade Stones" ? "#38BDF8" : TYPE_COLORS[type];
+                     return (
+                       <View key={type} style={styles.typeSection}>
+-                        <Pressable style={[styles.typeHeader, { borderColor: typeColor }]} onPress={() => toggleSlot(type)}>
++                        <Pressable style={[styles.typeHeader, { borderColor: Colors.game.goldDark }]} onPress={() => toggleSlot(type)}>
+                           <Text style={[styles.typeHeaderIcon, { color: typeColor }]}>{type === "Upgrade Stones" ? "🔷" : TYPE_ICONS[type]}</Text>
+                           <Text style={[styles.typeHeaderName, { color: typeColor }]}>{type.toUpperCase()}</Text>
+                           <View style={[styles.typeHeaderBadge, { backgroundColor: typeColor }]}>
+@@ -1212,7 +1222,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
+                   {/* ── Chests ── */}
+                   {chestStacks.length > 0 && (
+                     <View style={styles.typeSection}>
+-                      <Pressable style={[styles.typeHeader, { borderColor: Colors.game.gold }]} onPress={() => toggleSlot("Chests")}>
++                      <Pressable style={[styles.typeHeader, { borderColor: Colors.game.goldDark }]} onPress={() => toggleSlot("Chests")}>
+                         <Text style={[styles.typeHeaderIcon, { color: Colors.game.gold }]}>📦</Text>
+                         <Text style={[styles.typeHeaderName, { color: Colors.game.gold }]}>CHESTS</Text>
+                         <View style={[styles.typeHeaderBadge, { backgroundColor: Colors.game.gold }]}>
+@@ -1247,7 +1257,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
+                   {/* ── Potions ── */}
+                   {potionStacks.length > 0 && (
+                     <View style={styles.typeSection}>
+-                      <Pressable style={[styles.typeHeader, { borderColor: Colors.game.purpleLight }]} onPress={() => toggleSlot("Potions")}>
++                      <Pressable style={[styles.typeHeader, { borderColor: Colors.game.goldDark }]} onPress={() => toggleSlot("Potions")}>
+                         <Text style={[styles.typeHeaderIcon, { color: Colors.game.purpleLight }]}>⚗</Text>
+                         <Text style={[styles.typeHeaderName, { color: Colors.game.purpleLight }]}>POTIONS</Text>
+                         <View style={[styles.typeHeaderBadge, { backgroundColor: Colors.game.purpleLight }]}>
+@@ -1297,7 +1307,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
+                           const isOpen = expandedSlots.has(slot);
+                           return (
+                             <View key={slot} style={styles.typeSection}>
+-                              <Pressable style={[styles.typeHeader, { borderColor: slotColor }]} onPress={() => toggleSlot(slot)}>
++                              <Pressable style={[styles.typeHeader, { borderColor: Colors.game.goldDark }]} onPress={() => toggleSlot(slot)}>
+                                 <Text style={[styles.typeHeaderIcon, { color: slotColor }]}>{slotIcons[slot]}</Text>
+                                 <Text style={[styles.typeHeaderName, { color: slotColor }]}>{slot.toUpperCase()}</Text>
+                                 <View style={[styles.typeHeaderBadge, { backgroundColor: slotColor }]}>
+@@ -1357,15 +1367,6 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
+             </View>
+           )}
+ 
+-          <FantasyButton
+-            style={styles.closeBtn}
+-            size="md"
+-            fullWidth
+-            variant="dark"
+-            icon="close"
+-            label="CLOSE"
+-            onPress={onClose}
+-          />
+         </LinearGradient>
+       </View>
+ 
+@@ -1511,6 +1512,15 @@ const styles = StyleSheet.create({
+     borderBottomWidth: 0,
+     borderColor: Colors.game.gold + "55",
+   },
++  sheetTrim: { position: "absolute", top: 0, left: 0, right: 0, height: 3 },
++  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", paddingTop: 6, paddingBottom: 12 },
++  titleTxt: { fontSize: 20, fontFamily: "Cinzel_700Bold", color: Colors.game.goldLight, letterSpacing: 3 },
++  titleClose: {
++    position: "absolute", right: 0, width: 38, height: 34, borderRadius: 10,
++    alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: Colors.game.goldDark,
++    backgroundColor: "#1A1410",
++  },
++  titleCloseTxt: { fontSize: 16, color: Colors.game.goldLight, fontFamily: "Cinzel_700Bold" },
+   handle: {
+     width: 44, height: 4,
+     backgroundColor: Colors.game.gold + "66",
+diff --git a/artifacts/mountain-game/components/TimerBar.tsx b/artifacts/mountain-game/components/TimerBar.tsx
+index 3fe3403..9d7d246 100644
+--- a/artifacts/mountain-game/components/TimerBar.tsx
++++ b/artifacts/mountain-game/components/TimerBar.tsx
+@@ -83,8 +83,8 @@ const styles = StyleSheet.create({
+     fontSize: 10,
+     fontFamily: "Cinzel_700Bold",
+     color: Colors.game.green,
+-    letterSpacing: 1.5,
+-    width: 42,
++    letterSpacing: 1,
++    width: 52,
+     textAlign: "right",
+   },
+ });
+diff --git a/artifacts/mountain-game/components/ToolImage.tsx b/artifacts/mountain-game/components/ToolImage.tsx
+index 2720384..9f19942 100644
+--- a/artifacts/mountain-game/components/ToolImage.tsx
++++ b/artifacts/mountain-game/components/ToolImage.tsx
+@@ -1,4 +1,5 @@
+ import React from "react";
++import { FramedIcon } from "@/components/FramedIcon";
+ import { Image, StyleSheet, View } from "react-native";
+ import { ItemRarity } from "@/lib/items";
+ import { GatheringTool, TOOL_RARITY_COLORS, ToolType } from "@/lib/tools";
+@@ -57,32 +58,12 @@ interface ToolImageProps {
+   compact?: boolean;
+ }
+ 
+-export function ToolImage({ type, rarity, size = 64, compact }: ToolImageProps) {
+-  const color = TOOL_RARITY_COLORS[rarity] ?? "#9CA3AF";
++export function ToolImage({ type, rarity, size = 64 }: ToolImageProps) {
+   const src = TOOL_IMAGES[type]?.[rarity];
+-  const pad = compact ? 2 : 4;
+-  const innerSize = size - pad * 2 - 3;
+   return (
+-    <View
+-      style={[
+-        styles.frame,
+-        {
+-          width: size,
+-          height: size,
+-          borderColor: color + "99",
+-          padding: pad,
+-          shadowColor: color,
+-        },
+-      ]}
+-    >
+-      {src && (
+-        <Image
+-          source={src}
+-          style={{ width: innerSize, height: innerSize, borderRadius: compact ? 4 : 7 }}
+-          resizeMode="cover"
+-        />
+-      )}
+-    </View>
++    <FramedIcon rarity={rarity} size={size}>
++      {src && <Image source={src} style={{ width: "100%", height: "100%" }} resizeMode="cover" />}
++    </FramedIcon>
+   );
+ }
+ 
+@@ -90,15 +71,3 @@ export function ToolCard({ tool, size = 64 }: { tool: GatheringTool; size?: numb
+   return <ToolImage type={tool.type} rarity={tool.rarity} size={size} />;
+ }
+ 
+-const styles = StyleSheet.create({
+-  frame: {
+-    borderWidth: 1.5,
+-    borderRadius: 11,
+-    backgroundColor: "rgba(0,0,0,0.55)",
+-    alignItems: "center",
+-    justifyContent: "center",
+-    shadowOpacity: 0.35,
+-    shadowRadius: 6,
+-    elevation: 4,
+-  },
+-});
+diff --git a/artifacts/mountain-game/components/UpgradeTab.tsx b/artifacts/mountain-game/components/UpgradeTab.tsx
+index e1d8fd6..4003958 100644
+--- a/artifacts/mountain-game/components/UpgradeTab.tsx
++++ b/artifacts/mountain-game/components/UpgradeTab.tsx
+@@ -24,14 +24,14 @@ export function UpgradeTab() {
+         const stones = materials.filter((e) => e.material.type === stoneType(slot));
+         const color = RARITY_COLORS[item.rarity];
+         return (
+-          <View key={slot} style={[s.card, { borderColor: color + "66" }]}>
++          <View key={slot} style={[s.card, { borderColor: Colors.game.goldDark }]}>
+             <Pressable style={s.row} onPress={() => setOpen(open === slot ? null : slot)}>
+               <ItemImage slot={item.slot} rarity={item.rarity} quality={item.quality} tier={item.tier} size={56} />
+               <View style={{ flex: 1, gap: 4 }}>
+                 <Text style={[s.name, { color }]}>{item.name} T{item.tier}</Text>
+                 <Text style={s.dim}>STR {statText(item, "strength")} · HP {statText(item, "health")} · DEF {statText(item, "defence")} · SPD {statText(item, "speed")}</Text>
+                 <View style={s.bar}>
+-                  <View style={[s.fill, { width: `${progress}%`, backgroundColor: color }]} />
++                  <View style={[s.fill, { width: `${progress}%`, backgroundColor: "#E0902F" }]} />
+                 </View>
+                 <Text style={s.dim}>{progress.toFixed(2)}%</Text>
+               </View>
+diff --git a/artifacts/mountain-game/components/ui/Emblems.tsx b/artifacts/mountain-game/components/ui/Emblems.tsx
+new file mode 100644
+index 0000000..ed223cd
+--- /dev/null
++++ b/artifacts/mountain-game/components/ui/Emblems.tsx
+@@ -0,0 +1,26 @@
++import React from "react";
++import Svg, { Circle, Path } from "react-native-svg";
++
++export type EmblemName = "bag" | "anvil" | "coins" | "scroll" | "map" | "chat" | "sword";
++
++interface EmblemProps {
++  name: EmblemName;
++  size?: number;
++  color: string;
++}
++
++/** Game emblem icons on a 24x24 grid (replace the generic Feather icons). */
++export function Emblem({ name, size = 26, color }: EmblemProps) {
++  const line = { fill: "none", stroke: color, strokeWidth: 2, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
++  return (
++    <Svg width={size} height={size} viewBox="0 0 24 24">
++      {name === "bag" && (<><Path d="M6 9Q6 3 12 3Q18 3 18 9M4 9H20L19 21H5Z" {...line} /><Path d="M9 14H15" {...line} /></>)}
++      {name === "anvil" && <Path d="M3 7H17Q21 7 21 11H15L14 13V16H17V19H6V16H9V13Q5 13 3 9Z" fill={color} />}
++      {name === "coins" && (<><Path d="M5 7Q5 4 12 4Q19 4 19 7Q19 10 12 10Q5 10 5 7Z" fill={color} /><Path d="M5 9V12Q5 15 12 15Q19 15 19 12V9Q19 12 12 12Q5 12 5 9ZM5 14V18Q5 21 12 21Q19 21 19 18V14Q19 17 12 17Q5 17 5 14Z" fill={color} opacity={0.8} /></>)}
++      {name === "scroll" && <Path d="M6 4H18Q20 4 20 6V18Q20 20 18 20H8Q6 20 6 18V6Q6 4 4 4Q2 4 2 6V8H6M10 9H16M10 13H16" {...line} />}
++      {name === "map" && <Path d="M3 6L9 4L15 6L21 4V18L15 20L9 18L3 20ZM9 4V18M15 6V20" {...line} />}
++      {name === "chat" && <Path d="M4 5H20V16H11L6 20V16H4Z" {...line} />}
++      {name === "sword" && <Path d="M18 2L22 6L10 18L7 15ZM5 17L7 19L4 22L2 20Z" fill={color} />}
++    </Svg>
++  );
++}
+diff --git a/artifacts/mountain-game/components/ui/FantasyButton.tsx b/artifacts/mountain-game/components/ui/FantasyButton.tsx
+index 2925c33..7e95507 100644
+--- a/artifacts/mountain-game/components/ui/FantasyButton.tsx
++++ b/artifacts/mountain-game/components/ui/FantasyButton.tsx
+@@ -28,7 +28,7 @@ type Variant = "gold" | "ruby" | "sapphire" | "emerald" | "amethyst" | "ember" |
+ type Size = "sm" | "md" | "lg";
+ 
+ const VARIANT_GRAD: Record<Variant, readonly [string, string, ...string[]]> = {
+-  gold: Colors.grad.goldButton,
++  gold: ["#FF9A3C", "#D9631C", "#9A3A0C"] as const,
+   ruby: Colors.grad.ruby,
+   sapphire: Colors.grad.sapphire,
+   emerald: Colors.grad.emerald,
+@@ -48,7 +48,7 @@ const VARIANT_BORDER: Record<Variant, string> = {
+ };
+ 
+ const VARIANT_TEXT: Record<Variant, string> = {
+-  gold: "#3A2A0A",
++  gold: "#FFF6E0",
+   ruby: "#FFE6E0",
+   sapphire: "#EAF4FF",
+   emerald: "#E6FFEE",
+@@ -145,7 +145,7 @@ export function FantasyButton({
+       ]}
+     >
+       <View style={[styles.rim, { borderRadius: sz.radius + 2 }]}>
+-      <View style={[styles.frame, { borderRadius: sz.radius, borderColor: variant === "dark" ? accent : VARIANT_BORDER[variant] }]}>
++      <View style={[styles.frame, { borderRadius: sz.radius, borderColor: variant === "dark" ? Colors.game.goldDark : VARIANT_BORDER[variant] }]}>
+         <LinearGradient
+           colors={grad}
+           start={{ x: 0, y: 0 }}
+diff --git a/artifacts/mountain-game/components/ui/index.ts b/artifacts/mountain-game/components/ui/index.ts
+index cc9e0b7..b5c75b3 100644
+--- a/artifacts/mountain-game/components/ui/index.ts
++++ b/artifacts/mountain-game/components/ui/index.ts
+@@ -3,3 +3,5 @@ export { OrnatePanel } from "./OrnatePanel";
+ export { GemBar } from "./GemBar";
+ export { BannerLabel } from "./BannerLabel";
+ export { DragonCrest, OrnateDivider, OrnateSlot, RivetFrame } from "./Decor";
++export { Emblem } from "./Emblems";
++export type { EmblemName } from "./Emblems";
