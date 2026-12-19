@@ -223,10 +223,10 @@ export function SceneView({ scene, artIndex, mapId, isDungeon = false, dungeonLe
   const theme = getMapTheme(mapId, isDungeon);
   const frameColors: [string, string] = isDungeon
     ? ["#5a0080", "#1a0030"]
-    : [theme.accent, theme.deep];
+    : [Colors.game.goldBright, Colors.game.goldDark];
 
   return (
-    <View style={[styles.wrapper, isDungeon ? styles.wrapperDungeon : { shadowColor: theme.accent }]}>
+    <View style={[styles.wrapper, isDungeon ? styles.wrapperDungeon : { shadowColor: "#FF9A3C" }]}>
       <LinearGradient
         colors={frameColors}
         start={{ x: 0, y: 0 }}
@@ -269,7 +269,7 @@ export function SceneView({ scene, artIndex, mapId, isDungeon = false, dungeonLe
                 </>
               ) : (
                 <>
-                  <View style={[styles.labelBadge, { borderColor: theme.accent }]}>
+                  <View style={[styles.labelBadge, { borderColor: Colors.game.goldDark }]}>
                     <Ionicons name="location" size={11} color={theme.accentLight} />
                     <Text style={styles.labelText}>{location.label}</Text>
                   </View>

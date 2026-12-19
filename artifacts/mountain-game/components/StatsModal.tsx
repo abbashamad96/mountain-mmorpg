@@ -1,6 +1,9 @@
 import { statText } from "@/lib/items";
 import React, { useState, useMemo, useEffect, useCallback } from "react";
 import {
+  FlatList,
+  TextInput,
+  useWindowDimensions,
   ActivityIndicator,
   InteractionManager,
   Modal,
@@ -123,9 +126,11 @@ type InventoryCategory =
   | "ruby"
   | "chests"
   | "tools"
-  | "stones";
+  | "stones"
+  | "mats";
 
 const INVENTORY_CATEGORIES: { key: InventoryCategory; label: string; icon: string; color: string }[] = [
+  { key: "mats", label: "Mats", icon: "⛏", color: "#CD853F" },
   { key: "equipment", label: "Equipment", icon: "⚔", color: Colors.game.red },
   { key: "potions", label: "Potions", icon: "⚗", color: Colors.game.purpleLight },
   { key: "leather", label: "Leather", icon: "🔪", color: "#CD853F" },
@@ -138,7 +143,7 @@ const INVENTORY_CATEGORIES: { key: InventoryCategory; label: string; icon: strin
   { key: "tools", label: "Tools", icon: "🛠", color: Colors.game.blueLight },
 ];
 
-const MAX_INVENTORY_CELLS = 36;
+const MAX_INVENTORY_CELLS = 5000;
 // Keep eager image decoding bounded without limiting what the inventory renders.
 const MAX_INVENTORY_PREFETCH = 72;
 const EMPTY_MATERIAL_COUNTS: Record<MaterialType, number> = {
@@ -557,7 +562,10 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
 
   // Sync tab when modal opens with a new defaultTab
   useEffect(() => {
-    if (visible && defaultTab) setActiveTab(defaultTab);
+    if (visible) {
+      setActiveTab("inventory");
+      if (defaultTab === "tools") setInventoryCategory("tools");
+    }
   }, [visible, defaultTab]);
   useEffect(() => {
     setMaterialCounts(EMPTY_MATERIAL_COUNTS);
@@ -566,6 +574,13 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
   // Keep the first modal frame cheap. Users can expand the sections they need;
   // rendering every section on open forces every splash image to decode at once.
   const [expandedSlots, setExpandedSlots] = useState<Set<string>>(new Set());
+  const [gearSel, setGearSel] = useState<{ id: string; equipped: boolean } | null>(null);
+  const [query, setQuery] = useState("");
+  const [sortMode, setSortMode] = useState<"Rarity" | "Tier" | "Name">("Rarity");
+  const { width: winW } = useWindowDimensions();
+  const [gridW, setGridW] = useState(Math.min(winW, 600) - 40);
+  const cellSize = Math.max(48, Math.floor((gridW - 3 * 8) / 4));
+  const { unequipItem } = useGame();
   const [multiSelectMode, setMultiSelectMode] = useState(false);
   const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(new Set());
 
@@ -653,8 +668,9 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     if (category === "potions") return char.potionBag?.length ?? 0;
     if (category === "chests") return char.chestBag?.length ?? 0;
     if (category === "tools") return char.toolBag?.length ?? 0;
+    if (category === "mats") return materials.filter((e) => !isStoneType(e.material.type)).reduce((n, e) => n + e.count, 0);
     if (category === "stones") return materials.filter((e) => isStoneType(e.material.type)).reduce((n, e) => n + e.count, 0);
-    const materialType: Record<Exclude<InventoryCategory, "equipment" | "potions" | "chests" | "tools" | "stones">, MaterialType> = {
+    const materialType: Record<Exclude<InventoryCategory, "equipment" | "potions" | "chests" | "tools" | "stones" | "mats">, MaterialType> = {
       leather: "Leather", ores: "Ore", wood: "Wood", herbs: "Herb", ruby: "RubyShard",
     };
     return materialCounts[materialType[category as keyof typeof materialType]];
@@ -859,7 +875,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
         .slice(0, MAX_INVENTORY_CELLS)
         .map((value) => ({ kind: "chest" as const, key: `${value.rep.rewardType ?? "standard"}|${value.rep.rarity}|${value.rep.tier}`, value: value.rep, count: value.count }));
     }
-    const materialType: Record<Exclude<InventoryCategory, "equipment" | "potions" | "chests" | "tools" | "stones">, MaterialType> = {
+    const materialType: Record<Exclude<InventoryCategory, "equipment" | "potions" | "chests" | "tools" | "stones" | "mats">, MaterialType> = {
       leather: "Leather", ores: "Ore", wood: "Wood", herbs: "Herb", ruby: "RubyShard",
     };
     const type = materialType[inventoryCategory as keyof typeof materialType];
@@ -867,7 +883,7 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     for (const entry of materials) {
       if (
         !entry?.material ||
-        (inventoryCategory === "stones" ? !isStoneType(entry.material.type) : entry.material.type !== type) ||
+        (inventoryCategory === "stones" ? !isStoneType(entry.material.type) : inventoryCategory === "mats" ? isStoneType(entry.material.type) : entry.material.type !== type) ||
         !isItemRarity(entry.material.rarity) ||
         !isItemTier(entry.material.version) ||
         typeof entry.key !== "string"
@@ -878,8 +894,31 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     return sorted.map((value) => ({ kind: "material" as const, key: value.key, value, count: value.count }));
   }, [activeTab, chestBag, inventoryCategory, inventoryReady, itemBag, materials, potionBag, toolBag]);
 
+  const visibleCells = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const nameOf = (c: any) => {
+      const v = c.value;
+      return (c.kind === "material" ? `${v.material.rarity} ${v.material.type}` : c.kind === "equipment" ? v.name : `${v.rarity} ${v.type ?? "chest"}`).toLowerCase();
+    };
+    let list = q ? inventoryCells.filter((c) => nameOf(c).includes(q)) : inventoryCells.slice();
+    if (inventoryCategory === "equipment") {
+      const ri = (c: any) => ITEM_RARITIES.indexOf(c.value.rarity);
+      list.sort((a: any, b: any) =>
+        sortMode === "Name" ? nameOf(a).localeCompare(nameOf(b))
+        : sortMode === "Tier" ? (b.value.tier - a.value.tier) || (ri(b) - ri(a))
+        : (ri(b) - ri(a)) || (b.value.tier - a.value.tier));
+    }
+    return list;
+  }, [inventoryCells, query, sortMode, inventoryCategory]);
+
+  const drawerItem: GameItem | null = useMemo(() => {
+    if (!gearSel) return null;
+    if (gearSel.equipped) return Object.values(char.equippedItems ?? {}).find((i) => i?.id === gearSel.id) ?? null;
+    return itemBag.find((i) => i?.id === gearSel.id) ?? null;
+  }, [gearSel, char.equippedItems, itemBag]);
+
   useEffect(() => {
-    if (!visible || defaultTab !== "inventory") return;
+    if (!visible || defaultTab === "tools") return;
     let firstPopulated: InventoryCategory = "equipment";
     if (itemBag.length > 0) firstPopulated = "equipment";
     else if (potionBag.length > 0) firstPopulated = "potions";
@@ -888,11 +927,11 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
     else {
       const firstMaterial = materials.find((entry) => entry?.material?.type);
       const materialCategory: Partial<Record<MaterialType, InventoryCategory>> = {
-        Leather: "leather",
-        Ore: "ores",
-        Wood: "wood",
-        Herb: "herbs",
-        RubyShard: "ruby",
+        Leather: "mats",
+        Ore: "mats",
+        Wood: "mats",
+        Herb: "mats",
+        RubyShard: "mats",
       };
       if (firstMaterial && isStoneType(firstMaterial.material.type)) materialCategory[firstMaterial.material.type] = "stones";
       firstPopulated = (firstMaterial && materialCategory[firstMaterial.material.type]) ?? "equipment";
@@ -926,445 +965,194 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
             </Pressable>
           </View>
 
-          {/* ── Tabs ────────────────────────────────────────────────────── */}
-          <View style={styles.tabBar}>
-            <FantasyButton
-              style={styles.tabFlex}
-              textStyle={styles.tabTxt}
-              size="sm"
-              variant={activeTab === "inventory" ? "gold" : "dark"}
-              label={`ITEMS ${totalItems > 0 ? `(${totalItems})` : ""}`}
-              onPress={() => setActiveTab("inventory")}
-            />
-            <FantasyButton
-              style={styles.tabFlex}
-              textStyle={styles.tabTxt}
-              size="sm"
-              variant={activeTab === "equipment" ? "gold" : "dark"}
-              label={`GEAR ${Object.keys(char.equippedItems ?? {}).length > 0 ? `(${Object.keys(char.equippedItems ?? {}).length})` : ""}`}
-              onPress={() => setActiveTab("equipment")}
-            />
-            <FantasyButton
-              style={styles.tabFlex}
-              textStyle={styles.tabTxt}
-              size="sm"
-              variant={activeTab === "tools" ? "gold" : "dark"}
-              label={`TOOLS ${((char.toolBag?.length ?? 0) + Object.keys(char.equippedTools ?? {}).length) > 0 ? `(${(char.toolBag?.length ?? 0) + Object.keys(char.equippedTools ?? {}).length})` : ""}`}
-              onPress={() => setActiveTab("tools")}
-            />
+          {/* ── Equipped slots ─────────────────────────────────────────── */}
+          <View style={styles.equipRow}>
+            {(["Weapon", "Armor", "Helmet", "Boots", "Amulet", "Ring"] as ItemSlot[]).map((slot) => {
+              const it = char.equippedItems?.[slot];
+              const sel = !!it && gearSel?.equipped && gearSel.id === it.id;
+              return (
+                <View key={slot} style={styles.equipCol}>
+                  <Pressable
+                    style={[styles.equipSlot, sel && styles.equipSlotSel]}
+                    onPress={() => it && setGearSel({ id: it.id, equipped: true })}
+                  >
+                    {it ? (
+                      <ItemImage slot={it.slot} rarity={it.rarity} quality={it.quality} tier={it.tier} size={52} compact />
+                    ) : (
+                      <Text style={styles.equipEmpty}>+</Text>
+                    )}
+                  </Pressable>
+                  <Text style={styles.equipLabel}>{slot}</Text>
+                </View>
+              );
+            })}
           </View>
 
-          {/* ── Equipment tab ───────────────────────────────────────────── */}
-          {activeTab === "equipment" && (
-            <View style={styles.tabContent}>
-              <EquipmentTab />
-            </View>
-          )}
-
-          {/* ── Inventory tab ───────────────────────────────────────────── */}
-          {false && activeTab === "inventory" && (
-            <View style={styles.virtualInventory}>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.categoryRail}
-              >
-                {INVENTORY_CATEGORIES.map((category) => {
-                  const count = inventoryCount(category.key);
-                  const active = inventoryCategory === category.key;
-                  return (
-                    <Pressable
-                      key={category.key}
-                      style={[
-                        styles.categoryChip,
-                        active && { borderColor: category.color, backgroundColor: category.color + "18" },
-                      ]}
-                      onPress={() => setInventoryCategory(category.key)}
-                    >
-                      <Text style={[styles.categoryIcon, { color: active ? category.color : Colors.game.textMuted }]}>
-                        {category.icon}
-                      </Text>
-                      <Text style={[styles.categoryLabel, active && { color: category.color }]}>
-                        {category.label}
-                      </Text>
-                      <Text style={[styles.categoryCount, active && { color: category.color }]}>
-                        {count}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-              {multiSelectMode && (
-                <View style={styles.virtualBatchBar}>
-                  <Text style={styles.batchCount}>{selectedItemIds.size} selected</Text>
-                  <View style={{ flex: 1 }} />
-                  <FantasyButton
-                    size="sm"
-                    variant="sapphire"
-                    icon="construct"
-                    label="SALVAGE"
-                    onPress={handleBatchSalvage}
-                    disabled={selectedItemIds.size === 0}
-                  />
-                  <FantasyButton
-                    size="sm"
-                    variant="ember"
-                    icon="cash"
-                    label="SELL"
-                    onPress={handleBatchSellNpc}
-                    disabled={selectedItemIds.size === 0}
-                  />
-                  <FantasyButton size="sm" variant="dark" icon="close" onPress={exitMultiSelect} />
-                </View>
-              )}
-              <ScrollView
-                style={styles.virtualList}
-                contentContainerStyle={styles.virtualGrid}
-                showsVerticalScrollIndicator={false}
-                scrollEnabled={inventoryCells.length > 0}
-              >
-                {inventoryCells.length === 0 ? (
-                  <View style={styles.emptyInv}>
-                    <Text style={styles.emptyInvText}>Nothing in this category.</Text>
-                    <Text style={styles.emptyInvSub}>Explore the mountain to find more.</Text>
-                  </View>
-                ) : (
-                  <View style={styles.virtualRows}>
-                    {inventoryCells.map((cell) => {
-                  const value = cell.value as any;
-                  const rarity = value.rarity ?? value.material?.rarity ?? "Common";
-                  const quality = value.quality as keyof typeof ITEM_QUALITY_COLORS | undefined;
-                  const color = ITEM_RARITY_COLORS[rarity as keyof typeof ITEM_RARITY_COLORS]
-                    ?? RARITY_COLORS[rarity as keyof typeof RARITY_COLORS]
-                    ?? Colors.game.gold;
-                  const selected = cell.kind === "equipment" && selectedItemIds.has(value.id);
-                  const selectEquipment = () => {
-                    if (multiSelectMode && cell.kind === "equipment") {
-                      toggleItemSelect(value.id);
-                    } else if (cell.kind === "equipment") {
-                      setSelectedBagItem(value);
-                    } else if (cell.kind === "material") {
-                      setSelectedEntry(value);
-                    } else if (cell.kind === "potion") {
-                      setSelectedPotion(value);
-                    } else if (cell.kind === "chest") {
-                      setSelectedChest(value);
-                    } else if (cell.kind === "tool") {
-                      // Tool details are displayed directly on the tile.
-                    }
-                  };
-                  return (
-                    <Pressable
-                      key={cell.key}
-                      style={[styles.virtualCell, selected && styles.invSlotWrapSelected]}
-                      onPress={selectEquipment}
-                    >
-                      <RivetFrame color={selected ? Colors.game.green : color}>
-                        {selected && <View style={styles.virtualSelected}><Text style={styles.checkMark}>✓</Text></View>}
-                      </RivetFrame>
-                      <Text style={[styles.virtualName, { color }]} numberOfLines={2}>
-                        {cell.kind === "material"
-                          ? `${value.material.rarity} ${value.material.type}`
-                          : cell.kind === "chest"
-                            ? `${value.rarity} Chest`
-                            : cell.kind === "potion"
-                              ? `${value.rarity} ${value.type}`
-                              : cell.kind === "tool"
-                                ? `${value.rarity} ${value.type}`
-                                : value.name}
-                      </Text>
-                      <Text style={styles.virtualDetails} numberOfLines={2}>
-                        {cell.kind === "material"
-                          ? `T${value.material.version} · ×${cell.count}`
-                          : cell.kind === "chest"
-                            ? `T${value.tier} · ×${cell.count}`
-                            : cell.kind === "potion"
-                              ? `T${value.tier} · ${value.effectPercent}% · ×${cell.count}`
-                              : cell.kind === "tool"
-                                ? `${value.effectMinBonus}–${value.effectMaxBonus} nodes · ${value.effectChance}%`
-                                : `T${value.tier} · ${value.quality} · ${value.slot}`}
-                      </Text>
-                      {cell.kind === "equipment" && (
-                        <Text style={[styles.virtualStats, { color: quality ? ITEM_QUALITY_COLORS[quality] : Colors.game.textMuted }]} numberOfLines={1}>
-                          {(value.stats?.strength ?? 0) > 0 && `⚔${statText(value, "strength")} `}
-                          {(value.stats?.health ?? 0) > 0 && `♥${statText(value, "health")} `}
-                          {(value.stats?.defence ?? 0) > 0 && `🛡${statText(value, "defence")} `}
-                          {(value.stats?.speed ?? 0) > 0 && `⚡${statText(value, "speed")}`}
-                        </Text>
-                      )}
-                    </Pressable>
-                  );
-                    })}
-                  </View>
-                )}
-              </ScrollView>
-              {(char.itemBag?.length ?? 0) > 0 && (
-                <FantasyButton
-                  style={styles.selectToggleBtn}
-                  textStyle={styles.selectToggleTxt}
-                  size="sm"
-                  fullWidth
-                  variant={multiSelectMode ? "emerald" : "dark"}
-                  icon={multiSelectMode ? "checkmark-done" : "checkbox-outline"}
-                  label={multiSelectMode ? "EXIT MULTI-SELECT" : "SELECT EQUIPMENT"}
-                  onPress={() => multiSelectMode ? exitMultiSelect() : setMultiSelectMode(true)}
-                />
-              )}
-              {batchResult?.open && (
-                <BatchResultModal
-                  result={batchResult!}
-                  onClose={() => setBatchResult(null)}
-                />
-              )}
-            </View>
-          )}
-          {activeTab === "inventory" && (
-            <View style={{ flex: 1 }}>
-
-            {/* ── Batch action bar (multi-select mode) ── */}
-            {multiSelectMode && (
-              <View style={styles.batchBar}>
-                <Pressable onPress={selectedItemIds.size === (char.itemBag?.length ?? 0) ? exitMultiSelect : selectAll}>
-                  <Text style={styles.batchCount}>
-                    {selectedItemIds.size > 0 ? `${selectedItemIds.size} selected` : "Tap items to select"}
-                  </Text>
+          {/* ── Categories ─────────────────────────────────────────────── */}
+          <View style={styles.catRow}>
+            {([
+              ["equipment", "Gear"], ["potions", "Potions"], ["mats", "Mats"],
+              ["stones", "Stones"], ["chests", "Chests"], ["tools", "Tools"],
+            ] as [InventoryCategory, string][]).map(([key, label]) => {
+              const active = inventoryCategory === key;
+              const count = key === "tools" ? toolBag.length : inventoryCount(key);
+              return (
+                <Pressable key={key} style={[styles.catTab, active && styles.catTabOn]} onPress={() => { setInventoryCategory(key); setGearSel(null); exitMultiSelect(); }}>
+                  <Text style={[styles.catLabel, active && styles.catLabelOn]}>{label}</Text>
+                  <Text style={[styles.catCount, active && styles.catCountOn]}>{count}</Text>
                 </Pressable>
-                <View style={{ flex: 1 }} />
-                <FantasyButton
-                  size="sm"
-                  variant="sapphire"
-                  icon="construct"
-                  label="SALVAGE"
-                  onPress={handleBatchSalvage}
-                  disabled={selectedItemIds.size === 0}
-                />
-                <FantasyButton
-                  size="sm"
-                  variant="ember"
-                  icon="cash"
-                  label="SELL NPC"
-                  onPress={handleBatchSellNpc}
-                  disabled={selectedItemIds.size === 0}
-                />
-                <FantasyButton
-                  size="sm"
-                  variant="dark"
-                  icon="close"
-                  onPress={exitMultiSelect}
-                />
-              </View>
-            )}
+              );
+            })}
+          </View>
 
-            {/* ── Batch result modal ── */}
-            {batchResult?.open && (
-              <BatchResultModal
-                result={batchResult!}
-                onClose={() => setBatchResult(null)}
-              />
-            )}
-
-            <ScrollView style={styles.tabContent} contentContainerStyle={{ flexGrow: 1, paddingBottom: 20 }} showsVerticalScrollIndicator={false}>
-              {!inventoryReady ? (
-                <View style={styles.inventoryLoading}>
-                  <ActivityIndicator size="small" color={Colors.game.gold} />
-                  <Text style={styles.inventoryLoadingText}>OPENING INVENTORY v2…</Text>
-                  <Text style={styles.inventoryLoadingSub}>Preparing your mountain supplies</Text>
-                </View>
-              ) : totalItems === 0 ? (
-                <View style={styles.emptyInv}>
-                  <Text style={styles.emptyInvText}>Your inventory is empty.</Text>
-                  <Text style={styles.emptyInvSub}>Gather materials by exploring the mountain.</Text>
-                </View>
-              ) : (
-                <View style={{ flexDirection: "column", gap: 0 }}>
-                  {/* ── Materials ── */}
-                  {[...(Object.keys(EMPTY_MATERIAL_COUNTS) as MaterialType[]).filter((t) => !isStoneType(t)), "Upgrade Stones" as const].map((type) => {
-                    const entries = type === "Upgrade Stones"
-                      ? STONE_TYPES.flatMap((t) => groupedInventory[t] ?? [])
-                      : groupedInventory[type] ?? [];
-                    if (entries.length === 0) return null;
-                    const typeColor = type === "Upgrade Stones" ? "#38BDF8" : TYPE_COLORS[type];
-                    return (
-                      <View key={type} style={styles.typeSection}>
-                        <Pressable style={[styles.typeHeader, { borderColor: Colors.game.goldDark }]} onPress={() => toggleSlot(type)}>
-                          <Text style={[styles.typeHeaderIcon, { color: typeColor }]}>{type === "Upgrade Stones" ? "🔷" : TYPE_ICONS[type]}</Text>
-                          <Text style={[styles.typeHeaderName, { color: typeColor }]}>{type.toUpperCase()}</Text>
-                          <View style={[styles.typeHeaderBadge, { backgroundColor: typeColor }]}>
-                            <Text style={styles.typeHeaderBadgeText}>×{entries.reduce((s, e) => s + e.count, 0)}</Text>
-                          </View>
-                          <Ionicons name={expandedSlots.has(type) ? "chevron-down" : "chevron-forward"} size={13} color={Colors.game.textDim} style={styles.chevronIcon} />
-                        </Pressable>
-                        {expandedSlots.has(type) && (
-                        <View style={styles.inventoryGrid}>
-                          {entries.map((entry) => {
-                            const rc = RARITY_COLORS[entry.material.rarity];
-                            return (
-                              <Pressable key={entry.key} style={styles.invSlotWrap} onPress={() => setSelectedEntry(entry)}>
-                                <RivetFrame color={rc}>
-                                  <MaterialImage type={entry.material.type} rarity={entry.material.rarity} version={entry.material.version} size={68} compact animateParticles={false} />
-                                </RivetFrame>
-                                <View style={[styles.countBadge, { backgroundColor: rc }]}>
-                                  <Text style={styles.countText} numberOfLines={1}>×{entry.count}</Text>
-                                </View>
-                                <View style={styles.typeLabel}>
-                                  <Text style={[styles.typeLabelText, { color: rc }]} adjustsFontSizeToFit minimumFontScale={0.7}>
-                                    {isStoneType(entry.material.type) ? `${stoneSlot(entry.material.type)} ` : ""}{entry.material.rarity}{entry.material.version > 0 ? ` T${entry.material.version}` : ""}
-                                  </Text>
-                                </View>
-                              </Pressable>
-                            );
-                          })}
-                        </View>)}
-                      </View>
-                    );
-                  })}
-
-                  {/* ── Chests ── */}
-                  {chestStacks.length > 0 && (
-                    <View style={styles.typeSection}>
-                      <Pressable style={[styles.typeHeader, { borderColor: Colors.game.goldDark }]} onPress={() => toggleSlot("Chests")}>
-                        <Text style={[styles.typeHeaderIcon, { color: Colors.game.gold }]}>📦</Text>
-                        <Text style={[styles.typeHeaderName, { color: Colors.game.gold }]}>CHESTS</Text>
-                        <View style={[styles.typeHeaderBadge, { backgroundColor: Colors.game.gold }]}>
-                          <Text style={styles.typeHeaderBadgeText}>×{chestStacks.reduce((s, { count }) => s + count, 0)}</Text>
-                        </View>
-                        <Ionicons name={expandedSlots.has("Chests") ? "chevron-down" : "chevron-forward"} size={13} color={Colors.game.textDim} style={styles.chevronIcon} />
-                      </Pressable>
-                      {expandedSlots.has("Chests") && (
-                      <View style={styles.inventoryGrid}>
-                        {chestStacks.map(({ rep, count }) => {
-                          const rc = ITEM_RARITY_COLORS[rep.rarity];
-                          return (
-                            <Pressable key={`${rep.rewardType ?? "standard"}-${rep.rarity}-${rep.tier}`} style={styles.invSlotWrap} onPress={() => setSelectedChest(rep)}>
-                              <RivetFrame color={rc}>
-                                <ChestImage rarity={rep.rarity} tier={rep.tier} size={68} compact />
-                              </RivetFrame>
-                              <View style={[styles.countBadge, { backgroundColor: rc }]}>
-                                <Text style={styles.countText} numberOfLines={1}>×{count}</Text>
-                              </View>
-                              <View style={styles.typeLabel}>
-                                <Text style={[styles.typeLabelText, { color: rc }]} adjustsFontSizeToFit minimumFontScale={0.7}>
-                                  {rep.rewardType ? formatChestName(rep) : `${rep.rarity}\nT${rep.tier}`}
-                                </Text>
-                              </View>
-                            </Pressable>
-                          );
-                        })}
-                      </View>)}
-                    </View>
-                  )}
-
-                  {/* ── Potions ── */}
-                  {potionStacks.length > 0 && (
-                    <View style={styles.typeSection}>
-                      <Pressable style={[styles.typeHeader, { borderColor: Colors.game.goldDark }]} onPress={() => toggleSlot("Potions")}>
-                        <Text style={[styles.typeHeaderIcon, { color: Colors.game.purpleLight }]}>⚗</Text>
-                        <Text style={[styles.typeHeaderName, { color: Colors.game.purpleLight }]}>POTIONS</Text>
-                        <View style={[styles.typeHeaderBadge, { backgroundColor: Colors.game.purpleLight }]}>
-                          <Text style={styles.typeHeaderBadgeText}>×{(char.potionBag?.length ?? 0)}</Text>
-                        </View>
-                        <Ionicons name={expandedSlots.has("Potions") ? "chevron-down" : "chevron-forward"} size={13} color={Colors.game.textDim} style={styles.chevronIcon} />
-                      </Pressable>
-                      {expandedSlots.has("Potions") && (
-                        <View style={styles.inventoryGrid}>
-                          {potionStacks.map(({ rep, count }) => {
-                            const rc = ITEM_RARITY_COLORS[rep.rarity];
-                            return (
-                              <Pressable key={`${rep.type}|${rep.rarity}|${rep.tier}`} style={styles.invSlotWrap} onPress={() => setSelectedPotion(rep)}>
-                                <RivetFrame color={rc}>
-                                  <PotionImage type={rep.type} rarity={rep.rarity} tier={rep.tier} size={68} compact />
-                                </RivetFrame>
-                                <View style={[styles.countBadge, { backgroundColor: rc }]}>
-                                  <Text style={styles.countText} numberOfLines={1}>×{count}</Text>
-                                </View>
-                                <View style={styles.typeLabel}>
-                                  <Text style={[styles.typeLabelText, { color: rc }]} adjustsFontSizeToFit minimumFontScale={0.7}>
-                                    {rep.type}
-                                  </Text>
-                                  <Text style={[styles.typeLabelText, { color: Colors.game.textDim }]} adjustsFontSizeToFit minimumFontScale={0.7}>
-                                    {rep.rarity} · T{rep.tier}
-                                  </Text>
-                                </View>
-                              </Pressable>
-                            );
-                          })}
-                        </View>
-                      )}
-                    </View>
-                  )}
-
-                  {/* ── Equipment ── */}
-                  {validItemBag.length > 0 && (() => {
-                    const slots = ["Weapon", "Armor", "Boots", "Helmet", "Amulet", "Ring"];
-                    const slotIcons: Record<string, string> = { Weapon: "⚔", Armor: "🛡", Boots: "👢", Helmet: "⛑", Amulet: "📿", Ring: "💍" };
-                    const slotColors: Record<string, string> = { Weapon: Colors.game.red, Armor: Colors.game.blue, Boots: "#D4A574", Helmet: "#A0A0A0", Amulet: Colors.game.purpleLight, Ring: Colors.game.gold };
-                    return (
-                      <>
-                        {slots.map((slot) => {
-                          const items = equipmentBySlot.get(slot) ?? [];
-                          if (items.length === 0) return null;
-                          const slotColor = slotColors[slot] ?? Colors.game.purpleLight;
-                          const isOpen = expandedSlots.has(slot);
-                          return (
-                            <View key={slot} style={styles.typeSection}>
-                              <Pressable style={[styles.typeHeader, { borderColor: Colors.game.goldDark }]} onPress={() => toggleSlot(slot)}>
-                                <Text style={[styles.typeHeaderIcon, { color: slotColor }]}>{slotIcons[slot]}</Text>
-                                <Text style={[styles.typeHeaderName, { color: slotColor }]}>{slot.toUpperCase()}</Text>
-                                <View style={[styles.typeHeaderBadge, { backgroundColor: slotColor }]}>
-                                  <Text style={styles.typeHeaderBadgeText}>×{items.length}</Text>
-                                </View>
-                                <Ionicons name={isOpen ? "chevron-down" : "chevron-forward"} size={13} color={Colors.game.textDim} style={styles.chevronIcon} />
-                              </Pressable>
-                              {isOpen && (
-                                <View style={styles.inventoryGrid}>
-                                   {items.map((item) => (
-                                     <EquipmentInventoryCell
-                                       key={item.id}
-                                       item={item}
-                                       selected={multiSelectMode && selectedItemIds.has(item.id)}
-                                       multiSelectMode={multiSelectMode}
-                                       onToggle={toggleItemSelect}
-                                       onOpen={openBagItem}
-                                     />
-                                   ))}
-                                </View>
-                              )}
-                            </View>
-                          );
-                        })}
-                      </>
-                    );
-                  })()}
-
-                  <View style={{ height: 24 }} />
-                </View>
-              )}
-            </ScrollView>
-
-            {/* ── Select toggle button ── */}
-            {validItemBag.length > 0 && (
-              <FantasyButton
-                style={styles.selectToggleBtn}
-                textStyle={styles.selectToggleTxt}
-                size="sm"
-                fullWidth
-                variant={multiSelectMode ? "emerald" : "dark"}
-                icon={multiSelectMode ? "checkmark-done" : "checkbox-outline"}
-                label={multiSelectMode
-                  ? `${selectedItemIds.size} of ${char.itemBag?.length ?? 0} selected — tap to deselect all`
-                  : "SELECT ITEMS FOR BATCH ACTION"}
-                onPress={() => multiSelectMode ? exitMultiSelect() : setMultiSelectMode(true)}
-              />
-            )}
-
-            </View>
-          )}
-
-          {/* ── Tools tab ─────────────────────────────────────────────── */}
-          {activeTab === "tools" && (
-            <View style={styles.tabContent}>
+          {inventoryCategory === "tools" ? (
+            <View style={{ flex: 1 }}>
               <ToolsTab onListOnAh={onListToolOnAh} />
             </View>
+          ) : (
+            <>
+              {/* ── Search + sort ─────────────────────────────────────── */}
+              <View style={styles.searchRow}>
+                <TextInput
+                  value={query}
+                  onChangeText={setQuery}
+                  placeholder="Search…"
+                  placeholderTextColor={Colors.game.textMuted}
+                  style={styles.searchInput}
+                />
+                {inventoryCategory === "equipment" && (
+                  <Pressable
+                    style={styles.sortBtn}
+                    onPress={() => setSortMode((m) => (m === "Rarity" ? "Tier" : m === "Tier" ? "Name" : "Rarity"))}
+                  >
+                    <Text style={styles.sortTxt}>{sortMode} ▾</Text>
+                  </Pressable>
+                )}
+              </View>
+
+              {/* ── Grid ─────────────────────────────────────────────── */}
+              {!inventoryReady ? (
+                <View style={styles.inventoryLoading}><ActivityIndicator size="small" color={Colors.game.gold} /></View>
+              ) : (
+                <FlatList
+                  onLayout={(e) => setGridW(e.nativeEvent.layout.width)}
+                  style={{ flex: 1 }}
+                  data={visibleCells as any[]}
+                  numColumns={4}
+                  keyExtractor={(c: any) => `${c.kind}:${c.key}`}
+                  columnWrapperStyle={{ gap: 8, marginBottom: 8 }}
+                  contentContainerStyle={{ paddingBottom: 8 }}
+                  initialNumToRender={16}
+                  windowSize={5}
+                  showsVerticalScrollIndicator={false}
+                  ListEmptyComponent={
+                    <View style={styles.emptyInv}>
+                      <Text style={styles.emptyInvText}>Nothing here yet.</Text>
+                      <Text style={styles.emptyInvSub}>Explore the mountain to find more.</Text>
+                    </View>
+                  }
+                  renderItem={({ item: cell }: { item: any }) => {
+                    const v = cell.value;
+                    const picked = cell.kind === "equipment" && !!gearSel && !gearSel.equipped && gearSel.id === v.id;
+                    const checked = cell.kind === "equipment" && selectedItemIds.has(v.id);
+                    const open = () => {
+                      if (cell.kind === "equipment") {
+                        if (multiSelectMode) toggleItemSelect(v.id);
+                        else setGearSel({ id: v.id, equipped: false });
+                      } else if (cell.kind === "material") setSelectedEntry(v);
+                      else if (cell.kind === "potion") setSelectedPotion(v);
+                      else if (cell.kind === "chest") setSelectedChest(v);
+                    };
+                    return (
+                      <Pressable
+                        style={{ width: cellSize, height: cellSize }}
+                        onPress={open}
+                        onLongPress={() => {
+                          if (cell.kind !== "equipment") return;
+                          setMultiSelectMode(true);
+                          toggleItemSelect(v.id);
+                        }}
+                      >
+                        {cell.kind === "equipment" && <ItemImage slot={v.slot} rarity={v.rarity} quality={v.quality} tier={v.tier} size={cellSize} compact />}
+                        {cell.kind === "material" && <MaterialImage type={v.material.type} rarity={v.material.rarity} version={v.material.version} size={cellSize} compact />}
+                        {cell.kind === "potion" && <PotionImage type={v.type} rarity={v.rarity} tier={v.tier} size={cellSize} />}
+                        {cell.kind === "chest" && <ChestImage rarity={v.rarity} tier={v.tier} size={cellSize} />}
+                        {(picked || checked) && <View pointerEvents="none" style={[styles.cellRing, { width: cellSize + 4, height: cellSize + 4 }]} />}
+                        {checked && <View style={styles.cellCheck}><Text style={styles.cellCheckTxt}>✓</Text></View>}
+                        {(cell.count ?? 0) > 1 && (
+                          <View style={styles.qtyBadge}><Text style={styles.qtyTxt}>×{cell.count}</Text></View>
+                        )}
+                      </Pressable>
+                    );
+                  }}
+                />
+              )}
+
+              {/* ── Detail drawer ────────────────────────────────────── */}
+              <View style={styles.drawer}>
+                <LinearGradient
+                  colors={[Colors.game.goldDark, Colors.game.goldBright, Colors.game.goldDark]}
+                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                  style={styles.drawerTrim}
+                />
+                {multiSelectMode ? (
+                  <View style={{ gap: 10 }}>
+                    <Text style={styles.drawerName}>{selectedItemIds.size} selected</Text>
+                    <View style={styles.drawerBtns}>
+                      <FantasyButton style={{ flex: 1 }} size="md" variant="gold" label="Salvage" onPress={handleBatchSalvage} disabled={selectedItemIds.size === 0} />
+                      <FantasyButton style={{ flex: 1 }} size="md" variant="dark" label="Sell" onPress={handleBatchSellNpc} disabled={selectedItemIds.size === 0} />
+                      <FantasyButton style={{ flex: 1 }} size="md" variant="dark" label="Cancel" onPress={exitMultiSelect} />
+                    </View>
+                  </View>
+                ) : drawerItem ? (
+                  <View style={{ gap: 8 }}>
+                    <View style={styles.drawerHead}>
+                      <ItemImage slot={drawerItem.slot} rarity={drawerItem.rarity} quality={drawerItem.quality} tier={drawerItem.tier} size={68} compact />
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.drawerSub, { color: ITEM_RARITY_COLORS[drawerItem.rarity] }]}>
+                          {drawerItem.slot} · {drawerItem.rarity}{drawerItem.tier > 0 ? ` · T${drawerItem.tier}` : ""}
+                        </Text>
+                        <Text style={styles.drawerName} numberOfLines={1}>{drawerItem.name}</Text>
+                      </View>
+                    </View>
+                    <View style={styles.dStatGrid}>
+                      {([["STR", "strength"], ["HP", "health"], ["DEF", "defence"], ["SPD", "speed"]] as const).map(([lab, key]) => (
+                        <View key={key} style={styles.statCell}>
+                          <Text style={styles.statLab}>{lab}</Text>
+                          <Text style={styles.dStatVal}>{statText(drawerItem, key)}</Text>
+                        </View>
+                      ))}
+                    </View>
+                    <View>
+                      <View style={styles.progRow}>
+                        <Text style={styles.statLab}>Upgrade progress</Text>
+                        <Text style={styles.statLab}>{(drawerItem.upgradeProgress ?? 0).toFixed(1)}%</Text>
+                      </View>
+                      <View style={styles.progTrack}>
+                        <View style={[styles.progFill, { width: `${Math.min(100, drawerItem.upgradeProgress ?? 0)}%` }]} />
+                      </View>
+                    </View>
+                    <View style={styles.drawerBtns}>
+                      {gearSel?.equipped ? (
+                        <FantasyButton style={{ flex: 1 }} size="md" variant="gold" label="Unequip" onPress={() => { unequipItem(drawerItem.slot); setGearSel(null); }} />
+                      ) : (
+                        <>
+                          <FantasyButton style={{ flex: 1 }} size="md" variant="gold" label="Equip" disabled={char.inDungeon}
+                            onPress={() => { equipItem(drawerItem); removeItemFromBag(drawerItem.id); setGearSel(null); }} />
+                          <FantasyButton style={{ flex: 1 }} size="md" variant="dark" label="Salvage" disabled={!!drawerItem.noSalvage}
+                            onPress={() => setSelectedBagItem(drawerItem)} />
+                          <FantasyButton style={{ flex: 1 }} size="md" variant="dark" label="Sell"
+                            onPress={() => setSelectedBagItem(drawerItem)} />
+                        </>
+                      )}
+                    </View>
+                  </View>
+                ) : (
+                  <Text style={styles.drawerHint}>Tap an item to inspect · hold to multi-select</Text>
+                )}
+              </View>
+              {batchResult?.open && <BatchResultModal result={batchResult!} onClose={() => setBatchResult(null)} />}
+            </>
           )}
 
         </LinearGradient>
@@ -1496,6 +1284,42 @@ export function StatsModal({ visible, onClose, defaultTab = "inventory", onListO
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  equipRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: 10 },
+  equipCol: { alignItems: "center", gap: 4, width: 56 },
+  equipSlot: { width: 56, height: 56, borderRadius: 10, backgroundColor: "#120E0B", borderWidth: 2, borderColor: "#3D2F22", alignItems: "center", justifyContent: "center" },
+  equipSlotSel: { borderColor: Colors.game.goldBright },
+  equipEmpty: { fontSize: 20, color: "#3D2F22" },
+  equipLabel: { fontSize: 9.5, color: Colors.game.textMuted, fontFamily: "Inter_500Medium" },
+  catRow: { flexDirection: "row", gap: 5, marginBottom: 10 },
+  catTab: { flex: 1, alignItems: "center", paddingVertical: 6, borderRadius: 10, borderWidth: 2, borderColor: "#3D2F22", backgroundColor: "#1A1410" },
+  catTabOn: { borderColor: Colors.game.goldBright, backgroundColor: "#B3420F" },
+  catLabel: { fontSize: 10.5, color: Colors.game.textMuted, fontFamily: "Cinzel_700Bold" },
+  catLabelOn: { color: "#FFF6E0" },
+  catCount: { fontSize: 10, color: "#6E6253", fontFamily: "Inter_500Medium" },
+  catCountOn: { color: "#FFE7B0" },
+  searchRow: { flexDirection: "row", gap: 8, marginBottom: 10 },
+  searchInput: { flex: 1, height: 34, borderRadius: 17, borderWidth: 2, borderColor: Colors.game.goldDark, backgroundColor: "#15110E", paddingHorizontal: 14, color: Colors.game.text, fontSize: 12, fontFamily: "Inter_400Regular" },
+  sortBtn: { height: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 2, borderColor: Colors.game.goldDark, backgroundColor: "#15110E", alignItems: "center", justifyContent: "center" },
+  sortTxt: { fontSize: 11, color: Colors.game.goldLight, fontFamily: "Cinzel_700Bold" },
+  cellRing: { position: "absolute", top: -2, left: -2, borderRadius: 12, borderWidth: 3, borderColor: Colors.game.goldBright },
+  cellCheck: { position: "absolute", top: 4, right: 4, width: 20, height: 20, borderRadius: 10, backgroundColor: Colors.game.goldBright, alignItems: "center", justifyContent: "center" },
+  cellCheckTxt: { color: "#2A1303", fontWeight: "700", fontSize: 12 },
+  qtyBadge: { position: "absolute", top: 4, right: 4, backgroundColor: "#0B0A12E6", borderRadius: 8, paddingHorizontal: 5, paddingVertical: 1, borderWidth: 1, borderColor: Colors.game.goldDark },
+  qtyTxt: { fontSize: 10, color: Colors.game.goldLight, fontFamily: "Inter_600SemiBold" },
+  drawer: { marginHorizontal: -20, marginBottom: -20, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 22, backgroundColor: "#1A1410", minHeight: 150 },
+  drawerTrim: { position: "absolute", top: 0, left: 0, right: 0, height: 3 },
+  drawerHead: { flexDirection: "row", alignItems: "center", gap: 12 },
+  drawerSub: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  drawerName: { fontSize: 18, color: Colors.game.goldLight, fontFamily: "Cinzel_700Bold" },
+  drawerHint: { textAlign: "center", color: "#6E6253", fontSize: 12, fontFamily: "Inter_400Regular", paddingVertical: 40 },
+  dStatGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  statCell: { width: "48.5%", flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 2, borderColor: Colors.game.goldDark, backgroundColor: "#120E0B" },
+  statLab: { fontSize: 11, color: Colors.game.textMuted, fontFamily: "Inter_500Medium" },
+  dStatVal: { fontSize: 13, color: Colors.game.goldLight, fontFamily: "Cinzel_700Bold" },
+  progRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: 4 },
+  progTrack: { height: 8, borderRadius: 4, backgroundColor: "#0A0807", borderWidth: 1, borderColor: "#3D2F22", overflow: "hidden" },
+  progFill: { height: "100%", backgroundColor: "#E0902F" },
+  drawerBtns: { flexDirection: "row", gap: 8 },
   overlay: {
     flex: 1,
     backgroundColor: "rgba(5,4,3,0.8)",

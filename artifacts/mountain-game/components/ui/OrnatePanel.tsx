@@ -30,7 +30,7 @@ export function OrnatePanel({
   variant = "default",
   accent = Colors.game.gold,
   glow = false,
-  corners = true,
+  corners = false,
   cornerSize = 46,
   padding = 14,
 }: Props) {
@@ -110,15 +110,15 @@ export function OrnatePanel({
 
 const styles = StyleSheet.create({
   outer: {
-    borderRadius: 18,
+    borderRadius: 16,
     overflow: "hidden",
   },
   glow: {
     shadowColor: Colors.game.gold,
-    shadowOpacity: 0.45,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 12,
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
   },
   frame: {
     borderRadius: 18,

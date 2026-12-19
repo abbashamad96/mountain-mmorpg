@@ -34,7 +34,7 @@ export function TimerBar({ isActive, duration, color }: TimerBarProps) {
       })
     : progress.interpolate({
         inputRange: [0, 0.5, 1],
-        outputRange: [Colors.game.red, Colors.game.gold, Colors.game.green],
+        outputRange: [Colors.game.red, Colors.game.gold, "#E0902F"],
       });
 
   const readyOpacity = progress.interpolate({
@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 10,
     fontFamily: "Cinzel_700Bold",
-    color: Colors.game.green,
+    color: "#E0902F",
     letterSpacing: 1,
     width: 52,
     textAlign: "right",

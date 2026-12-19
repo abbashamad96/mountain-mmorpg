@@ -648,17 +648,17 @@ function FloatingGoldXpToasts({ logs }: { logs: LogEntry[] }) {
 }
 
 const logStackStyles = StyleSheet.create({
-  container: { gap: 3 },
+  container: { gap: 6 },
   row: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 6,
-    backgroundColor: "rgba(10,7,18,0.85)",
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderWidth: 1,
-    borderColor: "rgba(224,138,46,0.35)",
+    backgroundColor: "#1A1410F2",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderWidth: 2,
+    borderColor: Colors.game.goldDark,
   },
   iconWrap: {
     width: 16,
@@ -2087,8 +2087,7 @@ export default function GameScreen() {
           char.inDungeon && styles.characterCardDungeon,
         ]}
       >
-        <View style={styles.charRow}>
-          {/* Avatar circle — tap to open profile */}
+        <View style={styles.hudPanel}>
           <Pressable
             style={styles.avatarWrap}
             onPress={() => {
@@ -2113,150 +2112,55 @@ export default function GameScreen() {
             )}
           </Pressable>
 
-          {/* Name + scene + XP bar */}
-          <View style={styles.charMeta}>
+          <View style={styles.hudMeta}>
             <Text style={styles.charName} numberOfLines={1}>
               {authUsername ?? "Traveler"}
             </Text>
-            <Text style={styles.charScene} numberOfLines={1}>
-              {MAPS[gameState.currentMap].name}
-            </Text>
-            <View style={styles.xpRow}>
-              <GemBar
-                progress={Math.min(1, char.xp / char.xpToNext)}
-                gem="amethyst"
-                height={7}
-                framed={false}
-                style={styles.xpBar}
+            <View style={styles.hudXpTrack}>
+              <LinearGradient
+                colors={["#FFE7B0", "#D9822B", "#7A470F"]}
+                style={[styles.hudXpFill, { width: `${Math.min(100, (char.xp / Math.max(1, char.xpToNext)) * 100)}%` }]}
               />
-              <Text style={styles.xpText}>
-                {char.xp}/{char.xpToNext} XP
-              </Text>
             </View>
+            <Text style={styles.charScene} numberOfLines={1}>
+              {char.xp}/{char.xpToNext} XP  ·  {MAPS[gameState.currentMap].name}
+            </Text>
           </View>
-
-          {/* Gold + activity badge + the single notification entry point */}
-          <View style={styles.charRight}>
-            <View style={styles.goldRow}>
-              {!char.inDungeon && (
-                <Pressable
-                  style={styles.notifBtn}
-                  onPress={() => setShowMapPicker(true)}
-                  hitSlop={4}
-                  accessibilityLabel="Open maps"
-                >
-                  <Emblem name="map" size={18} color={Colors.game.goldLight} />
-                </Pressable>
-              )}
-              <Pressable
-                style={styles.notifBtn}
-                onPress={() => setShowChat(true)}
-                hitSlop={4}
-                accessibilityLabel="Open chat"
-              >
-                <Emblem name="chat" size={18} color={Colors.game.goldLight} />
-              </Pressable>
-              <Pressable
-                style={styles.notifBtn}
-                onPress={() => setShowCodex(true)}
-                hitSlop={4}
-                accessibilityLabel="Open codex"
-              >
-                <Feather name="book-open" size={16} color={Colors.game.goldLight} />
-              </Pressable>
-              <Pressable
-                style={styles.notifBtn}
-                onPress={() => setShowNotifications(true)}
-                hitSlop={4}
-              >
-                <Feather
-                  name="bell"
-                  size={16}
-                  color={
-                    unreadCount > 0 ? Colors.game.gold : Colors.game.goldLight
-                  }
-                />
-                {unreadCount > 0 && (
-                  <View style={styles.notifBadge}>
-                    <Text style={styles.notifBadgeText}>{unreadCount}</Text>
-                  </View>
-                )}
-              </Pressable>
-              <Text style={styles.goldIcon}>🪙</Text>
-              <Text style={styles.goldValue}>{char.gold.toLocaleString()}</Text>
+          <View style={styles.hudChips}>
+            <View style={styles.hudChip}>
+              <View style={[styles.hudDot, { backgroundColor: "#FFB45A" }]} />
+              <Text style={styles.hudChipTxt}>{char.gold.toLocaleString()}</Text>
             </View>
-            <Pressable
-              style={styles.rubyRow}
-              onPress={() => setShowRubyShop(true)}
-              hitSlop={6}
-            >
-              <Text style={[styles.rubyIcon, { color: "#8B0000" }]}>◆</Text>
-              <Text style={styles.rubyValue}>
-                {char.rubies.toLocaleString()}
-              </Text>
+            <Pressable style={styles.hudChip} onPress={() => setShowRubyShop(true)} hitSlop={6}>
+              <View style={[styles.hudDot, { backgroundColor: "#B89CF5" }]} />
+              <Text style={styles.hudChipTxt}>{char.rubies.toLocaleString()}</Text>
               <Text style={styles.rubyPlus}>+</Text>
             </Pressable>
-            {(() => {
-              const act =
-                SCENE_ACTIVITY_MAP[gameState.currentScene] ??
-                SCENE_ACTIVITY_MAP.default;
-              return (
-                <View
-                  style={[
-                    styles.activityBadge,
-                    {
-                      backgroundColor: act.color + "22",
-                      borderColor: act.color + "88",
-                    },
-                  ]}
-                >
-                  <Text style={[styles.activityText, { color: act.color }]}>
-                    {act.label}
-                  </Text>
-                </View>
-              );
-            })()}
           </View>
         </View>
-        {/* Energy bar + countdown */}
-        <View style={styles.energyBarRow}>
-          <Ionicons name="flash" size={13} color={Colors.game.blueLight} />
-          <GemBar
-            progress={Math.min(
-              1,
-              char.craftingEnergy /
-                (CRAFTING_MAX_ENERGY + char.energyLimitExtender),
-            )}
-            gem="sapphire"
-            height={6}
-            framed={false}
-            style={styles.energyBar}
-          />
-          <Text style={styles.energyText}>
-            {char.craftingEnergy}/
-            {CRAFTING_MAX_ENERGY + char.energyLimitExtender}
-          </Text>
-          {char.craftingEnergy <
-            CRAFTING_MAX_ENERGY + char.energyLimitExtender && (
-            <Text style={styles.energyTimer}>
-              {(() => {
-                const now = Date.now();
-                const ms = Math.max(
-                  0,
-                  char.energyLastRegen + CRAFTING_ENERGY_REGEN_MS - now,
-                );
-                const s = Math.ceil(ms / 1000);
-                const m = Math.floor(s / 60);
-                const ss = String(s % 60).padStart(2, "0");
-                return `+1 in ${m}:${ss}`;
-              })()}
-            </Text>
+        <View style={styles.hudRow2}>
+          {!char.inDungeon ? (
+            <Pressable style={styles.locChip} onPress={() => setShowMapPicker(true)} accessibilityLabel="Open maps">
+              <Text style={styles.locChipTxt}>▼  {MAPS[gameState.currentMap].name}</Text>
+            </Pressable>
+          ) : (
+            <View style={styles.locChip}><Text style={styles.locChipTxt}>Infinite Dungeon</Text></View>
           )}
-        </View>
-        <View style={styles.energyBarRow}>
-          <Feather name="award" size={12} color={Colors.game.gold} />
-          <GemBar progress={Number(questState?.points ?? 0) / Math.max(1, Number(questState?.pointCap ?? 1))} gem="gold" height={6} style={styles.energyBar} />
-          <Text style={styles.energyText}>{Number(questState?.points ?? 0)}/{Number(questState?.pointCap ?? 0)}</Text>
+          <View style={{ flex: 1 }} />
+          <Pressable style={styles.notifBtn} onPress={() => setShowChat(true)} hitSlop={4} accessibilityLabel="Open chat">
+            <Emblem name="chat" size={18} color={Colors.game.goldLight} />
+          </Pressable>
+          <Pressable style={styles.notifBtn} onPress={() => setShowCodex(true)} hitSlop={4} accessibilityLabel="Open codex">
+            <Feather name="book-open" size={16} color={Colors.game.goldLight} />
+          </Pressable>
+          <Pressable style={styles.notifBtn} onPress={() => setShowNotifications(true)} hitSlop={4}>
+            <Feather name="bell" size={16} color={unreadCount > 0 ? Colors.game.gold : Colors.game.goldLight} />
+            {unreadCount > 0 && (
+              <View style={styles.notifBadge}>
+                <Text style={styles.notifBadgeText}>{unreadCount}</Text>
+              </View>
+            )}
+          </Pressable>
         </View>
       </LinearGradient>
 
@@ -2332,6 +2236,19 @@ export default function GameScreen() {
                 pushToast(`Used ${formatPotionName(potion)}`, false);
               }}
             />
+          </View>
+          <View style={styles.energyPanel}>
+            <Text style={styles.energyLabel}>Energy</Text>
+            <GemBar
+              progress={Math.min(1, char.craftingEnergy / (CRAFTING_MAX_ENERGY + char.energyLimitExtender))}
+              gem="ruby"
+              height={8}
+              framed={false}
+              style={styles.energyBar}
+            />
+            <Text style={styles.energyText}>
+              {char.craftingEnergy}/{CRAFTING_MAX_ENERGY + char.energyLimitExtender}
+            </Text>
           </View>
         </View>
       </View>
@@ -2915,6 +2832,34 @@ const styles = StyleSheet.create({
     borderBottomColor: "#9000cc88",
   },
   charRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  hudPanel: {
+    flexDirection: "row", alignItems: "center", gap: 12,
+    paddingHorizontal: 12, paddingVertical: 10, borderRadius: 14,
+    backgroundColor: "#1A1410", borderWidth: 2.5, borderColor: Colors.game.goldDark,
+  },
+  hudMeta: { flex: 1, gap: 5 },
+  hudXpTrack: { height: 10, borderRadius: 5, backgroundColor: "#0A0807", borderWidth: 1, borderColor: "#3D2F22", overflow: "hidden" },
+  hudXpFill: { height: "100%", borderRadius: 4 },
+  hudChips: { gap: 6 },
+  hudChip: {
+    flexDirection: "row", alignItems: "center", gap: 6, minWidth: 104,
+    paddingHorizontal: 10, paddingVertical: 4, borderRadius: 14,
+    backgroundColor: "#120E0B", borderWidth: 2, borderColor: Colors.game.goldDark,
+  },
+  hudDot: { width: 13, height: 13, borderRadius: 7, borderWidth: 1.5, borderColor: "#2A1303" },
+  hudChipTxt: { fontSize: 12, fontFamily: "Cinzel_700Bold", color: Colors.game.goldLight },
+  hudRow2: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 },
+  locChip: {
+    paddingHorizontal: 14, paddingVertical: 6, borderRadius: 15,
+    backgroundColor: "#1A1410", borderWidth: 2, borderColor: Colors.game.goldDark,
+  },
+  locChipTxt: { fontSize: 12, fontFamily: "Cinzel_700Bold", color: Colors.game.goldLight },
+  energyPanel: {
+    flex: 1, flexDirection: "row", alignItems: "center", gap: 8, height: 44,
+    paddingHorizontal: 12, borderRadius: 12,
+    backgroundColor: "#1A1410", borderWidth: 2, borderColor: Colors.game.goldDark,
+  },
+  energyLabel: { fontSize: 11, color: Colors.game.textMuted, fontFamily: "Inter_500Medium" },
 
   avatarWrap: { alignItems: "center", gap: 5 },
   avatar: {
