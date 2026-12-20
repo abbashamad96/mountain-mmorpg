@@ -43,7 +43,6 @@ import { TradeModal } from "@/components/TradeModal";
 import { TradeSummaryModal } from "@/components/TradeSummaryModal";
 import { FriendsModal } from "@/components/FriendsModal";
 import { MapDetailsModal } from "@/components/MapDetailsModal";
-import { CodexModal } from "@/components/CodexModal";
 import { LoginRewardSummaryModal } from "@/components/LoginRewardSummaryModal";
 import { QuestModal } from "@/components/QuestModal";
 import { PvpBattleModal, PvpOutcomeModal } from "@/components/PvpBattleModal";
@@ -191,7 +190,7 @@ const SCENE_ACTIVITY_MAP: Record<string, { label: string; color: string }> = {
 
 // ─── Event log stack (above scene image) ─────────────────────────────────────
 
-const MAX_LOG_VISIBLE = 4;
+const MAX_LOG_VISIBLE = 3;
 
 const TIER_COLORS: Record<number, string> = {
   1: "#A78BFA",
@@ -201,329 +200,47 @@ const TIER_COLORS: Record<number, string> = {
 
 function LogEntryRow({ entry }: { entry: LogEntry }) {
   const mat = entry.material;
-  const isVictory = entry.victory === true;
-  const chest = entry.chest;
-  const itemDrop = entry.itemDrop;
+  let icon = "✦";
+  let text = entry.summary;
+  let value = "";
+  let color: string = "#FFB45A";
 
-  // Extract NPC name from summary for battle entries
-  let npcName = "";
   if (entry.type === "battle") {
-    const m = isVictory
-      ? entry.summary.match(/^Defeated (.+?) \+/)
+    const m = entry.victory
+      ? entry.summary.match(/^Defeated (.+?)(?: \+|$)/)
       : entry.summary.match(/^Fled from (.+)$/);
-    npcName = m ? m[1] : "";
+    const name = m ? m[1] : "";
+    icon = entry.victory ? "⚔" : "➤";
+    text = entry.victory ? `Defeated ${name}` : `Fled from ${name}`;
+    const xp = entry.xpGained > 0 ? entry.xpGained : Number(entry.summary.match(/\+(\d+)\s*xp/i)?.[1] ?? 0);
+    value = entry.victory && xp > 0 ? `+${xp} XP` : "";
+  } else if (entry.type === "gather" && mat) {
+    icon = "◆";
+    color = "#6FE0EE";
+    text = `Found ${mat.rarity} ${mat.type}${mat.version > 0 ? ` T${mat.version}` : ""}`;
+    value = `+${entry.dropCount ?? 1}`;
+  } else if (entry.type === "item_chest") {
+    color = "#B89CF5";
+    if (entry.itemDrop) {
+      text = `Found ${entry.itemDrop.name}`;
+      value = entry.itemDrop.rarity;
+      color = ITEM_RARITY_COLORS[entry.itemDrop.rarity];
+    } else if (entry.chest) {
+      text = `${entry.chest.rarity} Chest dropped`;
+      color = ITEM_RARITY_COLORS[entry.chest.rarity];
+    } else if (entry.potionDrop) {
+      text = `Found ${formatPotionName(entry.potionDrop)}`;
+    }
+  } else if (entry.type === "gold_xp") {
+    text = "Gold and XP";
+    value = [entry.goldGained > 0 ? `+${entry.goldGained}g` : "", entry.xpGained > 0 ? `+${entry.xpGained} XP` : ""].filter(Boolean).join("  ");
   }
 
   return (
     <View style={logStackStyles.row}>
-      {/* Left icon */}
-      <View style={logStackStyles.iconWrap}>
-        {entry.type === "gather" && (
-          <Text style={logStackStyles.emoji}>⛏</Text>
-        )}
-        {entry.type === "battle" && (
-          <Text style={logStackStyles.emoji}>{isVictory ? "⚔" : "🏃"}</Text>
-        )}
-        {entry.type === "item_chest" && (
-          <Text style={logStackStyles.emoji}>📦</Text>
-        )}
-      </View>
-
-      {/* Content */}
-      <View style={logStackStyles.content}>
-        {/* Gold / XP event */}
-        {entry.type === "gold_xp" && (
-          <View style={logStackStyles.inlineRow}>
-            {entry.goldGained > 0 && (
-              <View style={logStackStyles.inlineRow}>
-                <Text style={logStackStyles.gold}>+{entry.goldGained}g</Text>
-                {entry.goldBonus && entry.goldBonus > 0 && (
-                  <Text style={logStackStyles.bonus}>
-                    +{entry.goldBonus} potion
-                  </Text>
-                )}
-              </View>
-            )}
-            {entry.xpGained > 0 && (
-              <View style={logStackStyles.inlineRow}>
-                <Text style={logStackStyles.xp}>+{entry.xpGained} xp</Text>
-                {entry.xpBonus && entry.xpBonus > 0 && (
-                  <Text style={logStackStyles.bonus}>
-                    +{entry.xpBonus} potion
-                  </Text>
-                )}
-              </View>
-            )}
-          </View>
-        )}
-
-        {/* Chest found exploration event */}
-        {entry.type === "item_chest" && chest && !itemDrop && (
-          <View style={logStackStyles.battleBlock}>
-            <View style={logStackStyles.inlineRow}>
-              <Text style={logStackStyles.dimLabel}>Found</Text>
-              <Text
-                style={[
-                  logStackStyles.matName,
-                  { color: ITEM_RARITY_COLORS[chest.rarity] },
-                ]}
-              >
-                {chest.rarity} Chest
-              </Text>
-              <View style={[logStackStyles.tierBadge, { borderColor: "#555" }]}>
-                <Text style={[logStackStyles.tierTxt, { color: "#aaa" }]}>
-                  T{chest.tier}
-                </Text>
-              </View>
-            </View>
-            <Text style={logStackStyles.dimLabel}>
-              Added to bag — open from ITEMS tab
-            </Text>
-          </View>
-        )}
-
-        {/* Chest opened item drop */}
-        {entry.type === "item_chest" && itemDrop && (
-          <View style={logStackStyles.battleBlock}>
-            <View style={logStackStyles.inlineRow}>
-              <Text style={logStackStyles.dimLabel}>Opened</Text>
-              <Text
-                style={[
-                  logStackStyles.matName,
-                  { color: ITEM_RARITY_COLORS[chest!.rarity] },
-                ]}
-              >
-                {formatChestName(chest!)}
-              </Text>
-              <Text style={logStackStyles.dimLabel}>Got</Text>
-              <Text
-                style={[
-                  logStackStyles.matName,
-                  { color: ITEM_RARITY_COLORS[itemDrop.rarity] },
-                ]}
-              >
-                {formatItemName(itemDrop)}
-              </Text>
-            </View>
-          </View>
-        )}
-
-        {/* Gather event */}
-        {entry.type === "gather" &&
-          mat &&
-          (() => {
-            const countMatch = entry.summary.match(/×(\d+)/);
-            const count = countMatch ? parseInt(countMatch[1]) : 1;
-            return (
-              <View style={logStackStyles.battleBlock}>
-                <View style={logStackStyles.inlineRow}>
-                  <Text style={logStackStyles.dimLabel}>Gathered</Text>
-                  <Text
-                    style={[
-                      logStackStyles.matName,
-                      { color: RARITY_COLORS[mat.rarity] ?? Colors.game.text },
-                    ]}
-                  >
-                    {mat.type}
-                  </Text>
-                  {mat.version > 0 && (
-                    <View
-                      style={[
-                        logStackStyles.tierBadge,
-                        {
-                          borderColor:
-                            TIER_COLORS[mat.version] ?? Colors.game.border,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          logStackStyles.tierTxt,
-                          {
-                            color: TIER_COLORS[mat.version] ?? Colors.game.text,
-                          },
-                        ]}
-                      >
-                        T{mat.version}
-                      </Text>
-                    </View>
-                  )}
-                  <Text
-                    style={[
-                      logStackStyles.rarityLabel,
-                      { color: RARITY_COLORS[mat.rarity] ?? Colors.game.text },
-                    ]}
-                  >
-                    {mat.rarity}
-                  </Text>
-                  {count > 1 && (
-                    <Text style={logStackStyles.dimLabel}>×{count}</Text>
-                  )}
-                </View>
-                {entry.xpGained > 0 && (
-                  <View style={logStackStyles.inlineRow}>
-                    <Text style={logStackStyles.xp}>+{entry.xpGained} xp</Text>
-                    {entry.xpBonus && entry.xpBonus > 0 && (
-                      <Text style={logStackStyles.bonus}>
-                        +{entry.xpBonus} potion
-                      </Text>
-                    )}
-                  </View>
-                )}
-              </View>
-            );
-          })()}
-
-        {/* Battle event */}
-        {entry.type === "battle" && (
-          <View style={logStackStyles.battleBlock}>
-            {/* Row 1: verb + NPC name (colored by rarity) + tier */}
-            <View style={logStackStyles.inlineRow}>
-              <Text style={logStackStyles.dimLabel}>
-                {isVictory ? "Defeated" : "Fled from"}
-              </Text>
-              <Text
-                style={[
-                  logStackStyles.npcName,
-                  entry.npcRarity
-                    ? { color: RARITY_COLORS[entry.npcRarity] }
-                    : null,
-                ]}
-                numberOfLines={1}
-              >
-                {npcName}
-              </Text>
-              {entry.npcVersion !== undefined && entry.npcVersion > 0 && (
-                <View
-                  style={[
-                    logStackStyles.tierBadge,
-                    {
-                      borderColor:
-                        TIER_COLORS[entry.npcVersion] ?? Colors.game.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      logStackStyles.tierTxt,
-                      {
-                        color:
-                          TIER_COLORS[entry.npcVersion] ?? Colors.game.text,
-                      },
-                    ]}
-                  >
-                    T{entry.npcVersion}
-                  </Text>
-                </View>
-              )}
-            </View>
-
-            {/* Row 2: gold + xp rewards */}
-            {(entry.goldGained > 0 || entry.xpGained > 0) && (
-              <View style={logStackStyles.inlineRow}>
-                {entry.goldGained > 0 && (
-                  <View style={logStackStyles.inlineRow}>
-                    <Text style={logStackStyles.gold}>
-                      +{entry.goldGained}g
-                    </Text>
-                    {entry.goldBonus && entry.goldBonus > 0 && (
-                      <Text style={logStackStyles.bonus}>
-                        +{entry.goldBonus} potion
-                      </Text>
-                    )}
-                  </View>
-                )}
-                {entry.xpGained > 0 && (
-                  <View style={logStackStyles.inlineRow}>
-                    <Text style={logStackStyles.xp}>+{entry.xpGained} xp</Text>
-                    {entry.xpBonus && entry.xpBonus > 0 && (
-                      <Text style={logStackStyles.bonus}>
-                        +{entry.xpBonus} potion
-                      </Text>
-                    )}
-                  </View>
-                )}
-              </View>
-            )}
-
-            {/* Row 3: drop — material OR item OR chest */}
-            {mat && (
-              <View style={logStackStyles.inlineRow}>
-                <Text
-                  style={[
-                    logStackStyles.matName,
-                    { color: RARITY_COLORS[mat.rarity] ?? Colors.game.text },
-                  ]}
-                >
-                  {mat.type}
-                </Text>
-                {mat.version > 0 && (
-                  <View
-                    style={[
-                      logStackStyles.tierBadge,
-                      {
-                        borderColor:
-                          TIER_COLORS[mat.version] ?? Colors.game.border,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        logStackStyles.tierTxt,
-                        { color: TIER_COLORS[mat.version] ?? Colors.game.text },
-                      ]}
-                    >
-                      T{mat.version}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            )}
-            {itemDrop && (
-              <View style={logStackStyles.inlineRow}>
-                <Text style={logStackStyles.dimLabel}>drop:</Text>
-                <Text
-                  style={[
-                    logStackStyles.matName,
-                    { color: ITEM_RARITY_COLORS[itemDrop.rarity] },
-                  ]}
-                >
-                  {itemDrop.name}
-                </Text>
-                <Text style={[logStackStyles.dimLabel]}>({itemDrop.slot})</Text>
-              </View>
-            )}
-            {chest && (
-              <View style={logStackStyles.inlineRow}>
-                <Text style={logStackStyles.dimLabel}>drop:</Text>
-                <Text
-                  style={[
-                    logStackStyles.matName,
-                    { color: ITEM_RARITY_COLORS[chest.rarity] },
-                  ]}
-                >
-                  📦 {chest.rarity} Chest
-                </Text>
-              </View>
-            )}
-            {entry.potionDrop && (
-              <View style={logStackStyles.inlineRow}>
-                <Text
-                  style={[
-                    logStackStyles.matName,
-                    { color: ITEM_RARITY_COLORS[entry.potionDrop.rarity] },
-                  ]}
-                >
-                  {entry.potionDrop.type} Potion
-                </Text>
-              </View>
-            )}
-            {!mat && !itemDrop && !chest && !entry.potionDrop && isVictory && (
-              <Text style={logStackStyles.dimLabel}>no drop</Text>
-            )}
-          </View>
-        )}
-      </View>
+      <Text style={[logStackStyles.glyph, { color }]}>{icon}</Text>
+      <Text style={logStackStyles.text} numberOfLines={1}>{text}</Text>
+      {value !== "" && <Text style={[logStackStyles.value, { color }]}>{value}</Text>}
     </View>
   );
 }
@@ -648,76 +365,21 @@ function FloatingGoldXpToasts({ logs }: { logs: LogEntry[] }) {
 }
 
 const logStackStyles = StyleSheet.create({
-  container: { gap: 6 },
+  container: { gap: 8 },
   row: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 6,
+    alignItems: "center",
+    gap: 12,
     backgroundColor: "#1A1410F2",
     borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderWidth: 2,
+    borderWidth: 2.5,
     borderColor: Colors.game.goldDark,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
   },
-  iconWrap: {
-    width: 16,
-    alignItems: "center",
-    justifyContent: "flex-start",
-    paddingTop: 1,
-  },
-  gCoin: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: Colors.game.gold,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1.5,
-    borderColor: "#94501A",
-  },
-  gCoinTxt: { fontSize: 9, fontFamily: "Cinzel_700Bold", color: "#3D1D08" },
-  xpStar: { fontSize: 13, color: Colors.game.purpleLight },
-  emoji: { fontSize: 11 },
-  content: { flex: 1, gap: 2 },
-  battleBlock: { gap: 2 },
-  inlineRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 4,
-  },
-  dimLabel: {
-    fontSize: 10,
-    fontFamily: "Inter_400Regular",
-    color: Colors.game.textDim,
-  },
-  matName: { fontSize: 10, fontFamily: "Cinzel_700Bold" },
-  rarityLabel: { fontSize: 10, fontFamily: "Inter_500Medium", opacity: 0.85 },
-  npcName: {
-    fontSize: 10,
-    fontFamily: "Inter_600SemiBold",
-    color: Colors.game.text,
-  },
-  gold: { fontSize: 10, fontFamily: "Cinzel_700Bold", color: Colors.game.gold },
-  xp: {
-    fontSize: 10,
-    fontFamily: "Inter_600SemiBold",
-    color: Colors.game.purpleLight,
-  },
-  bonus: {
-    fontSize: 9,
-    fontFamily: "Inter_500Medium",
-    color: Colors.game.blueLight,
-    opacity: 0.8,
-  },
-  tierBadge: {
-    borderWidth: 1,
-    borderRadius: 4,
-    paddingHorizontal: 3,
-    paddingVertical: 1,
-  },
-  tierTxt: { fontSize: 9, fontFamily: "Cinzel_700Bold" },
+  glyph: { fontSize: 18, width: 22, textAlign: "center" },
+  text: { flex: 1, fontSize: 14, color: "#EADFCB", fontFamily: "Inter_500Medium" },
+  value: { fontSize: 14, fontFamily: "Inter_700Bold" },
 });
 
 // ─── Active buff countdown pills ──────────────────────────────────────────────
@@ -735,7 +397,6 @@ const BUFF_PILL_COLORS: Record<string, string> = {
 
 function ActiveBuffPills({ buffs }: { buffs: ActiveBuff[] }) {
   const [, setTick] = useState(0);
-
   const now = Date.now();
   const active = buffs.filter((b) => b.expiresAt > now);
 
@@ -746,33 +407,20 @@ function ActiveBuffPills({ buffs }: { buffs: ActiveBuff[] }) {
   }, [active.length]);
 
   if (active.length === 0) return null;
+  const LABEL: Record<string, string> = { Gold: "Gold+", XP: "XP+", Exploration: "Haste" };
 
   return (
     <View style={pillStyles.row}>
       {active.map((buff) => {
-        const remaining = Math.max(
-          0,
-          Math.ceil((buff.expiresAt - Date.now()) / 1000),
-        );
+        const remaining = Math.max(0, Math.ceil((buff.expiresAt - Date.now()) / 1000));
         if (remaining <= 0) return null;
-        const color = BUFF_PILL_COLORS[buff.type] ?? Colors.game.gold;
-        const pct = Math.round((buff.multiplier - 1) * 100);
+        const mm = Math.floor(remaining / 60);
+        const ss = String(remaining % 60).padStart(2, "0");
         return (
-          <View
-            key={buff.type}
-            style={[pillStyles.pill, { borderColor: color + "55" }]}
-          >
-            <Text style={pillStyles.pillIcon}>
-              {BUFF_ICONS[buff.type] ?? "✨"}
+          <View key={buff.type} style={pillStyles.pill}>
+            <Text style={pillStyles.pillLabel}>
+              {LABEL[buff.type] ?? buff.type}  {String(mm).padStart(2, "0")}:{ss}
             </Text>
-            <Text style={[pillStyles.pillLabel, { color }]}>
-              {buff.type} +{pct}%
-            </Text>
-            <View
-              style={[pillStyles.pillTimer, { backgroundColor: color + "22" }]}
-            >
-              <Text style={[pillStyles.pillTime, { color }]}>{remaining}s</Text>
-            </View>
           </View>
         );
       })}
@@ -781,32 +429,17 @@ function ActiveBuffPills({ buffs }: { buffs: ActiveBuff[] }) {
 }
 
 const pillStyles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 4,
-    paddingHorizontal: 16,
-    paddingTop: 4,
-  },
+  row: { gap: 6, alignSelf: "flex-start" },
   pill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-    backgroundColor: Colors.game.surface,
+    alignSelf: "flex-start",
+    backgroundColor: "#1A1410",
     borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 7,
+    borderWidth: 2,
+    borderColor: Colors.game.goldDark,
+    paddingHorizontal: 12,
     paddingVertical: 3,
   },
-  pillIcon: { fontSize: 10 },
-  pillLabel: { fontSize: 9, fontFamily: "Inter_600SemiBold" },
-  pillTimer: {
-    borderRadius: 8,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    marginLeft: 1,
-  },
-  pillTime: { fontSize: 9, fontFamily: "Cinzel_700Bold" },
+  pillLabel: { fontSize: 11, fontFamily: "Cinzel_700Bold", color: Colors.game.goldLight },
 });
 
 // ─── Bottom tab bar ───────────────────────────────────────────────────────────
@@ -1044,7 +677,6 @@ export default function GameScreen() {
     "inventory" | "equipment" | "tools"
   >("inventory");
   const [showProfile, setShowProfile] = useState(false);
-  const [showCodex, setShowCodex] = useState(false);
   const [showChat, setShowChat] = useState(false);
   const [showAuction, setShowAuction] = useState(false);
   const [showTradeModal, setShowTradeModal] = useState(false);
@@ -2077,7 +1709,7 @@ export default function GameScreen() {
         colors={
           char.inDungeon
             ? (["rgba(45,0,65,0.98)", "rgba(15,0,35,0.99)"] as [string, string])
-            : (["rgba(31,24,19,0.82)", "rgba(10,8,7,0.55)"] as [string, string])
+            : (["rgba(0,0,0,0)", "rgba(0,0,0,0)"] as [string, string])
         }
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
@@ -2101,7 +1733,7 @@ export default function GameScreen() {
               </Text>
             </View>
             <View style={styles.levelBadge}>
-              <Text style={styles.levelBadgeText}>LV{char.level}</Text>
+              <Text style={styles.levelBadgeText}>Lv {char.level}</Text>
             </View>
             {char.pendingStatPoints > 0 && (
               <View style={styles.statBubble}>
@@ -2139,33 +1771,32 @@ export default function GameScreen() {
           </View>
         </View>
         <View style={styles.hudRow2}>
-          {!char.inDungeon ? (
-            <Pressable style={styles.locChip} onPress={() => setShowMapPicker(true)} accessibilityLabel="Open maps">
-              <Text style={styles.locChipTxt}>▼  {MAPS[gameState.currentMap].name}</Text>
-            </Pressable>
-          ) : (
-            <View style={styles.locChip}><Text style={styles.locChipTxt}>Infinite Dungeon</Text></View>
-          )}
-          <View style={{ flex: 1 }} />
-          <Pressable style={styles.notifBtn} onPress={() => setShowChat(true)} hitSlop={4} accessibilityLabel="Open chat">
-            <Emblem name="chat" size={18} color={Colors.game.goldLight} />
-          </Pressable>
-          <Pressable style={styles.notifBtn} onPress={() => setShowCodex(true)} hitSlop={4} accessibilityLabel="Open codex">
-            <Feather name="book-open" size={16} color={Colors.game.goldLight} />
-          </Pressable>
-          <Pressable style={styles.notifBtn} onPress={() => setShowNotifications(true)} hitSlop={4}>
-            <Feather name="bell" size={16} color={unreadCount > 0 ? Colors.game.gold : Colors.game.goldLight} />
-            {unreadCount > 0 && (
-              <View style={styles.notifBadge}>
-                <Text style={styles.notifBadgeText}>{unreadCount}</Text>
-              </View>
+          <View style={{ gap: 8, alignItems: "flex-start" }}>
+            {!char.inDungeon ? (
+              <Pressable style={styles.locChip} onPress={() => setShowMapPicker(true)} accessibilityLabel="Open maps">
+                <Text style={styles.locChipTxt}>▼  {MAPS[gameState.currentMap].name}</Text>
+              </Pressable>
+            ) : (
+              <View style={styles.locChip}><Text style={styles.locChipTxt}>Infinite Dungeon</Text></View>
             )}
-          </Pressable>
+            <ActiveBuffPills buffs={char.activeBuffs} />
+          </View>
+          <View style={{ flex: 1 }} />
+          <View style={{ gap: 8 }}>
+            <Pressable style={styles.hudSquare} onPress={() => setShowChat(true)} hitSlop={4} accessibilityLabel="Open chat">
+              <Emblem name="chat" size={22} color={Colors.game.goldLight} />
+            </Pressable>
+            <Pressable style={styles.hudSquare} onPress={() => setShowNotifications(true)} hitSlop={4} accessibilityLabel="Open notifications">
+              <Emblem name="bell" size={22} color={unreadCount > 0 ? Colors.game.goldBright : Colors.game.goldLight} />
+              {unreadCount > 0 && (
+                <View style={styles.hudBadge}>
+                  <Text style={styles.hudBadgeTxt}>{unreadCount > 9 ? "9+" : unreadCount}</Text>
+                </View>
+              )}
+            </Pressable>
+          </View>
         </View>
       </LinearGradient>
-
-      {/* ── Active potion buff pills ──────────────────────────────────────── */}
-      <ActiveBuffPills buffs={char.activeBuffs} />
 
       {/* ── AH toasts ────────────────────────────────────────────────────── */}
       {ahToasts.length > 0 && (
@@ -2213,6 +1844,7 @@ export default function GameScreen() {
 
       {/* ── Fixed scene art + explore + potion picker ─────────────────────── */}
       <View style={styles.bottomFixed}>
+        {char.inDungeon && (
         <View style={styles.sceneWrapFixed}>
           <SceneView
             scene={char.inDungeon ? "dungeon" : gameState.currentScene}
@@ -2222,6 +1854,7 @@ export default function GameScreen() {
             dungeonLevel={char.dungeonLevel ?? 0}
           />
         </View>
+        )}
         <View
           style={[
             styles.exploreRow,
@@ -2239,13 +1872,14 @@ export default function GameScreen() {
           </View>
           <View style={styles.energyPanel}>
             <Text style={styles.energyLabel}>Energy</Text>
-            <GemBar
-              progress={Math.min(1, char.craftingEnergy / (CRAFTING_MAX_ENERGY + char.energyLimitExtender))}
-              gem="ruby"
-              height={8}
-              framed={false}
-              style={styles.energyBar}
-            />
+            <View style={styles.energyTrack}>
+              <LinearGradient
+                colors={["#FF9A3C", "#B3420F"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0, y: 1 }}
+                style={[styles.energyFill, { width: `${Math.min(100, (char.craftingEnergy / (CRAFTING_MAX_ENERGY + char.energyLimitExtender)) * 100)}%` }]}
+              />
+            </View>
             <Text style={styles.energyText}>
               {char.craftingEnergy}/{CRAFTING_MAX_ENERGY + char.energyLimitExtender}
             </Text>
@@ -2259,7 +1893,7 @@ export default function GameScreen() {
         duration={cooldownDuration}
         color={
           getActiveBuffMultiplier("Exploration") > 1
-            ? Colors.game.blueLight
+            ? "#FFB45A"
             : undefined
         }
       />
@@ -2492,10 +2126,6 @@ export default function GameScreen() {
           setShowProfile(false);
           setShowAuth(true);
         }}
-      />
-      <CodexModal
-        visible={showCodex}
-        onClose={() => setShowCodex(false)}
       />
       <RubyShopModal
         visible={showRubyShop}
@@ -2823,10 +2453,8 @@ const styles = StyleSheet.create({
 
   // ── Character header ──────────────────────────────────────────────────────
   characterCard: {
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-    borderBottomWidth: 3,
-    borderBottomColor: Colors.game.goldDark,
+    paddingHorizontal: 10,
+    paddingBottom: 4,
   },
   characterCardDungeon: {
     borderBottomColor: "#9000cc88",
@@ -2848,7 +2476,16 @@ const styles = StyleSheet.create({
   },
   hudDot: { width: 13, height: 13, borderRadius: 7, borderWidth: 1.5, borderColor: "#2A1303" },
   hudChipTxt: { fontSize: 12, fontFamily: "Cinzel_700Bold", color: Colors.game.goldLight },
-  hudRow2: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 },
+  hudRow2: { flexDirection: "row", alignItems: "flex-start", gap: 6, marginTop: 8 },
+  hudSquare: {
+    width: 56, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center",
+    backgroundColor: "#1A1410", borderWidth: 2.5, borderColor: Colors.game.goldDark,
+  },
+  hudBadge: {
+    position: "absolute", top: -7, right: -7, minWidth: 20, height: 20, borderRadius: 10,
+    backgroundColor: "#EE5A45", borderWidth: 2, borderColor: "#2A1303", alignItems: "center", justifyContent: "center", paddingHorizontal: 3,
+  },
+  hudBadgeTxt: { fontSize: 11, color: "#fff", fontFamily: "Inter_700Bold" },
   locChip: {
     paddingHorizontal: 14, paddingVertical: 6, borderRadius: 15,
     backgroundColor: "#1A1410", borderWidth: 2, borderColor: Colors.game.goldDark,
@@ -2859,6 +2496,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12, borderRadius: 12,
     backgroundColor: "#1A1410", borderWidth: 2, borderColor: Colors.game.goldDark,
   },
+  energyTrack: { flex: 1, height: 10, borderRadius: 5, backgroundColor: "#0A0807", borderWidth: 1, borderColor: "#3D2F22", overflow: "hidden" },
+  energyFill: { height: "100%", borderRadius: 4 },
   energyLabel: { fontSize: 11, color: Colors.game.textMuted, fontFamily: "Inter_500Medium" },
 
   avatarWrap: { alignItems: "center", gap: 5 },
@@ -3023,12 +2662,12 @@ const styles = StyleSheet.create({
     marginTop: 0,
   },
   scrollBody: { flex: 1 },
-  scrollContent: { paddingBottom: 12 },
+  scrollContent: { flexGrow: 1, justifyContent: "flex-end", paddingBottom: 10 },
 
   // ── Explore button at bottom ─────────────────────────────────────────────
   exploreRow: {
-    paddingHorizontal: 16,
-    paddingTop: 32,
+    paddingHorizontal: 14,
+    paddingTop: 8,
     paddingBottom: 8,
     alignSelf: "stretch",
   },

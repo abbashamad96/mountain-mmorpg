@@ -33,14 +33,15 @@ export function MapBackdrop({ variant = "screen", artIndex }: Props) {
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {!inDungeon && <Image source={source} style={styles.img} resizeMode="cover" />}
       {/* map tint */}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.deep, opacity: inDungeon ? 1 : 0.42 }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.deep, opacity: inDungeon ? 1 : variant === "sheet" ? 0.42 : 0.1 }]} />
       {/* readability gradient */}
       <LinearGradient
-        colors={[
-          `rgba(5,4,3,${dim})`,
-          `rgba(5,4,3,${Math.min(dim + 0.08, 0.97)})`,
-          `rgba(5,4,3,${Math.min(dim + 0.16, 0.98)})`,
-        ]}
+        colors={
+          variant === "sheet"
+            ? [`rgba(5,4,3,${dim})`, `rgba(5,4,3,${Math.min(dim + 0.08, 0.97)})`, `rgba(5,4,3,${Math.min(dim + 0.16, 0.98)})`]
+            : ["rgba(5,4,3,0.88)", "rgba(5,4,3,0.18)", "rgba(5,4,3,0.2)", "rgba(5,4,3,0.94)"]
+        }
+        locations={variant === "sheet" ? undefined : [0, 0.28, 0.55, 1]}
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
         style={StyleSheet.absoluteFill}

@@ -1,7 +1,7 @@
 import React from "react";
 import Svg, { Circle, Path } from "react-native-svg";
 
-export type EmblemName = "bag" | "anvil" | "coins" | "scroll" | "map" | "chat" | "sword";
+export type EmblemName = "bag" | "anvil" | "coins" | "scroll" | "map" | "chat" | "sword" | "bell";
 
 interface EmblemProps {
   name: EmblemName;
@@ -20,6 +20,7 @@ export function Emblem({ name, size = 26, color }: EmblemProps) {
       {name === "scroll" && <Path d="M6 4H18Q20 4 20 6V18Q20 20 18 20H8Q6 20 6 18V6Q6 4 4 4Q2 4 2 6V8H6M10 9H16M10 13H16" {...line} />}
       {name === "map" && <Path d="M3 6L9 4L15 6L21 4V18L15 20L9 18L3 20ZM9 4V18M15 6V20" {...line} />}
       {name === "chat" && <Path d="M4 5H20V16H11L6 20V16H4Z" {...line} />}
+      {name === "bell" && <Path d="M6 17V11Q6 5 12 5Q18 5 18 11V17L20 19H4ZM10 21H14" {...line} />}
       {name === "sword" && <Path d="M18 2L22 6L10 18L7 15ZM5 17L7 19L4 22L2 20Z" fill={color} />}
     </Svg>
   );
