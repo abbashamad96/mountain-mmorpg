@@ -1,3 +1,5 @@
+import { LinearGradient } from "expo-linear-gradient";
+import { SheetHeader, SheetTrim, sheetSurface } from "@/components/ui/SheetHeader";
 import React, { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Colors from "@/constants/colors";
@@ -84,19 +86,9 @@ export function QuestModal(props: Props) {
     <>
       <Modal transparent visible={props.visible} animationType="fade" onRequestClose={props.onClose}>
         <View style={styles.overlay}>
-          <OrnatePanel
-            accent={Colors.game.gold}
-            corners={false}
-            padding={14}
-            style={styles.panel}
-            contentStyle={styles.content}
-          >
-            <View style={styles.titleRow}>
-              <View>
-                <Text style={styles.eyebrow}>HEROIC BOARD</Text>
-                <Text style={styles.title}>QUESTS</Text>
-              </View>
-            </View>
+          <View style={styles.sheet}>
+            <SheetTrim />
+            <SheetHeader title="QUESTS" onClose={props.onClose} closeTestID="quest-close-button" />
 
             <View style={styles.points}>
               <View style={styles.pointRow}>
@@ -105,11 +97,12 @@ export function QuestModal(props: Props) {
                   {state?.points ?? 0} / {pointCap}
                 </Text>
               </View>
-              <GemBar
-                gem="gold"
-                height={10}
-                progress={(state?.points ?? 0) / pointCap}
-              />
+              <View style={styles.pointTrack}>
+                <LinearGradient
+                  colors={["#FF9A3C", "#B3420F"]}
+                  style={{ height: "100%", width: `${Math.min(100, ((state?.points ?? 0) / pointCap) * 100)}%` }}
+                />
+              </View>
               <Text style={styles.timer}>
                 {(state?.points ?? 0) >= pointCap
                   ? "Points: Full"
@@ -176,17 +169,7 @@ export function QuestModal(props: Props) {
               ))}
             </ScrollView>
 
-            <FantasyButton
-              testID="quest-close-button"
-              style={styles.closeButton}
-              size="md"
-              fullWidth
-              variant="dark"
-              icon="close"
-              label="CLOSE"
-              onPress={props.onClose}
-            />
-          </OrnatePanel>
+          </View>
         </View>
       </Modal>
 
@@ -375,10 +358,12 @@ function Confirm({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(4,3,2,0.9)",
-    justifyContent: "center",
-    padding: 16,
+    backgroundColor: "rgba(4,3,2,0.8)",
+    justifyContent: "flex-end",
+    padding: 0,
   },
+  sheet: { ...sheetSurface, height: "88%", paddingTop: 16, paddingHorizontal: 16, paddingBottom: 18 },
+  pointTrack: { height: 10, borderRadius: 5, backgroundColor: "#0A0807", borderWidth: 1, borderColor: "#3D2F22", overflow: "hidden", marginTop: 6 },
   panel: {
     width: "100%",
     maxWidth: 480,
@@ -395,7 +380,7 @@ const styles = StyleSheet.create({
   eyebrow: { color: Colors.game.textMuted, fontFamily: "Cinzel_700Bold", fontSize: 9, letterSpacing: 2 },
   title: { color: Colors.game.gold, fontFamily: "Cinzel_700Bold", fontSize: 20, letterSpacing: 1 },
   close: { color: Colors.game.textMuted, fontFamily: "Cinzel_700Bold", fontSize: 10, letterSpacing: 1 },
-  points: { backgroundColor: "rgba(224,138,46,0.12)", padding: 10, borderRadius: 9, borderColor: `${Colors.game.gold}66`, borderWidth: 1 },
+  points: { backgroundColor: "#1A1410", padding: 12, borderRadius: 12, borderColor: Colors.game.goldDark, borderWidth: 2.5 },
   pointRow: { flexDirection: "row", justifyContent: "space-between" },
   pointLabel: { color: Colors.game.gold, fontFamily: "Cinzel_700Bold", fontSize: 10 },
   pointValue: { color: Colors.game.text, fontFamily: "Cinzel_700Bold", fontSize: 11 },
@@ -403,7 +388,7 @@ const styles = StyleSheet.create({
   scroll: { flex: 1, minHeight: 120 },
   list: { gap: 8, paddingBottom: 4 },
   section: { color: Colors.game.textMuted, fontFamily: "Cinzel_700Bold", fontSize: 10, letterSpacing: 1.4, marginTop: 5 },
-  card: { borderWidth: 1, borderRadius: 10, padding: 10, gap: 5 },
+  card: { borderWidth: 2.5, borderRadius: 12, padding: 12, gap: 6, backgroundColor: "#1A1410" },
   questTitleRow: { flexDirection: "row", alignItems: "flex-start", gap: 6 },
   questTitle: { flex: 1, fontFamily: "Cinzel_700Bold", fontSize: 13 },
   questDescription: { color: Colors.game.textDim, fontFamily: "Inter_400Regular", fontSize: 10 },

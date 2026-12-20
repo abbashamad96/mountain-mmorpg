@@ -14,7 +14,7 @@ import {
   View,
 } from "react-native";
 import Colors from "@/constants/colors";
-import { FantasyButton, GemBar, BannerLabel } from "@/components/ui";
+import { FantasyButton, GemBar, BannerLabel, SheetHeader, SheetTrim } from "@/components/ui";
 import {
   AuctionListing,
   BuyOrder,
@@ -2306,23 +2306,22 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
           end={{ x: 0, y: 1 }}
           style={styles.sheet}
         >
-          <View style={styles.handle} />
-
-          {/* Header */}
-          <View style={styles.header}>
-            <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
-              <BannerLabel title="MARKET" icon="storefront" size="md" align="left" />
-            </View>
-            <View style={styles.headerRight}>
-              <View style={styles.goldPill}>
-                <View style={styles.goldCoin}><Text style={styles.goldCoinTxt}>G</Text></View>
-                <Text style={styles.goldAmt} numberOfLines={1}>{char.gold.toLocaleString()}</Text>
-              </View>
-              <Pressable style={styles.refreshBtn} onPress={handleRefresh} hitSlop={8}>
-                <Feather name="refresh-cw" size={16} color={Colors.game.textDim} />
-              </Pressable>
-            </View>
-          </View>
+          <SheetTrim />
+          <SheetHeader
+            title="MARKET"
+            onClose={handleClose}
+            left={
+              <>
+                <View style={styles.goldPill}>
+                  <View style={styles.goldCoin} />
+                  <Text style={styles.goldAmt} numberOfLines={1}>{char.gold.toLocaleString()}</Text>
+                </View>
+                <Pressable style={styles.refreshBtn} onPress={handleRefresh} hitSlop={8}>
+                  <Feather name="refresh-cw" size={14} color={Colors.game.goldLight} />
+                </Pressable>
+              </>
+            }
+          />
 
           {/* Feedback */}
           {feedback && (
@@ -2435,7 +2434,6 @@ export function AuctionHouseModal({ visible, onClose, preSelectedEntry, preSelec
             </View>
           )}
 
-          <FantasyButton label="CLOSE" variant="dark" size="md" icon="close" onPress={handleClose} fullWidth />
         </LinearGradient>
       </View>
     </Modal>
@@ -2451,15 +2449,16 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingTop: 14,
-    paddingHorizontal: 20,
-    paddingBottom: 20,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    paddingTop: 16,
+    paddingHorizontal: 16,
+    paddingBottom: 18,
     maxHeight: "92%",
-    borderWidth: 1,
+    borderWidth: 2.5,
     borderBottomWidth: 0,
-    borderColor: Colors.game.gold + "55",
+    borderColor: Colors.game.goldDark,
+    overflow: "hidden",
   },
   buyPreviewOverlay: {
     ...StyleSheet.absoluteFillObject,
@@ -2543,8 +2542,12 @@ const styles = StyleSheet.create({
     color: Colors.game.gold, letterSpacing: 3,
   },
   headerRight: { flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 0 },
-  goldPill: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 0 },
-  goldAmt: { fontSize: 15, fontFamily: "Cinzel_700Bold", color: Colors.game.gold },
+  goldPill: {
+    flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 0,
+    paddingHorizontal: 10, height: 36, borderRadius: 18,
+    backgroundColor: "#120E0B", borderWidth: 2, borderColor: Colors.game.goldDark,
+  },
+  goldAmt: { fontSize: 13, fontFamily: "Cinzel_700Bold", color: Colors.game.goldLight },
   goldCoin: {
     width: 18, height: 18, borderRadius: 9,
     backgroundColor: Colors.game.gold,
@@ -2553,9 +2556,8 @@ const styles = StyleSheet.create({
   },
   goldCoinTxt: { fontSize: 8, fontFamily: "Cinzel_700Bold", color: "#3D1D08" },
   refreshBtn: {
-    padding: 6, borderRadius: 8,
-    backgroundColor: Colors.game.surface,
-    borderWidth: 1, borderColor: Colors.game.border,
+    width: 36, height: 36, alignItems: "center", justifyContent: "center", borderRadius: 10,
+    backgroundColor: "#1A1410", borderWidth: 2, borderColor: Colors.game.goldDark,
   },
   feedbackBanner: {
     backgroundColor: "rgba(34,197,94,0.10)", borderRadius: 8,
@@ -2589,19 +2591,16 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: "row", gap: 8, marginBottom: 10 },
   tabBtn: {
     flex: 1, paddingVertical: 8, borderRadius: 10,
-    backgroundColor: Colors.game.surface,
-    borderWidth: 1, borderColor: Colors.game.border,
+    backgroundColor: "#1A1410",
+    borderWidth: 2, borderColor: Colors.game.goldDark,
     alignItems: "center",
   },
-  tabBtnActive: {
-    backgroundColor: "rgba(224,138,46,0.12)",
-    borderColor: Colors.game.gold,
-  },
+  tabBtnActive: { backgroundColor: "#B3420F", borderColor: Colors.game.goldBright },
   tabBtnTxt: {
     fontSize: 10, fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted, letterSpacing: 1.5,
   },
-  tabBtnTxtActive: { color: Colors.game.gold },
+  tabBtnTxtActive: { color: "#FFF6E0" },
   // Scrollable content area
   contentScroll: {
     height: 340,
@@ -2834,23 +2833,18 @@ const styles = StyleSheet.create({
   closeBtnTxt: { fontSize: 12, fontFamily: "Cinzel_700Bold", color: Colors.game.textMuted, letterSpacing: 2 },
   // Collapsible sections
   // Market / NPC Shop tab switcher
-  marketTabs: {
-    flexDirection: "row", gap: 0,
-    borderBottomWidth: 1, borderBottomColor: Colors.game.border,
-  },
+  marketTabs: { flexDirection: "row", gap: 8, marginBottom: 10 },
   marketTab: {
     flex: 1, alignItems: "center", justifyContent: "center",
-    paddingVertical: 10,
-    borderBottomWidth: 2, borderBottomColor: "transparent",
+    paddingVertical: 9, borderRadius: 12,
+    borderWidth: 2.5, borderColor: Colors.game.goldDark, backgroundColor: "#1A1410",
   },
-  marketTabActive: {
-    borderBottomColor: Colors.game.gold,
-  },
+  marketTabActive: { backgroundColor: "#B3420F", borderColor: Colors.game.goldBright },
   marketTabTxt: {
     fontSize: 11, fontFamily: "Cinzel_700Bold",
     color: Colors.game.textMuted, letterSpacing: 0.8,
   },
-  marketTabTxtActive: { color: Colors.game.gold },
+  marketTabTxtActive: { color: "#FFF6E0" },
 
   // NPC Shop
   shopRarityRow: {
@@ -2903,8 +2897,8 @@ const styles = StyleSheet.create({
   eqFilterTxt: { fontSize: 10, fontFamily: "Inter_600SemiBold" },
   drillRow: {
     flexDirection: "row", alignItems: "center", gap: 10,
-    backgroundColor: Colors.game.surface,
-    borderRadius: 12, borderWidth: 1, borderColor: Colors.game.border,
+    backgroundColor: "#1A1410",
+    borderRadius: 12, borderWidth: 2.5, borderColor: Colors.game.goldDark,
     paddingVertical: 12, paddingHorizontal: 14, marginBottom: 8,
   },
   drillRowIcon: { fontSize: 22, width: 28, textAlign: "center" },

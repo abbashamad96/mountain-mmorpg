@@ -22,6 +22,13 @@ export default function Root({ children }: { children: React.ReactNode }) {
             background-color: #111;
             margin: 0;
           }
+          /* Windows (RN Modal) stay a phone-width column on wide screens */
+          [aria-modal="true"] > div > div > div {
+            max-width: 520px !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
+            width: 100% !important;
+          }
           #root {
             width: 100%;
             height: 100%;

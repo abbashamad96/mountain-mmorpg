@@ -11,7 +11,7 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import Colors from "@/constants/colors";
 import { MapBackdrop } from "@/components/MapBackdrop";
-import { FantasyButton, GemBar } from "@/components/ui";
+import { FantasyButton, GemBar, SheetHeader, SheetTrim } from "@/components/ui";
 import { useGame, getEffectiveStats, CharacterStats, Character, GameState } from "@/context/GameContext";
 import { useMultiplayer } from "@/context/MultiplayerContext";
 import { CRAFTING_MAX_ENERGY, CRAFTING_ENERGY_REGEN_MS } from "@/lib/crafting";
@@ -295,8 +295,8 @@ export function ProfileModal({ visible, onClose, onRequireLogin }: ProfileModalP
           end={{ x: 0, y: 1 }}
           style={styles.sheet}
         >
-          <MapBackdrop variant="sheet" />
-          <View style={styles.handle} />
+          <SheetTrim />
+          <SheetHeader title="PROFILE" onClose={onClose} />
 
           <ScrollView
             style={styles.scroll}
@@ -311,15 +311,6 @@ export function ProfileModal({ visible, onClose, onRequireLogin }: ProfileModalP
             />
           </ScrollView>
 
-          <FantasyButton
-            style={styles.closeBtn}
-            size="md"
-            fullWidth
-            variant="dark"
-            icon="close"
-            label="CLOSE"
-            onPress={onClose}
-          />
         </LinearGradient>
       </View>
     </Modal>
@@ -336,11 +327,11 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    padding: 20,
-    maxHeight: "90%",
-    borderWidth: 1,
+    paddingTop: 16, paddingHorizontal: 16, paddingBottom: 18,
+    maxHeight: "92%",
+    borderWidth: 2.5,
     borderBottomWidth: 0,
-    borderColor: Colors.game.gold + "55",
+    borderColor: Colors.game.goldDark,
   },
   handle: {
     width: 44, height: 4,

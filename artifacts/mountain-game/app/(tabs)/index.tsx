@@ -491,22 +491,81 @@ function TabButton({
 function ExploreDockButton({ onPress, busy, onPressIn, onPressOut }: {
   onPress: () => void; busy: boolean; onPressIn: () => void; onPressOut: () => void;
 }) {
+  const native = Platform.OS !== "web";
+  const glow = useRef(new Animated.Value(0)).current;
+  const rings = useRef([0, 1, 2].map(() => new Animated.Value(0))).current;
+  const puffs = useRef([0, 1, 2, 3, 4, 5, 6].map(() => new Animated.Value(0))).current;
+
+  // Idle: slow breathing glow so the button always draws the eye.
+  useEffect(() => {
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(glow, { toValue: 1, duration: busy ? 500 : 1500, useNativeDriver: native }),
+      Animated.timing(glow, { toValue: 0, duration: busy ? 500 : 1500, useNativeDriver: native }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [busy, glow, native]);
+
+  // Press: expanding rings and rising fog puffs.
+  const burst = () => {
+    rings.forEach((v, i) => {
+      v.setValue(0);
+      Animated.timing(v, { toValue: 1, duration: 900, delay: i * 140, useNativeDriver: native }).start();
+    });
+    puffs.forEach((v, i) => {
+      v.setValue(0);
+      Animated.timing(v, { toValue: 1, duration: 1200 + (i % 3) * 200, delay: i * 70, useNativeDriver: native }).start();
+    });
+  };
+
+  const PUFF = [[-34, 8], [30, 4], [-12, -6], [14, 10], [-44, -10], [42, -8], [0, 0]];
   return (
     <View style={tabBarStyles.exploreWrap} pointerEvents="box-none">
-      <View style={tabBarStyles.exploreGlow} pointerEvents="none" />
+      <Animated.View
+        style={[tabBarStyles.exploreGlow, {
+          opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }),
+          transform: [{ scale: glow.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1.1] }) }],
+        }]}
+        pointerEvents="none"
+      />
+      {rings.map((v, i) => (
+        <Animated.View
+          key={`r${i}`}
+          pointerEvents="none"
+          style={[tabBarStyles.exploreRing, {
+            opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.85, 0] }),
+            transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 2.7] }) }],
+          }]}
+        />
+      ))}
+      {puffs.map((v, i) => (
+        <Animated.View
+          key={`p${i}`}
+          pointerEvents="none"
+          style={[tabBarStyles.explorePuff, {
+            left: 50 + PUFF[i][0] - 14,
+            opacity: v.interpolate({ inputRange: [0, 0.25, 1], outputRange: [0, 0.7, 0] }),
+            transform: [
+              { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [PUFF[i][1] + 10, PUFF[i][1] - 90] }) },
+              { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1.9] }) },
+            ],
+          }]}
+        />
+      ))}
       <Pressable
         onPress={onPress}
-        onPressIn={onPressIn}
+        onPressIn={() => { burst(); onPressIn(); }}
         onPressOut={onPressOut}
         disabled={busy}
         testID="scene-press-button"
-        style={({ pressed }) => [tabBarStyles.exploreBtn, pressed && { opacity: 0.85 }, busy && { opacity: 0.55 }]}
+        style={({ pressed }) => [tabBarStyles.exploreBtn, pressed && { transform: [{ scale: 0.94 }] }, busy && { opacity: 0.75 }]}
       >
-        <LinearGradient colors={["#FF9A3C", "#B3420F"]} style={tabBarStyles.exploreFill}>
-          <Emblem name="sword" size={28} color="#FFF6E0" />
+        <LinearGradient colors={["#FFC27A", "#FF8A2A", "#B3420F"]} style={tabBarStyles.exploreFill}>
+          <View style={tabBarStyles.exploreInner} />
+          <Emblem name="sword" size={38} color="#FFF6E0" />
         </LinearGradient>
       </Pressable>
-      <Text style={tabBarStyles.exploreLabel}>{busy ? "EXPLORING" : "EXPLORE"}</Text>
+      <Text style={tabBarStyles.exploreLabel}>{busy ? "EXPLORING..." : "EXPLORE"}</Text>
     </View>
   );
 }
@@ -555,17 +614,26 @@ const tabBarStyles = StyleSheet.create({
   tabWrap: { flex: 1 },
   tab: { alignItems: "center", justifyContent: "center", gap: 4, paddingTop: 4 },
   label: { fontSize: 10, fontFamily: "Cinzel_700Bold", letterSpacing: 0.4 },
-  exploreWrap: { alignItems: "center", marginTop: -34 },
+  exploreWrap: { alignItems: "center", marginTop: -50, width: 100, alignSelf: "center" },
   exploreGlow: {
-    position: "absolute", top: -6, width: 92, height: 92, borderRadius: 46,
-    backgroundColor: "rgba(255,106,42,0.22)",
+    position: "absolute", top: -14, width: 124, height: 124, borderRadius: 62,
+    backgroundColor: "rgba(255,120,40,0.38)",
+  },
+  exploreRing: {
+    position: "absolute", top: 0, width: 88, height: 88, borderRadius: 44,
+    borderWidth: 3, borderColor: "#FFB45A",
+  },
+  explorePuff: {
+    position: "absolute", top: 20, width: 28, height: 28, borderRadius: 14,
+    backgroundColor: "rgba(255,196,130,0.55)",
   },
   exploreBtn: {
-    width: 70, height: 70, borderRadius: 35, borderWidth: 4, borderColor: Colors.game.goldLight,
-    shadowColor: "#FF6A2A", shadowOpacity: 0.7, shadowRadius: 10, shadowOffset: { width: 0, height: 2 }, elevation: 8,
+    width: 88, height: 88, borderRadius: 44, borderWidth: 5, borderColor: "#FFE7B0",
+    shadowColor: "#FF6A2A", shadowOpacity: 0.9, shadowRadius: 16, shadowOffset: { width: 0, height: 3 }, elevation: 12,
   },
-  exploreFill: { flex: 1, borderRadius: 31, alignItems: "center", justifyContent: "center" },
-  exploreLabel: { marginTop: 4, fontSize: 10, fontFamily: "Cinzel_700Bold", color: Colors.game.goldBright, letterSpacing: 1 },
+  exploreFill: { flex: 1, borderRadius: 40, alignItems: "center", justifyContent: "center" },
+  exploreInner: { position: "absolute", width: 66, height: 66, borderRadius: 33, borderWidth: 2, borderColor: "rgba(255,246,224,0.45)" },
+  exploreLabel: { marginTop: 5, fontSize: 12, fontFamily: "Cinzel_700Bold", color: "#FFE7B0", letterSpacing: 1.5 },
 });
 
 export default function GameScreen() {
