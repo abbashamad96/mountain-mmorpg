@@ -1,4 +1,5 @@
 import { Feather, Ionicons } from "@/components/ui/Icons";
+import { ExploreButton } from "@/components/ExploreButton";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Animated,
@@ -451,6 +452,9 @@ interface BottomTabBarProps {
   onPressCraft: () => void;
   onPressExplore: () => void;
   exploring: boolean;
+  cooldownDuration: number;
+  mapId: string;
+  inDungeon: boolean;
   onExploreIn: () => void;
   onExploreOut: () => void;
   bottomPad: number;
@@ -488,88 +492,6 @@ function TabButton({
   );
 }
 
-function ExploreDockButton({ onPress, busy, onPressIn, onPressOut }: {
-  onPress: () => void; busy: boolean; onPressIn: () => void; onPressOut: () => void;
-}) {
-  const native = Platform.OS !== "web";
-  const glow = useRef(new Animated.Value(0)).current;
-  const rings = useRef([0, 1, 2].map(() => new Animated.Value(0))).current;
-  const puffs = useRef([0, 1, 2, 3, 4, 5, 6].map(() => new Animated.Value(0))).current;
-
-  // Idle: slow breathing glow so the button always draws the eye.
-  useEffect(() => {
-    const loop = Animated.loop(Animated.sequence([
-      Animated.timing(glow, { toValue: 1, duration: busy ? 500 : 1500, useNativeDriver: native }),
-      Animated.timing(glow, { toValue: 0, duration: busy ? 500 : 1500, useNativeDriver: native }),
-    ]));
-    loop.start();
-    return () => loop.stop();
-  }, [busy, glow, native]);
-
-  // Press: expanding rings and rising fog puffs.
-  const burst = () => {
-    rings.forEach((v, i) => {
-      v.setValue(0);
-      Animated.timing(v, { toValue: 1, duration: 900, delay: i * 140, useNativeDriver: native }).start();
-    });
-    puffs.forEach((v, i) => {
-      v.setValue(0);
-      Animated.timing(v, { toValue: 1, duration: 1200 + (i % 3) * 200, delay: i * 70, useNativeDriver: native }).start();
-    });
-  };
-
-  const PUFF = [[-34, 8], [30, 4], [-12, -6], [14, 10], [-44, -10], [42, -8], [0, 0]];
-  return (
-    <View style={tabBarStyles.exploreWrap} pointerEvents="box-none">
-      <Animated.View
-        style={[tabBarStyles.exploreGlow, {
-          opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }),
-          transform: [{ scale: glow.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1.1] }) }],
-        }]}
-        pointerEvents="none"
-      />
-      {rings.map((v, i) => (
-        <Animated.View
-          key={`r${i}`}
-          pointerEvents="none"
-          style={[tabBarStyles.exploreRing, {
-            opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.85, 0] }),
-            transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 2.7] }) }],
-          }]}
-        />
-      ))}
-      {puffs.map((v, i) => (
-        <Animated.View
-          key={`p${i}`}
-          pointerEvents="none"
-          style={[tabBarStyles.explorePuff, {
-            left: 50 + PUFF[i][0] - 14,
-            opacity: v.interpolate({ inputRange: [0, 0.25, 1], outputRange: [0, 0.7, 0] }),
-            transform: [
-              { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [PUFF[i][1] + 10, PUFF[i][1] - 90] }) },
-              { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1.9] }) },
-            ],
-          }]}
-        />
-      ))}
-      <Pressable
-        onPress={onPress}
-        onPressIn={() => { burst(); onPressIn(); }}
-        onPressOut={onPressOut}
-        disabled={busy}
-        testID="scene-press-button"
-        style={({ pressed }) => [tabBarStyles.exploreBtn, pressed && { transform: [{ scale: 0.94 }] }, busy && { opacity: 0.75 }]}
-      >
-        <LinearGradient colors={["#FFC27A", "#FF8A2A", "#B3420F"]} style={tabBarStyles.exploreFill}>
-          <View style={tabBarStyles.exploreInner} />
-          <Emblem name="sword" size={38} color="#FFF6E0" />
-        </LinearGradient>
-      </Pressable>
-      <Text style={tabBarStyles.exploreLabel}>{busy ? "EXPLORING..." : "EXPLORE"}</Text>
-    </View>
-  );
-}
-
 function BottomTabBar({
   onPressAH,
   onPressInventory,
@@ -577,6 +499,9 @@ function BottomTabBar({
   onPressCraft,
   onPressExplore,
   exploring,
+  cooldownDuration,
+  mapId,
+  inDungeon,
   onExploreIn,
   onExploreOut,
   bottomPad,
@@ -593,7 +518,15 @@ function BottomTabBar({
       <TabButton emblem="bag" label="Bag" color={Colors.game.goldLight} onPress={onPressInventory} />
       <TabButton emblem="anvil" label="Craft" color={Colors.game.goldLight} onPress={onPressCraft} />
       <View style={{ flex: 1 }}>
-        <ExploreDockButton onPress={onPressExplore} busy={exploring} onPressIn={onExploreIn} onPressOut={onExploreOut} />
+        <ExploreButton
+          onPress={onPressExplore}
+          busy={exploring}
+          duration={cooldownDuration}
+          mapId={mapId}
+          inDungeon={inDungeon}
+          onPressIn={onExploreIn}
+          onPressOut={onExploreOut}
+        />
       </View>
       <TabButton emblem="coins" label="Market" color={Colors.game.goldLight} onPress={onPressAH} />
       <TabButton emblem="scroll" label="Quests" color={Colors.game.goldLight} onPress={onPressQuests} />
@@ -1955,19 +1888,6 @@ export default function GameScreen() {
         </View>
       </View>
 
-      {/* ── Timer bar ────────────────────────────────────────────────────── */}
-      <TimerBar
-        isActive={isInteracting}
-        duration={cooldownDuration}
-        color={
-          getActiveBuffMultiplier("Exploration") > 1
-            ? "#FFB45A"
-            : undefined
-        }
-      />
-
-
-      {/* ── Bottom tab bar ───────────────────────────────────────────────── */}
       <BottomTabBar
         onPressAH={() => setShowAuction(true)}
         onPressInventory={() => {
@@ -1978,6 +1898,9 @@ export default function GameScreen() {
         onPressCraft={() => setShowCrafting(true)}
         onPressExplore={handleScenePress}
         exploring={isInteracting}
+        cooldownDuration={cooldownDuration}
+        mapId={gameState.currentMap}
+        inDungeon={!!char.inDungeon}
         onExploreIn={() => setExplorePressed(true)}
         onExploreOut={() => setExplorePressed(false)}
         bottomPad={bottomPad}
@@ -2736,7 +2659,7 @@ const styles = StyleSheet.create({
   exploreRow: {
     paddingHorizontal: 14,
     paddingTop: 8,
-    paddingBottom: 8,
+    paddingBottom: 54,
     alignSelf: "stretch",
   },
   exploreBtnWrap: {
