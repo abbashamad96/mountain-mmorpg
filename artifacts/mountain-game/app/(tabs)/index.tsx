@@ -2659,7 +2659,7 @@ const styles = StyleSheet.create({
   exploreRow: {
     paddingHorizontal: 14,
     paddingTop: 8,
-    paddingBottom: 54,
+    paddingBottom: 30,
     alignSelf: "stretch",
   },
   exploreBtnWrap: {

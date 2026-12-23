@@ -1,58 +1,54 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import Svg, { Circle, Defs, G, Line, Polygon, RadialGradient, Stop, LinearGradient as SvgGradient } from "react-native-svg";
+import Svg, { Circle, Defs, Ellipse, G, Line, Polygon, RadialGradient, Stop, LinearGradient as SvgGradient } from "react-native-svg";
 
-const SIZE = 132;
+const VB = 132; // drawing coordinate space
+const D = 92; // rendered button size (px)
+const K = D / VB;
 const R = 62;
 const CIRC = 2 * Math.PI * R;
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
-interface Theme { fog: string; core: string; glow: string }
+interface Theme { core: string; glow: string }
 
-// Dark, mysterious tint per map. The dungeon gets its own violet palette.
+// Ring / core colour per map. Fog stays dark purple everywhere, lightly tinted by the map.
 const MAP_THEMES: Record<string, Theme> = {
-  m1: { fog: "#0E3B2A", core: "#1E8F5E", glow: "#52F0A8" },
-  m2: { fog: "#1B2E44", core: "#3B6EA5", glow: "#8EC5FF" },
-  m3: { fog: "#3D0A14", core: "#9B1B30", glow: "#FF5C78" },
-  m4: { fog: "#07343F", core: "#127C8C", glow: "#4FE8F2" },
-  m5: { fog: "#4A2406", core: "#B8631A", glow: "#FFC060" },
-  m6: { fog: "#2E0B2B", core: "#8A2A78", glow: "#F062C8" },
-  m7: { fog: "#12204A", core: "#3A5FD0", glow: "#9CB4FF" },
-  m8: { fog: "#4A3A08", core: "#C79A1A", glow: "#FFE27A" },
+  m1: { core: "#1E8F5E", glow: "#52F0A8" },
+  m2: { core: "#3B6EA5", glow: "#8EC5FF" },
+  m3: { core: "#9B1B30", glow: "#FF5C78" },
+  m4: { core: "#127C8C", glow: "#4FE8F2" },
+  m5: { core: "#B8631A", glow: "#FFC060" },
+  m6: { core: "#8A2A78", glow: "#F062C8" },
+  m7: { core: "#3A5FD0", glow: "#9CB4FF" },
+  m8: { core: "#C79A1A", glow: "#FFE27A" },
 };
-const DUNGEON_THEME: Theme = { fog: "#1B0636", core: "#6A1BC8", glow: "#C77DFF" };
-const DEFAULT_THEME: Theme = { fog: "#3A1A08", core: "#B3420F", glow: "#FF9A3C" };
+const DUNGEON_THEME: Theme = { core: "#6A1BC8", glow: "#C77DFF" };
+const DEFAULT_THEME: Theme = { core: "#B3420F", glow: "#FF9A3C" };
 
-// Fog blobs: end offset (dx, dy), size, loop period (ms), tint (0 = fog colour, 1 = glow colour).
-const BLOBS = [
-  { dx: -60, dy: -80, s: 210, p: 14000, t: 0 },
-  { dx: 55, dy: -96, s: 240, p: 17000, t: 0 },
-  { dx: -14, dy: -120, s: 180, p: 12000, t: 1 },
-  { dx: 86, dy: -46, s: 200, p: 15500, t: 0 },
-  { dx: -92, dy: -40, s: 200, p: 16500, t: 0 },
-  { dx: 16, dy: -78, s: 160, p: 11000, t: 1 },
-  // dungeon extras
-  { dx: -40, dy: -140, s: 210, p: 13000, t: 1 },
-  { dx: 70, dy: -124, s: 170, p: 10500, t: 0 },
-];
+const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const mix = (a: string, b: string, t: number) => {
+  const x = hex(a), y = hex(b);
+  return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * t)).join(",")})`;
+};
+const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
 
-function Blob({ size, color, opacity }: { size: number; color: string; opacity: number }) {
+function Wisp({ w, h, color, opacity }: { w: number; h: number; color: string; opacity: number }) {
   return (
-    <Svg width={size} height={size}>
+    <Svg width={w} height={h}>
       <Defs>
-        <RadialGradient id="b" cx="50%" cy="50%" r="50%">
+        <RadialGradient id="wisp" cx="50%" cy="62%" rx="50%" ry="50%">
           <Stop offset="0" stopColor={color} stopOpacity={opacity} />
-          <Stop offset="0.55" stopColor={color} stopOpacity={opacity * 0.45} />
+          <Stop offset="0.5" stopColor={color} stopOpacity={opacity * 0.4} />
           <Stop offset="1" stopColor={color} stopOpacity={0} />
         </RadialGradient>
       </Defs>
-      <Circle cx={size / 2} cy={size / 2} r={size / 2} fill="url(#b)" />
+      <Ellipse cx={w / 2} cy={h / 2} rx={w / 2} ry={h / 2} fill="url(#wisp)" />
     </Svg>
   );
 }
 
 function Medallion({ theme, lit }: { theme: Theme; lit: boolean }) {
-  const c = SIZE / 2;
+  const c = VB / 2;
   const ticks = useMemo(
     () => Array.from({ length: 32 }, (_, i) => {
       const a = (i * 11.25 * Math.PI) / 180;
@@ -68,7 +64,7 @@ function Medallion({ theme, lit }: { theme: Theme; lit: boolean }) {
       return `${c + r * Math.sin(a)},${c - r * Math.cos(a)}`;
     }).join(" ");
   return (
-    <Svg width={SIZE} height={SIZE}>
+    <Svg width={D} height={D} viewBox={`0 0 ${VB} ${VB}`}>
       <Defs>
         <SvgGradient id="au" x1="0" y1="0" x2="1" y2="1">
           <Stop offset="0" stopColor="#FFF0C2" />
@@ -109,17 +105,42 @@ interface Props {
   inDungeon: boolean;
 }
 
+const WISP_COUNT = 8;
+const SPARK_COUNT = 12;
+
+interface WispV { p: Animated.Value; x: Animated.Value; y: Animated.Value; sway: Animated.Value; w: number; h: number; tone: number }
+
 export function ExploreButton({ onPress, onPressIn, onPressOut, busy, duration, mapId, inDungeon }: Props) {
   const native = Platform.OS !== "web";
   const theme = inDungeon ? DUNGEON_THEME : MAP_THEMES[mapId] ?? DEFAULT_THEME;
-  const blobSpecs = inDungeon ? BLOBS : BLOBS.slice(0, 6);
+  const wispN = inDungeon ? WISP_COUNT + 3 : WISP_COUNT;
+  const sparkN = inDungeon ? SPARK_COUNT + 8 : SPARK_COUNT;
+
+  // Dark purple fog, faintly tinted by the map colour (deeper and redder in the dungeon).
+  const palette = useMemo(() => {
+    const dark = inDungeon ? "#2A0650" : "#2E1058";
+    const mid = inDungeon ? "#7A1BB8" : "#6A2BD0";
+    return [mix(dark, theme.core, 0.12), mix(mid, theme.core, 0.18), mix("#7B3FE4", theme.glow, 0.25)];
+  }, [theme, inDungeon]);
 
   const progress = useRef(new Animated.Value(1)).current;
   const breathe = useRef(new Animated.Value(0)).current;
   const stir = useRef(new Animated.Value(0)).current;
   const spin = useRef(new Animated.Value(0)).current;
   const flash = useRef(new Animated.Value(0)).current;
-  const drift = useRef(BLOBS.map((_, i) => new Animated.Value(i / BLOBS.length))).current;
+
+  const wisps = useRef<WispV[]>(
+    Array.from({ length: WISP_COUNT + 3 }, () => ({
+      p: new Animated.Value(0), x: new Animated.Value(0), y: new Animated.Value(0), sway: new Animated.Value(0),
+      w: rand(22, 40), h: rand(48, 86), tone: Math.floor(rand(0, 3)),
+    })),
+  ).current;
+  const sparks = useRef(Array.from({ length: SPARK_COUNT + 8 }, () => new Animated.Value(Math.random()))).current;
+  const sparkSpec = useRef(
+    Array.from({ length: SPARK_COUNT + 8 }, () => ({
+      ang: rand(0, Math.PI * 2), r: rand(26, 52), dist: rand(26, 64), period: rand(2600, 6200), size: rand(1, 2),
+    })),
+  ).current;
 
   // Cooldown ring fills while exploring.
   useEffect(() => {
@@ -132,14 +153,46 @@ export function ExploreButton({ onPress, onPressIn, onPressOut, busy, duration, 
     }
   }, [busy, duration, progress]);
 
-  // Slow heavy fog, drifting outward and fading.
+  // Irregular flame-like wisps: every cycle picks a new angle, drift, size timing.
   useEffect(() => {
-    const loops = blobSpecs.map((b, i) =>
-      Animated.loop(Animated.timing(drift[i], { toValue: 1, duration: b.p, easing: Easing.linear, useNativeDriver: native }), { resetBeforeIteration: true }),
+    let alive = true;
+    const run = (w: WispV) => {
+      if (!alive) return;
+      const ang = rand(0, Math.PI * 2);
+      const r0 = rand(36, 50) * (D / 100) * 1.1;
+      const x0 = Math.cos(ang) * r0;
+      const y0 = Math.sin(ang) * r0;
+      const dist = rand(26, 70) * (D / 100);
+      const x1 = x0 + Math.cos(ang) * dist + rand(-14, 14);
+      const y1 = y0 + Math.sin(ang) * dist - rand(10, 46); // flames lean upward
+      const dur = rand(4200, 9200);
+      w.x.setValue(x0); w.y.setValue(y0); w.p.setValue(0);
+      Animated.parallel([
+        Animated.timing(w.p, { toValue: 1, duration: dur, easing: Easing.out(Easing.quad), useNativeDriver: native }),
+        Animated.timing(w.x, { toValue: x1, duration: dur, easing: Easing.out(Easing.sin), useNativeDriver: native }),
+        Animated.timing(w.y, { toValue: y1, duration: dur, easing: Easing.out(Easing.sin), useNativeDriver: native }),
+      ]).start(({ finished }) => { if (finished) setTimeout(() => run(w), rand(0, 1200)); });
+    };
+    const sways = wisps.slice(0, wispN).map((w) => {
+      const l = Animated.loop(Animated.sequence([
+        Animated.timing(w.sway, { toValue: 1, duration: rand(1300, 2600), easing: Easing.inOut(Easing.sin), useNativeDriver: native }),
+        Animated.timing(w.sway, { toValue: 0, duration: rand(1300, 2600), easing: Easing.inOut(Easing.sin), useNativeDriver: native }),
+      ]));
+      l.start();
+      return l;
+    });
+    wisps.slice(0, wispN).forEach((w, i) => setTimeout(() => run(w), i * 650));
+    return () => { alive = false; sways.forEach((l) => l.stop()); wisps.forEach((w) => { w.p.stopAnimation(); w.x.stopAnimation(); w.y.stopAnimation(); }); };
+  }, [wispN, wisps, native]);
+
+  // Tiny sparks.
+  useEffect(() => {
+    const loops = sparks.slice(0, sparkN).map((v, i) =>
+      Animated.loop(Animated.timing(v, { toValue: 1, duration: sparkSpec[i].period, easing: Easing.linear, useNativeDriver: native }), { resetBeforeIteration: true }),
     );
     loops.forEach((l) => l.start());
     return () => loops.forEach((l) => l.stop());
-  }, [blobSpecs, drift, native]);
+  }, [sparkN, sparks, sparkSpec, native]);
 
   // Ready-state breathing + dungeon rune spin / flicker.
   useEffect(() => {
@@ -148,61 +201,83 @@ export function ExploreButton({ onPress, onPressIn, onPressOut, busy, duration, 
       Animated.timing(breathe, { toValue: 0, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: native }),
     ]));
     b.start();
-    let s: Animated.CompositeAnimation | null = null;
-    let f: Animated.CompositeAnimation | null = null;
+    let sp: Animated.CompositeAnimation | null = null;
+    let fl: Animated.CompositeAnimation | null = null;
     if (inDungeon) {
-      s = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 24000, easing: Easing.linear, useNativeDriver: native }));
-      f = Animated.loop(Animated.sequence([
+      sp = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 24000, easing: Easing.linear, useNativeDriver: native }));
+      fl = Animated.loop(Animated.sequence([
         Animated.delay(2800),
         Animated.timing(flash, { toValue: 1, duration: 140, useNativeDriver: native }),
         Animated.timing(flash, { toValue: 0, duration: 900, easing: Easing.out(Easing.quad), useNativeDriver: native }),
       ]));
-      s.start();
-      f.start();
+      sp.start();
+      fl.start();
     }
-    return () => { b.stop(); s?.stop(); f?.stop(); };
+    return () => { b.stop(); sp?.stop(); fl?.stop(); };
   }, [inDungeon, breathe, spin, flash, native]);
 
-  // Press: the fog is disturbed, swirls, then settles slowly.
+  // Press: the mist is disturbed, swirls and flares, then settles slowly.
   const disturb = () => {
     stir.stopAnimation();
     stir.setValue(0);
     Animated.sequence([
-      Animated.timing(stir, { toValue: 1, duration: 600, easing: Easing.out(Easing.cubic), useNativeDriver: native }),
-      Animated.timing(stir, { toValue: 0, duration: 3200, easing: Easing.inOut(Easing.quad), useNativeDriver: native }),
+      Animated.timing(stir, { toValue: 1, duration: 500, easing: Easing.out(Easing.cubic), useNativeDriver: native }),
+      Animated.timing(stir, { toValue: 0, duration: 3000, easing: Easing.inOut(Easing.quad), useNativeDriver: native }),
     ]).start();
   };
 
   const offset = progress.interpolate({ inputRange: [0, 1], outputRange: [CIRC, 0] });
-  const swirl = stir.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "38deg"] });
-  const boost = stir.interpolate({ inputRange: [0, 1], outputRange: [1, 1.8] });
+  const swirl = stir.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "40deg"] });
+  const boost = stir.interpolate({ inputRange: [0, 1], outputRange: [1, 1.7] });
+  const c = D / 2;
 
   return (
     <View style={styles.root} pointerEvents="box-none">
       <View style={styles.stage} pointerEvents="box-none">
-        {/* Fog layer */}
-        <Animated.View style={[styles.fogLayer, { transform: [{ rotate: swirl }, { scale: stir.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) }] }]} pointerEvents="none">
-          {blobSpecs.map((b, i) => {
-            const v = drift[i];
-            const kick = i % 2 ? 22 : -22;
-            const baseOpacity = v.interpolate({ inputRange: [0, 0.18, 0.6, 1], outputRange: [0, 1, 0.6, 0] });
+        {/* Mist layer */}
+        <Animated.View
+          style={[styles.layer, { transform: [{ rotate: swirl }, { scale: stir.interpolate({ inputRange: [0, 1], outputRange: [1, 1.14] }) }] }]}
+          pointerEvents="none"
+        >
+          {wisps.slice(0, wispN).map((w, i) => {
+            const op = w.p.interpolate({ inputRange: [0, 0.2, 0.65, 1], outputRange: [0, 1, 0.55, 0] });
             return (
               <Animated.View
                 key={i}
                 style={{
-                  position: "absolute",
-                  left: SIZE / 2 - b.s / 2,
-                  top: SIZE / 2 - b.s / 2,
-                  opacity: Animated.multiply(baseOpacity, boost),
+                  position: "absolute", left: c - w.w / 2, top: c - w.h / 2,
+                  opacity: Animated.multiply(op, boost),
                   transform: [
-                    { translateX: Animated.add(v.interpolate({ inputRange: [0, 1], outputRange: [0, b.dx] }), stir.interpolate({ inputRange: [0, 1], outputRange: [0, kick] })) },
-                    { translateY: Animated.add(v.interpolate({ inputRange: [0, 1], outputRange: [0, b.dy] }), stir.interpolate({ inputRange: [0, 1], outputRange: [0, -kick / 2] })) },
-                    { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1.6] }) },
+                    { translateX: Animated.add(w.x, w.sway.interpolate({ inputRange: [0, 1], outputRange: [-7, 7] })) },
+                    { translateY: w.y },
+                    { rotate: w.sway.interpolate({ inputRange: [0, 1], outputRange: ["-14deg", "14deg"] }) },
+                    { scaleX: w.p.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1.25] }) },
+                    { scaleY: w.p.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1.5] }) },
                   ],
                 }}
               >
-                <Blob size={b.s} color={b.t ? theme.glow : theme.core} opacity={b.t ? 0.34 : 0.62} />
+                <Wisp w={w.w} h={w.h} color={palette[w.tone]} opacity={w.tone === 2 ? 0.6 : 1} />
               </Animated.View>
+            );
+          })}
+          {sparks.slice(0, sparkN).map((v, i) => {
+            const sp = sparkSpec[i];
+            const x0 = Math.cos(sp.ang) * sp.r * (D / 100);
+            const y0 = Math.sin(sp.ang) * sp.r * (D / 100);
+            return (
+              <Animated.View
+                key={`s${i}`}
+                style={{
+                  position: "absolute", left: c - sp.size / 2, top: c - sp.size / 2,
+                  width: sp.size, height: sp.size, borderRadius: sp.size,
+                  backgroundColor: theme.glow,
+                  opacity: v.interpolate({ inputRange: [0, 0.15, 0.7, 1], outputRange: [0, 0.95, 0.5, 0] }),
+                  transform: [
+                    { translateX: v.interpolate({ inputRange: [0, 1], outputRange: [x0, x0 + Math.cos(sp.ang) * sp.dist * 0.6] }) },
+                    { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [y0, y0 + Math.sin(sp.ang) * sp.dist * 0.6 - sp.dist] }) },
+                  ],
+                }}
+              />
             );
           })}
         </Animated.View>
@@ -210,34 +285,49 @@ export function ExploreButton({ onPress, onPressIn, onPressOut, busy, duration, 
         {/* Ready glow */}
         <Animated.View
           pointerEvents="none"
-          style={[styles.glow, { opacity: breathe.interpolate({ inputRange: [0, 1], outputRange: [busy ? 0.15 : 0.35, busy ? 0.3 : 0.7] }) }]}
+          style={[styles.glow, { opacity: breathe.interpolate({ inputRange: [0, 1], outputRange: [busy ? 0.15 : 0.3, busy ? 0.3 : 0.6] }) }]}
         >
-          <Blob size={150} color={theme.glow} opacity={0.55} />
+          <Svg width={D * 1.5} height={D * 1.5}>
+            <Defs>
+              <RadialGradient id="gl" cx="50%" cy="50%" r="50%">
+                <Stop offset="0.4" stopColor={theme.glow} stopOpacity={0.55} />
+                <Stop offset="1" stopColor={theme.glow} stopOpacity={0} />
+              </RadialGradient>
+            </Defs>
+            <Circle cx={D * 0.75} cy={D * 0.75} r={D * 0.75} fill="url(#gl)" />
+          </Svg>
         </Animated.View>
 
         {inDungeon && (
           <>
             <Animated.View
               pointerEvents="none"
-              style={[styles.runes, { transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }]}
+              style={[styles.layer, { transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }]}
             >
-              <Svg width={SIZE + 14} height={SIZE + 14}>
-                <Circle cx={(SIZE + 14) / 2} cy={(SIZE + 14) / 2} r={SIZE / 2 + 3} fill="none" stroke={theme.glow} strokeWidth={2} strokeDasharray="3 9" opacity={0.8} />
+              <Svg width={D} height={D} viewBox={`0 0 ${VB} ${VB}`}>
+                <Circle cx={VB / 2} cy={VB / 2} r={R + 7} fill="none" stroke={theme.glow} strokeWidth={2} strokeDasharray="3 9" opacity={0.8} />
               </Svg>
             </Animated.View>
             <Animated.View pointerEvents="none" style={[styles.glow, { opacity: flash }]}>
-              <Blob size={170} color="#E9C6FF" opacity={0.6} />
+              <Svg width={D * 1.5} height={D * 1.5}>
+                <Defs>
+                  <RadialGradient id="fl" cx="50%" cy="50%" r="50%">
+                    <Stop offset="0.3" stopColor="#E9C6FF" stopOpacity={0.6} />
+                    <Stop offset="1" stopColor="#E9C6FF" stopOpacity={0} />
+                  </RadialGradient>
+                </Defs>
+                <Circle cx={D * 0.75} cy={D * 0.75} r={D * 0.75} fill="url(#fl)" />
+              </Svg>
             </Animated.View>
           </>
         )}
 
         {/* Cooldown ring */}
-        <Svg width={SIZE} height={SIZE} style={styles.ring} pointerEvents="none">
-          <Circle cx={SIZE / 2} cy={SIZE / 2} r={R} fill="none" stroke="#120E0B" strokeWidth={11} />
-          <Circle cx={SIZE / 2} cy={SIZE / 2} r={R} fill="none" stroke="#3D2F22" strokeWidth={1} opacity={0.8} />
+        <Svg width={D} height={D} viewBox={`0 0 ${VB} ${VB}`} style={styles.layer} pointerEvents="none">
+          <Circle cx={VB / 2} cy={VB / 2} r={R} fill="none" stroke="#120E0B" strokeWidth={11} />
           <AnimatedCircle
-            cx={SIZE / 2}
-            cy={SIZE / 2}
+            cx={VB / 2}
+            cy={VB / 2}
             r={R}
             fill="none"
             stroke={theme.glow}
@@ -245,7 +335,7 @@ export function ExploreButton({ onPress, onPressIn, onPressOut, busy, duration, 
             strokeLinecap="round"
             strokeDasharray={`${CIRC} ${CIRC}`}
             strokeDashoffset={offset as any}
-            transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}
+            transform={`rotate(-90 ${VB / 2} ${VB / 2})`}
           />
         </Svg>
 
@@ -255,7 +345,7 @@ export function ExploreButton({ onPress, onPressIn, onPressOut, busy, duration, 
           onPressOut={onPressOut}
           disabled={busy}
           testID="scene-press-button"
-          style={({ pressed }) => [styles.press, pressed && { transform: [{ scale: 0.95 }] }]}
+          style={({ pressed }) => [styles.layer, { borderRadius: D / 2 }, pressed && { transform: [{ scale: 0.95 }] }]}
         >
           <Medallion theme={theme} lit={!busy} />
         </Pressable>
@@ -266,12 +356,9 @@ export function ExploreButton({ onPress, onPressIn, onPressOut, busy, duration, 
 }
 
 const styles = StyleSheet.create({
-  root: { alignItems: "center", width: SIZE, alignSelf: "center", marginTop: -92 },
-  stage: { width: SIZE, height: SIZE },
-  fogLayer: { position: "absolute", left: 0, top: 0, width: SIZE, height: SIZE },
-  glow: { position: "absolute", left: (SIZE - 150) / 2, top: (SIZE - 150) / 2, width: 150, height: 150 },
-  runes: { position: "absolute", left: -7, top: -7 },
-  ring: { position: "absolute", left: 0, top: 0 },
-  press: { position: "absolute", left: 0, top: 0, width: SIZE, height: SIZE, borderRadius: SIZE / 2 },
-  label: { marginTop: 2, fontSize: 12, fontFamily: "Cinzel_700Bold", letterSpacing: 2 },
+  root: { alignItems: "center", width: D, alignSelf: "center", marginTop: -(D / 2 - 6) },
+  stage: { width: D, height: D },
+  layer: { position: "absolute", left: 0, top: 0, width: D, height: D },
+  glow: { position: "absolute", left: -D * 0.25, top: -D * 0.25, width: D * 1.5, height: D * 1.5 },
+  label: { marginTop: 1, fontSize: 11, fontFamily: "Cinzel_700Bold", letterSpacing: 2 },
 });
